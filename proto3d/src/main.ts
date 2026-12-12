@@ -6,12 +6,13 @@ import { STORY, WAVES } from './defs';
 
 const q = new URLSearchParams(location.search);
 const ui = document.getElementById('ui')!;
-const canvas = document.getElementById('c') as HTMLCanvasElement;
+let canvas = document.getElementById('c') as HTMLCanvasElement;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const opts = { stage: Number(q.get('stage') ?? -1), scale: Number(q.get('scale') ?? 1), quality: Number(q.get('q') ?? (coarse ? 1 : 2)), capture: q.has('capture') };
 const h = (html: string) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild as HTMLElement; };
 
 let game: Game;
+let autoStart = false;
 
 async function boot() {
   ui.innerHTML = '';
@@ -45,9 +46,11 @@ function start() {
   game.audio.start();
   buildHud();
   if (opts.capture) { Object.assign(window, { __ready: true, __hud: hudTick }); return; }
-  if (q.has('auto')) { game.startWave(0); } else intro();
+  if (q.has('auto') || autoStart) { game.startWave(0); } else intro();
   let last = performance.now();
+  const me = game;
   const loop = (t: number) => {
+    if (me.disposed) return;
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
     game.update(dt); game.render(); game.measure(dt); hudTick();
     requestAnimationFrame(loop);
@@ -176,7 +179,7 @@ function plagueCard(n: number) {
     <p class="sub">중세 공성전에서 질병은 칼보다 많은 병사를 죽였다.</p>
     <div class="choices">
       <button class="choice" data-k="quarantine"><b>격리한다</b><span>병자들을 성채 뒤로 보낸다. 이번 전투에서 이들을 잃지만 병은 퍼지지 않는다.</span></button>
-      <button class="choice" data-k="endure"><b>버티게 한다</b><span>병자도 자리를 지킨다. 힘이 절반이고 체력이 줄며, 옆 사람에게 옮을 수 있다.</span></button>
+      <button class="choice" data-k="endure"><b>버티게 한다</b><span>병자도 자리를 지킨다. 힘이 절반이고 체력이 조금씩 줄며, 옆 사람에게 옮을 수 있다.</span></button>
     </div></div></div>`);
   ui.append(p);
   p.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => b.onclick = () => { game.plagueChoice(b.dataset.k as 'endure'); p.remove(); setTimeout(() => game.startWave(2), 3000); });
@@ -197,7 +200,15 @@ function endCard(win: boolean) {
       ${STAGES.filter((x) => x.id !== st.id).map((x) => `<button class="choice" data-r="${x.id}"><b>${x.name}로 다시</b><span>${x.desc}</span></button>`).join('')}
     </div></div></div>`);
   ui.append(p);
-  p.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) => b.onclick = () => { const u = new URL(location.href); u.searchParams.set('stage', b.dataset.r === 'same' ? String(st.id) : b.dataset.r!); u.searchParams.set('scale', String(opts.scale)); u.searchParams.set('auto', '1'); location.href = u.toString(); });
+  p.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) => b.onclick = () => restart(b.dataset.r === 'same' ? st.id : Number(b.dataset.r)));
+}
+
+function restart(stage: number) {
+  // tear the old battle down and build a fresh one in place (no page reload needed)
+  game.dispose();
+  const fresh = document.createElement('canvas'); fresh.id = 'c'; canvas.replaceWith(fresh); canvas = fresh;
+  ui.innerHTML = ''; el = {};
+  opts.stage = stage; autoStart = true; start();
 }
 
 boot();

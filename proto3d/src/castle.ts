@@ -19,7 +19,7 @@ export const STAGES: StageDef[] = [
     garrison: { spear: 50, xbow: 44, sword: 22 } },
   { id: 1, name: '석성', year: '몽골 이후 재건', desc: '두께 2.4m 돌 성벽과 탑 8개. 무너져도 잔해가 쌓일 뿐이다.', keep: 'donjon',
     rings: [{ sides: 8, R: 30, thick: 2.4, rows: 10, rowH: 0.75, colLen: 1.5, mat: 'stone', walkY: 7.5, towerR: 3.4, towerH: 11.5, gateAngle: 0, gateHp: 1100 }],
-    garrison: { spear: 60, xbow: 84, sword: 55 } },
+    garrison: { spear: 60, xbow: 74, sword: 50 } },
   { id: 2, name: '겹성', year: '완성된 요새', desc: '바깥 성벽이 뚫려도 더 높은 안쪽 성벽이 기다린다.', keep: 'great',
     rings: [
       { sides: 12, R: 47, thick: 2.0, rows: 7, rowH: 0.75, colLen: 1.5, mat: 'stone', walkY: 5.25, towerR: 2.8, towerH: 8.5, gateAngle: 0, gateHp: 900 },

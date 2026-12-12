@@ -37,6 +37,7 @@ while (t <= +secs) {
   if (ph === 'end' && !process.env.KEEP) { const r = await page.evaluate(() => { const g = window.__game; return { win: g.log[g.log.length - 1], wave: g.wave, kills: g.stats.enemyKilled, lost: g.stats.defLost, start: g.stats.startDef, integ: g.castle.integrity().toFixed(2), horn: g.hornUses, by: g.units.deathsBy, keep: Math.round(g.castle.keepHp), t: Math.round(g.units.time) }; }); console.log('END t=' + t, JSON.stringify(r)); await page.screenshot({ path: `${prefix}_end.png` }); break; }
   t += 1;
 }
+console.log('final', JSON.stringify(await page.evaluate(() => { const g = window.__game; const u = g.units; const by = {}; for (let i = 0; i < u.n; i++) if (u.alive(i)) { const k = u.team[i] + '/' + u.type[i] + '/' + u.st[i]; by[k] = (by[k] || 0) + 1; } return { phase: g.phase, wave: g.wave, waveT: Math.round(g.waveT), by, keep: Math.round(g.castle.keepHp) }; })));
 console.log('wall time', ((Date.now() - t0) / 1000).toFixed(1), 's');
 console.log(errs.slice(0, 15).join('\n'));
 await browser.close();

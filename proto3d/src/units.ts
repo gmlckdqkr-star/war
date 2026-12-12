@@ -142,9 +142,9 @@ export class Units {
     for (let i = 0; i < this.n; i++) {
       const s = this.st[i];
       if (s === S.Gone) continue;
-      if (s === S.Dead) { this.deadT[i] += dt; this.pitch[i] += (this.pitchGoal(i) - this.pitch[i]) * Math.min(1, dt * 8); continue; }
+      if (s === S.Dead) { this.deadT[i] += dt; if (this.deadT[i] > 70) { this.st[i] = S.Gone; continue; } this.pitch[i] += (this.pitchGoal(i) - this.pitch[i]) * Math.min(1, dt * 8); continue; }
       if (s === S.Ragdoll) { this.ragdoll(i, dt); continue; }
-      if (this.sick[i] === 2) { this.hp[i] -= dt * 1.2; if (this.hp[i] <= 0) { this.kill(i, -1); continue; } }
+      if (this.sick[i] === 2 && this.hp[i] > this.maxhp[i] * 0.35) this.hp[i] -= dt * 0.25; // fever saps strength but rarely kills by itself
       this.cd[i] -= dt; this.atk[i] = Math.max(0, this.atk[i] - dt);
       const t = this.type[i];
       if (t === T.Knight) { this.knight(i, dt); continue; }
@@ -250,6 +250,15 @@ export class Units {
     const dx = this.x[tg] - this.x[i], dz = this.z[tg] - this.z[i], d = Math.hypot(dx, dz);
     if (Math.abs(this.y[tg] - this.y[i]) > 2.2) return false;
     if (d > st.range) {
+      if (this.st[i] === S.Wall && this.ring[i] >= 0) {
+        // on the wall walk: close in along the wall, never through it
+        const ring = this.castle.rings[this.ring[i]]; const a = Math.atan2(this.z[i], this.x[i]); const ta = Math.atan2(this.z[tg], this.x[tg]);
+        const na = a + Math.sign(angDiff(ta, a)) * Math.min(Math.abs(angDiff(ta, a)), st.speed * dt / ring.def.R);
+        const r = this.castle.radiusAt(ring, na) - this.walkInset(ring); this.x[i] = Math.cos(na) * r; this.z[i] = Math.sin(na) * r;
+        this.phase[i] += st.speed * dt * 3.2; this.speedNow[i] = st.speed; this.hd[i] = Math.atan2(dz, dx);
+        if (Math.abs(angDiff(ta, a)) * ring.def.R < st.range) { this.x[i] = this.x[tg] - dx / d * st.range * 0.9; this.z[i] = this.z[tg] - dz / d * st.range * 0.9; }
+        return true;
+      }
       this.moveTo(i, this.x[tg], this.z[tg], st.speed * (this.sick[i] ? 0.6 : 1), dt, st.range * 0.9);
       return true;
     }
@@ -258,7 +267,7 @@ export class Units {
       this.cd[i] = st.cd * (0.8 + this.rnd() * 0.4); this.atk[i] = 0.45;
       const hitChance = this.team[i] === 1 ? 0.55 : 0.68;
       if (this.rnd() < hitChance) {
-        this.damage(tg, st.dmg * this.dmgMul[i] * (0.7 + this.rnd() * 0.6) * (this.st[tg] === S.Slot && this.team[tg] === 0 ? 0.6 : 1), i);
+        this.damage(tg, st.dmg * this.dmgMul[i] * (0.7 + this.rnd() * 0.6) * (this.st[tg] === S.Slot && this.team[tg] === 0 ? 0.8 : 1), i);
         this.ev.onClash?.(this.x[i], this.z[i]);
       }
     }
@@ -329,7 +338,7 @@ export class Units {
     if (L.down > 0) { this.speedNow[i] = 0; return; }
     if (L.tilt < 0.05 && L.hp <= 0) L.hp = 4;
     if (this.time >= free) {
-      this.ladderBusy.set(key, this.time + 2.4);
+      this.ladderBusy.set(key, this.time + 1.5);
       this.st[i] = S.Climb; this.ring[i] = k; this.ang[i] = L.angle; this.timer[i] = 0;
       this.x[i] = L.x; this.z[i] = L.z; this.gy[i] = heightAt(L.x, L.z);
       this.hd[i] = Math.atan2(-L.nz, -L.nx);
@@ -534,8 +543,9 @@ export class Units {
     const px = -dirz / dl, pz = dirx / dl;
     const tx = w.x + px * off - dirx / dl * offz, tz = w.z + pz * off - dirz / dl * offz;
     const charging = this.wp[i] >= 1 && this.wp[i] < path.length - 1;
-    if (this.moveTo(i, tx, tz, st.speed * (charging ? 1 : 0.55), dt, 3)) {
-      this.wp[i]++;
+    this.timer[i] += dt;
+    if (this.moveTo(i, tx, tz, st.speed * (charging ? 1 : 0.55), dt, 3) || this.timer[i] > 14) {
+      this.wp[i]++; this.timer[i] = 0;
       if (this.wp[i] >= path.length) { this.st[i] = S.Gone; this.deadT[i] = 999; return; }
     }
     if (!charging) return;

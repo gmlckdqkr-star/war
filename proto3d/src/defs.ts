@@ -19,7 +19,7 @@ export interface WaveDef { title: string; inf: number; ha: number; lancer: numbe
 export const WAVES: WaveDef[] = [
   { title: '1차 공격 · 정찰과 사다리', inf: 260, ha: 70, lancer: 0, trebuchets: 0, rams: 0, note: '포로로 끌려온 징집병이 사다리를 들고 앞장선다. 몽골군의 실제 전법이다.' },
   { title: '2차 공격 · 투석기와 충차', inf: 420, ha: 130, lancer: 30, trebuchets: 2, rams: 1, note: '한족·페르시아 기술자들이 만든 투석기가 성벽을 두드린다.' },
-  { title: '3차 공격 · 바투의 본대', inf: 600, ha: 180, lancer: 70, trebuchets: 4, rams: 2, note: '본대가 도착했다. 성벽이 무너지는 순간 중기병이 돌입한다.' },
+  { title: '3차 공격 · 바투의 본대', inf: 760, ha: 220, lancer: 80, trebuchets: 4, rams: 2, note: '본대가 도착했다. 성벽이 무너지는 순간 중기병이 돌입한다.' },
 ];
 
 export const STORY = [

@@ -32,6 +32,8 @@ export class Game {
   fps = 60; private fpsAcc = 0; private fpsN = 0; private adapted = false; pixelRatio = 1;
   private physAcc = 0; private ending = false;
   stageDef = STAGES[0];
+  disposed = false;
+  dispose() { this.disposed = true; this.audio.mute(true); try { this.audio.ctx?.close(); } catch { /* ignore */ } this.renderer.dispose(); this.renderer.forceContextLoss(); this.world.free(); }
 
   constructor(canvas: HTMLCanvasElement, public opts: Opts) {
     this.stageDef = STAGES[opts.stage];
@@ -72,7 +74,7 @@ export class Game {
     this.buildGarrison();
     this.camCtl.target.set(10, 4, 0); this.camCtl.yaw = 0.9; this.camCtl.pitch = 0.42; this.camCtl.dist = 150;
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => { if (!this.disposed) this.resize(); });
   }
 
   on(fn: (ev: string, data?: unknown) => void) { this.listeners.push(fn); }
@@ -81,7 +83,10 @@ export class Game {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
+    // keep the horizontal view wide on portrait phones
+    const hf = Math.tan(THREE.MathUtils.degToRad(29)); this.cam.fov = w / h < 1.25 ? Math.min(78, THREE.MathUtils.radToDeg(2 * Math.atan(hf / (w / h)))) : 42;
+    this.cam.updateProjectionMatrix();
     this.post.setSize(w, h, this.pixelRatio); this.fx.setScale(h * this.pixelRatio);
   }
 
@@ -336,8 +341,8 @@ export class Game {
       this.spreadPlague(dt);
       // morale: when a wave has lost most of its men the rest break
       const left = this.enemiesLeft();
-      let foot = 0; for (let i = 0; i < this.units.n; i++) if (this.units.team[i] === 1 && this.units.type[i] !== T.MHA && this.units.alive(i) && this.units.st[i] !== S.Flee && this.units.st[i] !== S.Wait) foot++;
-      if (this.waveT > 30 && (left < 25 || foot === 0 && this.waveT > 45)) for (let i = 0; i < this.units.n; i++) if (this.units.team[i] === 1 && this.units.alive(i)) this.units.morale[i] = -1;
+      let foot = 0; for (let i = 0; i < this.units.n; i++) if (this.units.team[i] === 1 && this.units.type[i] === T.MInf && this.units.alive(i) && this.units.st[i] !== S.Flee && this.units.st[i] !== S.Wait) foot++;
+      if (this.waveT > 30 && (left < 25 || foot < 12 && this.waveT > 45)) for (let i = 0; i < this.units.n; i++) if (this.units.team[i] === 1 && this.units.alive(i)) this.units.morale[i] = -1;
       const u = this.units;
       let melee = 0; for (let i = 0; i < u.n; i++) if (u.atk[i] > 0) melee++;
       this.audio.setDin(melee / 120);
@@ -372,7 +377,7 @@ export class Game {
     const u = this.units;
     if (this.rnd() > dt * 0.25) return;
     for (let i = 0; i < u.n; i++) if (u.sick[i] === 2 && u.alive(i)) {
-      u.near(u.x[i], u.z[i], 3, (j) => { if (u.team[j] === 0 && !u.sick[j] && u.type[j] !== T.Knight && this.rnd() < 0.15) { u.sick[j] = 2; u.dmgMul[j] = 0.5; } });
+      u.near(u.x[i], u.z[i], 3, (j) => { if (u.team[j] === 0 && !u.sick[j] && u.type[j] !== T.Knight && this.rnd() < 0.06) { u.sick[j] = 2; u.dmgMul[j] = 0.5; } });
     }
   }
 
