@@ -118,7 +118,9 @@ public static class WarEditor
         int rout0 = 0, rout1 = 0, onWall0 = 0;
         for (int q = 0; q < s.S; q++) if (s.sq[q].alive > 0 && s.sq[q].order == (byte)Ord.Rout) { if (s.sq[q].team == 0) rout0++; else rout1++; }
         for (int i = 0; i < s.N; i++) if (s.u[i].team == 0 && s.u[i].state != 2 && s.u[i].onWall != 0) onWall0++;
-        return $"t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]}";
+        var dc = new int[6]; var dz = new int[3];
+        for (int i = 0; i < s.N; i++) { var a = s.u[i]; if (a.team != 1 || a.state == 2) continue; dc[a.cls]++; dz[a.onWall != 0 ? 2 : a.pos.z > W.WallZ ? 1 : 0]++; }
+        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]}";
     }
 
     // Opens the battle scene and enters play mode (non-batch editor launch with -warDemo fps|record).

@@ -180,7 +180,7 @@ public class BattleSim : IDisposable
             int c = cmdr[q.team];
             q.aura = (byte)(c >= 0 && u[c].state != 2 && distance(u[c].pos.xz, q.centroid) < 35f ? 1 : 0);
             // morale
-            q.morale -= loss[s] * 110f / q.size + flank[s] * .6f;
+            q.morale -= loss[s] * (q.team == 0 ? 155f : 110f) / q.size + flank[s] * .6f;
             loss[s] = 0; flank[s] = 0;
             if (ne > 40f) q.morale += 3f * dt;
             if (q.aura != 0) q.morale += 3f * dt;
@@ -361,8 +361,14 @@ public class BattleSim : IDisposable
     // Simple defender autopilot, used only by tests/benchmarks (players command defenders themselves).
     readonly int[] ladDef = { -1, -1, -1, -1, -1, -1, -1, -1 };
 
+    bool archersUp;
     void ThinkDefenders()
     {
+        if (!archersUp)
+        {
+            archersUp = true; float[] xs = { -52f, 50f }; int n = 0;
+            for (int s = 0; s < S && n < 2; s++) if (sq[s].team == 1 && sq[s].cls == (byte)Cls.Archer && sq[s].wall == 0) OrderMove(s, float2(xs[n++], W.WallZ), float2(0, -1), 20, true);
+        }
         // hold every deployed ladder top with one melee squad
         for (int k = 0; k < lad.Length; k++)
         {
@@ -376,12 +382,12 @@ public class BattleSim : IDisposable
                 for (int s = 0; s < S; s++)
                 {
                     var r = sq[s];
-                    if (r.team != 1 || r.alive == 0 || r.order == (byte)Ord.Rout || (r.cls != (byte)Cls.Spear && r.cls != (byte)Cls.Sword) || System.Array.IndexOf(ladDef, s) >= 0) continue;
+                    if (r.team != 1 || r.alive == 0 || r.order == (byte)Ord.Rout || (r.cls != (byte)Cls.Spear && r.cls != (byte)Cls.Sword) || r.size == 30 || System.Array.IndexOf(ladDef, s) >= 0) continue;
                     float dd = distance(r.centroid, top); if (dd < bd) { bd = dd; d = s; }
                 }
                 if (d < 0) continue;
                 ladDef[k] = d;
-                OrderMove(d, top, float2(0, -1), (sq[d].alive + 1) / 2, true);
+                OrderMove(d, top, float2(0, -1), 6, true); { var qq = sq[d]; qq.files = 6; sq[d] = qq; }
             }
         }
         for (int s = 0; s < S; s++)
@@ -389,7 +395,28 @@ public class BattleSim : IDisposable
             var q = sq[s];
             if (q.team != 1 || q.alive == 0 || q.order == (byte)Ord.Rout || q.cls == (byte)Cls.Commander || System.Array.IndexOf(ladDef, s) >= 0) continue;
             int t;
-            if (q.cls == (byte)Cls.Archer) t = NearestSquad(0, q.centroid, null, W.Range);
+            if (q.cls == (byte)Cls.Archer)
+            {
+                float rng = W.Range * (q.wall != 0 ? 1.3f : 1f);
+                t = NearestSquad(0, q.centroid, r => r.cls == (byte)Cls.Archer, rng);
+                if (t < 0) t = NearestSquad(0, q.centroid, null, rng);
+            }
+            else if (q.cls == (byte)Cls.Cavalry)
+            {
+                t = NearestSquad(0, q.centroid, r => r.centroid.y > W.WallZ || r.cy > 5f, 120f);
+                if (t < 0)
+                {
+                    int a = NearestSquad(0, q.centroid, r => r.cls == (byte)Cls.Archer && r.order != (byte)Ord.Rout);
+                    if (a >= 0 && NearestSquad(0, sq[a].centroid, r => r.cls == (byte)Cls.Cavalry && r.order != (byte)Ord.Rout, 90f) < 0) t = a;
+                }
+                if (t < 0 && q.order == (byte)Ord.Attack && sq[q.target].cls == (byte)Cls.Archer) { OrderMove(s, float2(q.centroid.x < 20 ? -40f : 50f, 208f), float2(0, -1), 10, false); continue; }
+            }
+            else if (q.size == 30 && q.cls == (byte)Cls.Sword && cmdr[1] >= 0)
+            {
+                float2 c = u[cmdr[1]].pos.xz;
+                t = NearestSquad(0, c, null, 25f);
+                if (t < 0) { if (q.order != (byte)Ord.Move && distance(q.centroid, c) > 8f) OrderMove(s, c + float2(0, -4), float2(0, -1), 10, false); continue; }
+            }
             else t = NearestSquad(0, q.centroid, r => r.cy > 5f || r.centroid.y > W.WallZ, q.cls == (byte)Cls.Cavalry ? 60f : 120f);
             if (t >= 0 && (q.order != (byte)Ord.Attack || q.target != t)) OrderAttack(s, t);
         }
@@ -495,6 +522,8 @@ public class BattleSim : IDisposable
                         m *= fl == 2 ? 1.6f : fl == 1 ? 1.25f : 1f;
                         if (sq[e.squad].order == (byte)Ord.Rout) m *= 1.8f;
                         if (e.state == 1) m *= 3f; // climbing a ladder: defenceless
+                        if (a.team == 1 && a.onWall != 0) m *= 1.3f;   // holding the wall
+                        if (e.team == 1 && e.onWall != 0) m *= .7f;
                         hitT[i] = best; hitF[i] = fl;
                         hitD[i] = st.dmg * m * (1 - W.S(e.cls).armor) * (.7f + .6f * rng.NextFloat());
                         a.cd = st.cd * (.85f + .3f * rng.NextFloat()); a.swing = .45f;
@@ -636,7 +665,7 @@ public class BattleSim : IDisposable
                 u[i] = a;
             }
             for (int i = 0; i < u.Length; i++) if (hitT[i] >= 0) Damage(hitT[i], hitD[i], hitF[i], 2);
-            for (int k = 0; k < ar.Length; k++) if (arHit[k] >= 0) Damage(arHit[k], arDmg[k], 0, 0);
+            for (int k = 0; k < ar.Length; k++) if (arHit[k] >= 0) Damage(arHit[k], arDmg[k], (byte)(u[arHit[k]].team == 0 ? 1 : 0), 0); // arrows shake attackers in the open; defenders have walls
             int c = cursor[0];
             for (int i = 0; i < u.Length; i++)
             {
