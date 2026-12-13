@@ -15,6 +15,7 @@ public partial class BattleSim
     public float gateHp = W.GateHp; public bool gateOpen; public float gateOpenT = -1, firstBreachT = -1;
     public int spareLadders = 4, laddersBuilt, breaches, stonesFired, stonesOnWall, stoneKills, gateKills, enginesBurnt;
     public readonly List<int2> fallen = new List<int2>();   // (column,row) blocks knocked off; the view drains this
+    public readonly List<float3> impacts = new List<float3>(); // stone landings, for dust (the view drains this; capped when nobody does)
     public struct Engine { public float2 pos, aim; public int squad; public byte kind, state, shots; public float reload, burn, swing; } // kind 1 catapult, 2 ram; state 1 destroyed
     public struct Stone { public float3 from, to; public float t0, T; }
     public Engine[] eng = new Engine[0];
@@ -143,6 +144,7 @@ public partial class BattleSim
 
     void Impact(float3 p)
     {
+        if (impacts.Count < 64) impacts.Add(p);
         if (abs(p.z - W.WallZ) < W.WallHT + .2f && abs(p.x) < 79.5f)
         {
             int c = W.Col(p.x);

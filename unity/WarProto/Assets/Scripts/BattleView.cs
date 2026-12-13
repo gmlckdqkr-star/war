@@ -15,7 +15,7 @@ using F4 = Unity.Mathematics.float4x4;
 using Q = Unity.Mathematics.quaternion;
 
 // Scene driver: world build, instanced rendering, camera, touch/mouse orders, HUD, scripted demo/benchmark.
-public class BattleView : MonoBehaviour
+public partial class BattleView : MonoBehaviour
 {
     public Shader instShader, flatShader;
     public float scale = 1f;
@@ -66,14 +66,14 @@ public class BattleView : MonoBehaviour
         demo = Arg("-warDemo", ""); outPath = Arg("-warOut", "warfps.txt"); recDir = Arg("-warRecord", "");
         cam = Camera.main;
         BuildWorld();
-        sim = new BattleSim(); sim.Build(scale);
+        sim = new BattleSim(); sim.Build(scale, uint.Parse(Arg("-warSeed", "12345")));   // -warSeed n: the headless test's battle n
         for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1) defSquads.Add(s);
 
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
         tmp = GameObject.CreatePrimitive(PrimitiveType.Cube); boxMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
         instMat = new Material(instShader);
         offArrow = sim.N * 6; offLadder = offArrow + BattleSim.A; offBanner = offLadder + 40; offPreview = offBanner + sim.S * 2;
-        boxCount = offPreview + PreviewMax;
+        boxCount = SiegeLayout(offPreview + PreviewMax);
         capM = new NativeArray<float4x4>(sim.N, Allocator.Persistent); capC = new NativeArray<float4>(sim.N, Allocator.Persistent);
         boxM = new NativeArray<float4x4>(boxCount, Allocator.Persistent); boxC = new NativeArray<float4>(boxCount, Allocator.Persistent);
         capMB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, sim.N, 64); capCB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, sim.N, 16);
@@ -85,8 +85,8 @@ public class BattleView : MonoBehaviour
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
         dot.Apply();
 
-        if (demo == "fps") { sim.autoDefend = true; ffTo = 70f; Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
-        else if (demo == "record") { sim.autoDefend = true; ffTo = 95f; StartCoroutine(Record()); }
+        if (demo == "fps") { sim.autoDefend = true; ffTo = float.Parse(Arg("-warFF", "70"), System.Globalization.CultureInfo.InvariantCulture); Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
+        else if (demo == "record") { sim.autoDefend = true; ffTo = 300f; StartCoroutine(Record()); }
     }
 
     void OnDestroy()
@@ -125,8 +125,8 @@ public class BattleView : MonoBehaviour
             bool skip = xc > 13f && xc < 27f;
             for (int k = 0; k < 5 && !skip; k++) if (Mathf.Abs(xc - (-80 + 40 * k)) < 5.5f) skip = true;
             if (skip) continue;
-            for (int r = 0; r < 5; r++) Box(new Vector3(xc, .75f + r * 1.5f, W.WallZ), new Vector3(2f, 1.5f, 3f), (col + r) % 2 == 0 ? stone : stone2).name = "WallBlock";
-            if (col % 2 == 0) Box(new Vector3(xc, W.WallTop + .6f, W.WallZ - 1.1f), new Vector3(1f, 1.2f, .8f), stone2).name = "Merlon";
+            for (int r = 0; r < 5; r++) { var b = Box(new Vector3(xc, .75f + r * 1.5f, W.WallZ), new Vector3(2f, 1.5f, 3f), (col + r) % 2 == 0 ? stone : stone2); b.name = "WallBlock"; b.isStatic = false; wallBlk[col, r] = b; }
+            if (col % 2 == 0) { var m = Box(new Vector3(xc, W.WallTop + .6f, W.WallZ - 1.1f), new Vector3(1f, 1.2f, .8f), stone2); m.name = "Merlon"; m.isStatic = false; merlon[col] = m; }
         }
         for (int k = 0; k < 5; k++)
         {
@@ -137,7 +137,7 @@ public class BattleView : MonoBehaviour
         Box(new Vector3(15f, 5.5f, W.WallZ), new Vector3(2f, 11f, 5f), stone2).name = "Gatehouse";
         Box(new Vector3(25f, 5.5f, W.WallZ), new Vector3(2f, 11f, 5f), stone2).name = "Gatehouse";
         Box(new Vector3(20f, 9.5f, W.WallZ), new Vector3(8f, 3f, 5f), stone).name = "Gatehouse";
-        Box(new Vector3(20f, 6.4f, W.WallZ - 1.8f), new Vector3(8f, 3.2f, .3f), wood).name = "Gate";
+        gateObj = Box(new Vector3(20f, 6.4f, W.WallZ - 1.8f), new Vector3(8f, 3.2f, .3f), wood); gateObj.name = "Gate"; gateObj.isStatic = false; gatePos = gateObj.transform.position;
         Box(new Vector3(W.KeepX, 9f, W.KeepZ), new Vector3(24f, 18f, 24f), keepM).name = "Keep";
         Box(new Vector3(W.KeepX, 21f, W.KeepZ), new Vector3(10f, 6f, 10f), stone2).name = "KeepTop";
         foreach (var sx in new[] { -60f, -20f, 8f, 32f, 60f })
@@ -157,6 +157,7 @@ public class BattleView : MonoBehaviour
         if (statT > .5f) { fps = frameN / frameAcc; frameAcc = 0; frameN = 0; statT = 0; }
         for (int s = 0; s < sim.S; s++) { var q = sim.sq[s]; byte v = (byte)(sel.Contains(s) ? 1 : 0); if (q.sel != v) { q.sel = v; sim.sq[s] = q; } }
         sel.RemoveAll(s => sim.sq[s].alive == 0);
+        SiegeFrame();
         UpdateCamera();
         Render();
     }
@@ -175,24 +176,7 @@ public class BattleView : MonoBehaviour
     {
         new RenderJob { u = sim.u, sq = sim.sq, capM = capM, capC = capC, boxM = boxM, boxC = boxC, time = Time.time }.Schedule(sim.N, 64).Complete();
         new ArrowRenderJob { ar = sim.ar, m = boxM, c = boxC, off = offArrow }.Schedule(BattleSim.A, 256).Complete();
-        // ladders
-        for (int k = 0; k < 8; k++)
-        {
-            bool on = sim.lad[k].y > 0; float lx = sim.lad[k].x;
-            float3 b = float3(lx, 0, W.WallZ - W.WallHT - .5f), tp = float3(lx, W.WallTop + .3f, W.WallZ - W.WallHT + .1f);
-            Q r = Q.LookRotationSafe(normalize(tp - b), float3(0, 0, -1));
-            float len = distance(b, tp);
-            for (int j = 0; j < 5; j++)
-            {
-                float4x4 m = F4.zero;
-                if (on)
-                {
-                    if (j < 2) m = F4.TRS((b + tp) * .5f + float3(j == 0 ? -.35f : .35f, 0, 0), r, float3(.08f, .08f, len));
-                    else m = F4.TRS(lerp(b, tp, (j - 1) / 4f), r, float3(.75f, .06f, .06f));
-                }
-                boxM[offLadder + k * 5 + j] = m; boxC[offLadder + k * 5 + j] = float4(.5f, .36f, .22f, 1);
-            }
-        }
+        RenderSiege();   // ladders, wrecks, engines, stones, dust
         // banners (tap targets)
         for (int s = 0; s < sim.S; s++)
         {
@@ -534,11 +518,11 @@ public class BattleView : MonoBehaviour
         }
         var white = Texture2D.whiteTexture;
         // HUD
-        GUI.color = new Color(0, 0, 0, .45f); GUI.DrawTexture(new Rect(4, 4, 250 * Ui, 54 * Ui), white); GUI.color = Color.white;
-        GUI.Label(new Rect(10, 6, 260 * Ui, 60 * Ui), $"FPS {fps:0}   sim {simMs:0.0} ms   units {sim.alive[0] + sim.alive[1]}\n" +
-            $"<color=#ff8a7a>ATT {sim.alive[0]}/{sim.start[0]}</color>   <color=#8ab4ff>DEF {sim.alive[1]}/{sim.start[1]}</color>   t {sim.time:0}s   keep {sim.inKeep}/25", st);
+        GUI.color = new Color(0, 0, 0, .45f); GUI.DrawTexture(new Rect(4, 4, 330 * Ui, 72 * Ui), white); GUI.color = Color.white;
+        GUI.Label(new Rect(10, 6, 340 * Ui, 80 * Ui), $"FPS {fps:0}   sim {simMs:0.0} ms   units {sim.alive[0] + sim.alive[1]}\n" +
+            $"<color=#ff8a7a>ATT {sim.alive[0]}/{sim.start[0]}</color>   <color=#8ab4ff>DEF {sim.alive[1]}/{sim.start[1]}</color>   t {sim.time:0}s   keep {sim.inKeep}/25\n" + SiegeHud(), st);
         if (sim.outcome != 0) GUI.Label(new Rect(0, Screen.height * .3f, Screen.width, 60 * Ui), sim.outcome == 1 ? "VICTORY — the siege is broken" : "DEFEAT — the keep has fallen", stBig);
-        if (boxMode) GUI.Label(new Rect(10, 62 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
+        if (boxMode) GUI.Label(new Rect(10, 80 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
         // banner icons: selected first, then own squads, then nearest; a label that would overlap is stacked once, else hidden
         labelOrder.Clear(); placed.Clear();
         for (int s = 0; s < sim.S; s++)
@@ -560,7 +544,7 @@ public class BattleView : MonoBehaviour
             placed.Add(r);
             GUI.color = big ? new Color(1, .9f, .2f, .9f) : q.team == 0 ? new Color(.7f, .15f, .1f, .7f) : new Color(.15f, .3f, .8f, .75f);
             GUI.DrawTexture(r, white); GUI.color = big ? Color.black : Color.white;
-            GUI.Label(r, big ? $"{Short(q.cls)} {q.alive}" : Short(q.cls), big ? stBig2 : stTag);
+            GUI.Label(r, big ? $"{ShortQ(q)} {q.alive}" : ShortQ(q), big ? stBig2 : stTag);
             GUI.color = Color.white;
         }
         // ladder push progress (spearmen toppling a ladder)
@@ -589,7 +573,7 @@ public class BattleView : MonoBehaviour
             GUI.DrawTexture(new Rect(r.x + 2, r.yMax - 6 * Ui, (r.width - 4) * q.morale / 100f, 4 * Ui), white);
             GUI.color = Color.white;
             string state = q.order == (byte)Ord.Rout ? "ROUT" : q.cy > 5 ? "wall" : ((Ord)q.order).ToString().ToLower();
-            GUI.Label(r, $"{Short(q.cls)} {q.alive}\n<size={(int)(10 * Ui)}>{state}</size>", stBtn);
+            GUI.Label(r, $"{ShortQ(q)} {q.alive}\n<size={(int)(10 * Ui)}>{state}</size>", stBtn);
         }
         // demo finger
         foreach (var p in demoPtr) { GUI.color = new Color(1, 1, 1, .8f); GUI.DrawTexture(new Rect(p.x - 14 * Ui, Screen.height - p.y - 14 * Ui, 28 * Ui, 28 * Ui), dot); }
@@ -628,7 +612,11 @@ public class BattleView : MonoBehaviour
 
     IEnumerator Record()
     {
-        while (sim.time < ffTo) yield return null;
+        // fast-forward (same 0.05 s steps as the headless test, so -warSeed n replays its battle n) to the moment the first
+        // wall section gives way: the capture opens on the falling blocks and the rush into the gap
+        while (sim.time < ffTo && sim.breaches == 0) yield return null;
+        pivot = float3(FocusX(), 4, W.WallZ); yaw = 340; pitch = 15; dist = 44; UpdateCamera();
+        ffTo = 0;
         Time.captureFramerate = 30;
         if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
         yield return Demo();
@@ -677,46 +665,41 @@ public class BattleView : MonoBehaviour
         }
     }
 
-    // 30 s of player-style orders: select wall archers, target enemy archers, cavalry sortie onto the archer flank,
-    // drag a spear line behind the gate, swords onto the ladder assault, then camera pinch/twist/tilt.
-    // ladder with the most attackers at its foot or on its rungs
-    int HotLadder()
-    {
-        int best = 0; float bv = -1;
-        for (int k = 0; k < sim.lad.Length; k++)
-        {
-            if (sim.lad[k].y <= 0) continue;
-            float v = 0, lx = sim.lad[k].x;
-            for (int i = 0; i < sim.N; i++) { var a = sim.u[i]; if (a.team == 0 && a.state != 2 && abs(a.pos.x - lx) < 8f && a.pos.z > W.WallZ - 14f && a.pos.z < W.WallZ) v += a.state == 1 ? 4 : 1; }
-            if (v > bv) { bv = v; best = k; }
-        }
-        return best;
-    }
-
-    // 30 s: the defenders (bot-assisted) hold the ladder tops; the finger selects squads and gives orders
+    // 30 s of the siege: stones land on the failing wall section and blocks tumble; the finger sends a reserve squad
+    // behind it; a catapult throws; the ram at the gate; back inside to the breach and the plug line.
     IEnumerator Demo()
     {
-        int k = HotLadder(); float lx = sim.lad[k].x;
-        pivot = float3(lx, 5, W.WallZ - 3); yaw = 335; pitch = 20; dist = 36; // outside, looking up the ladder
-        yield return Wait(.6f);
-        // select the spearmen holding this ladder top
-        int hold = sim.NearestSquad(1, float2(lx, W.WallZ), q => q.cy > 5f && (q.cls == 0 || q.cls == 1), 15f);
-        if (hold >= 0) yield return Tap(SquadPoint(hold));
-        for (float e = 0; e < 7.5f; e += Time.deltaTime) { yaw += 4f * Time.deltaTime; yield return null; }
-        // wide view of the wall, then counter-battery: wall archers onto the enemy archers
-        yield return CamTo(float3(0, 0, 160), 185, 38, 150, 2f);
-        yield return Tap(CtrlRect(2).center);
-        var wallArch = defSquads.FindAll(s => sim.sq[s].cls == 2 && sim.sq[s].alive > 0 && sim.sq[s].cy > 5f);
-        for (int n = 0; n < Mathf.Min(2, wallArch.Count); n++) yield return Tap(BarPoint(wallArch[n]));
-        int ea = sim.NearestSquad(0, float2(0, 100), q => q.cls == 2 && q.order != (byte)Ord.Rout);
-        if (ea >= 0) yield return Tap(SquadPoint(ea));
-        yield return Tap(CtrlRect(2).center);
-        for (float e = 0; e < 4f; e += Time.deltaTime) { Twist(-8f * Time.deltaTime); yield return null; }
-        // another ladder up close
-        int k2 = HotLadder(); if (k2 == k) k2 = (k + 3) % sim.lad.Length;
-        yield return CamTo(float3(sim.lad[k2].x, 5, W.WallZ - 3), 25, 22, 40, 2f);
-        for (float e = 0; e < 6f; e += Time.deltaTime) { yaw -= 5f * Time.deltaTime; Pinch(1f - Time.deltaTime * .03f); yield return null; }
-        yield return CamTo(float3(0, 0, 175), 180, 50, 190, 2.5f);
+        float wx = FocusX();
+        // outside the damaged stretch: stones come down on it and the last rows go
+        for (float e = 0; e < 9f; e += Time.deltaTime) { yaw += 1.6f * Time.deltaTime; wx = FocusX(); pivot.x = lerp(pivot.x, wx, .05f); yield return null; }
+        // the player answers: a sword squad from the reserve is sent to stand behind the failing stretch
+        var res = defSquads.FindAll(s => sim.sq[s].cls == 1 && sim.sq[s].alive > 20 && sim.sq[s].cy < 5f);
+        res.Sort((a, b) => abs(sim.sq[a].centroid.x - wx).CompareTo(abs(sim.sq[b].centroid.x - wx)));
+        if (res.Count > 0)
+        {
+            yield return CamTo(float3(wx, 2, W.WallZ + 14f), 190, 48, 70, 1.6f);
+            yield return Tap(CtrlRect(2).center);
+            yield return Tap(BarPoint(res[0]));
+            yield return Tap(cam.WorldToScreenPoint(new Vector3(wx, W.Height(wx, W.WallZ + 7f), W.WallZ + 7f)));
+            yield return Tap(CtrlRect(2).center);
+        }
+        // behind the catapult that is pounding it, as it throws
+        int cat = -1; float cd = 1e9f;
+        for (int e = 0; e < sim.eng.Length; e++) if (sim.eng[e].kind == 1 && sim.EngineWorks(e)) { float dd = abs(sim.eng[e].aim.x - wx); if (dd < cd) { cd = dd; cat = e; } }
+        if (cat >= 0)
+        {
+            var g = sim.eng[cat];
+            yield return CamTo(float3(g.pos.x, W.Height(g.pos.x, g.pos.y) + 3, g.pos.y), 20, 14, 24, 1.4f);
+            for (float e = 0; e < 3f; e += Time.deltaTime) { yaw -= 6f * Time.deltaTime; yield return null; }
+        }
+        // the ram under its shed at the gate
+        yield return CamTo(float3(W.GateX, W.Height(W.GateX, W.WallZ - 5) + 3, W.WallZ - 4), 320, 22, 30, 1.6f);
+        for (float e = 0; e < 2.5f; e += Time.deltaTime) { yaw += 5f * Time.deltaTime; yield return null; }
+        // inside, at the breach: the plug line against the rubble and the debris
+        wx = FocusX();
+        yield return CamTo(float3(wx, 3, W.WallZ + 4), 165, 32, 40, 1.8f);
+        for (float e = 0; e < 4f; e += Time.deltaTime) { yaw -= 4f * Time.deltaTime; yield return null; }
+        yield return CamTo(float3(0, 0, 165), 182, 42, 170, 2.2f);
         while (recFrame < 900 && recDir != "") yield return null;
         if (recDir == "") yield return Wait(3f);
     }}

@@ -1,0 +1,1 @@
+avgFps=153.8 worstFrameMs=18.2 avgSimMs=1.62 units=3304 alive=2958 inCombatMin=1315 screen=2560x1440 gpu=NVIDIA GeForce RTX 2060 SUPER t=86
