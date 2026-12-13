@@ -45,6 +45,7 @@ public partial class BattleView : MonoBehaviour
     readonly List<Vector2> demoPtr = new List<Vector2>();
     Texture2D dot; GUIStyle st, stBig, stBtn, stTag, stBig2;
     readonly List<int> defSquads = new List<int>();
+    bool hornPick;   // HORN pressed: choose the edge the relief horse rides in from
 
     struct Plan { public int s; public float2 c, fwd; public int files; public bool wall; }
 
@@ -67,7 +68,7 @@ public partial class BattleView : MonoBehaviour
         cam = Camera.main;
         BuildWorld();
         sim = new BattleSim(); sim.Build(scale, uint.Parse(Arg("-warSeed", "12345")));   // -warSeed n: the headless test's battle n
-        for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1) defSquads.Add(s);
+        for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1 && !sim.IsHorn(s)) defSquads.Add(s);   // relief horse: tap its banner
 
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
         tmp = GameObject.CreatePrimitive(PrimitiveType.Cube); boxMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
@@ -86,7 +87,7 @@ public partial class BattleView : MonoBehaviour
         dot.Apply();
 
         if (demo == "fps") { sim.autoDefend = true; ffTo = float.Parse(Arg("-warFF", "70"), System.Globalization.CultureInfo.InvariantCulture); Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
-        else if (demo == "record") { sim.autoDefend = true; ffTo = 300f; StartCoroutine(Record()); }
+        else if (demo == "record") { sim.autoDefend = true; sim.botHorn = false; ffTo = 300f; StartCoroutine(Record()); }
     }
 
     void OnDestroy()
@@ -228,7 +229,8 @@ public partial class BattleView : MonoBehaviour
         {
             var a = u[i]; var q = sq[a.squad];
             bool dead = a.state == 2;
-            float fall = dead ? min(1f, a.deadT * 2.2f) * 1.45f : 0;
+            if (dead && a.hp > 0) { capM[i] = F4.zero; for (int k = 0; k < 6; k++) boxM[i * 6 + k] = F4.zero; return; }   // relief horse still off the map
+            float fall = dead ? min(1f, a.deadT * 2.2f) * 1.45f : a.stun > 0 ? 1.4f * saturate(a.stun * 2.5f) : 0;   // knocked down by a charge
             float sc = a.cls == 5 ? 1.25f : 1f;
             float4x4 root = mul(F4.TRS(a.pos, Q.RotateY(a.yaw), sc), F4.RotateX(-fall));
             float mv = dead ? 0 : saturate(length(a.vel) / 2f);
@@ -403,6 +405,7 @@ public partial class BattleView : MonoBehaviour
 
     public void TapScreen(Vector2 sp, bool touch)
     {
+        if (HornTap(sp)) return;
         if (InBar(sp)) { BarTap(sp); return; }
         int s = PickSquad(sp);
         if (s >= 0 && sim.sq[s].team == 1) { if (!(sel.Count == 1 && sel[0] == s)) { sel.Clear(); sel.Add(s); } return; }
@@ -412,6 +415,7 @@ public partial class BattleView : MonoBehaviour
 
     void ClickLeft(Vector2 sp, bool add)
     {
+        if (HornTap(sp)) return;
         int s = PickSquad(sp);
         if (s >= 0 && sim.sq[s].team == 1) { if (!add) sel.Clear(); if (!sel.Contains(s)) sel.Add(s); }
         else if (s >= 0 && sel.Count > 0) foreach (var x in sel) sim.OrderAttack(x, s);
@@ -503,6 +507,67 @@ public partial class BattleView : MonoBehaviour
     static string Short(byte c) => c switch { 0 => "SP", 1 => "SW", 2 => "AR", 3 => "CV", 4 => "LD", 6 => "ENG", _ => "CMD" };
     static string ShortQ(Squad q) => q.engine == 1 ? "CAT" : q.engine == 2 ? "RAM" : Short(q.cls);
 
+    // ---------------- horn: relief horse from the edge of the view ----------------
+    Rect HornBtn() => new Rect(Screen.width - 112 * Ui, Screen.height - 52 * Ui, 106 * Ui, 46 * Ui);
+    Rect HornArrow(int k)
+    {
+        float w = 96 * Ui, h = 72 * Ui;
+        return k == 0 ? new Rect(6 * Ui, Screen.height * .5f - h * .5f, w, h) : k == 1 ? new Rect(Screen.width - w - 6 * Ui, Screen.height * .5f - h * .5f, w, h)
+                      : new Rect(Screen.width * .5f - w * .5f, BarH + 8 * Ui, w, h);
+    }
+    bool HornTap(Vector2 sp)
+    {
+        if (HornBtn().Contains(sp)) { hornPick = sim.HornLeft > 0 && !hornPick; return true; }
+        if (!hornPick) return false;
+        for (int k = 0; k < 3; k++) if (HornArrow(k).Contains(sp)) { BlowHorn(k); hornPick = false; return true; }
+        return false;
+    }
+    // left / right / bottom edge of the screen, as the camera faces: the riders come in from there toward the view centre
+    void BlowHorn(int k)
+    {
+        float yr = radians(yaw); float2 r = float2(cos(yr), -sin(yr)), f = float2(sin(yr), cos(yr));
+        float2 dir = k == 0 ? -r : k == 1 ? r : -f, aim = pivot.xz;
+        sim.CallHorn(BattleSim.HornEntry(aim, dir), aim);
+    }
+    float2 HornCentroid(out int alive)
+    {
+        float2 c = 0; alive = 0; int g = sim.hornCalls - 1; if (g < 0) return c;
+        for (int k = 0; k < BattleSim.HornPer; k++) { var q = sim.sq[sim.hornSq[g * BattleSim.HornPer + k]]; if (q.alive > 0) { c += q.centroid * q.alive; alive += q.alive; } }
+        return alive > 0 ? c / alive : c;
+    }
+    void HornGui(Texture2D white)
+    {
+        var hb = G(HornBtn());
+        GUI.color = sim.HornLeft <= 0 ? new Color(.25f, .25f, .25f, .7f) : hornPick ? new Color(1f, .78f, .2f, .95f) : new Color(.55f, .36f, .1f, .9f);
+        GUI.DrawTexture(hb, white); GUI.color = hornPick ? Color.black : Color.white; GUI.Label(hb, $"HORN  x{sim.HornLeft}", stBig2); GUI.color = Color.white;
+        if (hornPick)
+        {
+            string[] t = { "<<\nHORN", "HORN\n>>", "HORN  vv" };
+            for (int k = 0; k < 3; k++) { var r = G(HornArrow(k)); GUI.color = new Color(1f, .78f, .2f, .85f); GUI.DrawTexture(r, white); GUI.color = Color.black; GUI.Label(r, t[k], stBig2); }
+            GUI.color = Color.white;
+            GUI.Label(new Rect(0, Screen.height * .5f + 44 * Ui, Screen.width, 24 * Ui), "relief horse: pick the edge they ride in from", stBig2);
+        }
+        if (sim.hornCalls == 0) return;
+        float age = sim.time - sim.hornT[sim.hornCalls - 1];
+        if (age < 4f)
+        {
+            GUI.color = new Color(1f, .85f, .3f, Mathf.Clamp01(4f - age));
+            GUI.Label(new Rect(0, Screen.height * .2f, Screen.width, 50 * Ui), "HORN!  The relief horse rides in", stBig);
+            GUI.color = Color.white;
+        }
+        if (age < 25f)
+        {   // where they are: a gold tag on the riders, pinned to the screen edge while they are out of view
+            var c = HornCentroid(out int n); if (n == 0) return;
+            var p = cam.WorldToScreenPoint(new Vector3(c.x, W.Height(c.x, c.y) + 4f, c.y));
+            bool behind = p.z < 0; if (behind) { p.x = Screen.width - p.x; p.y = 0; }
+            float m = 30 * Ui; bool off = behind || p.x < m || p.x > Screen.width - m || p.y < BarH + m || p.y > Screen.height - m;
+            float x = Mathf.Clamp(p.x, m, Screen.width - m), y = Mathf.Clamp(p.y, BarH + m, Screen.height - m);
+            var r = new Rect(x - 34 * Ui, Screen.height - y - 11 * Ui, 68 * Ui, 22 * Ui);
+            GUI.color = new Color(1f, .78f, .2f, .9f); GUI.DrawTexture(r, white); GUI.color = Color.black;
+            GUI.Label(r, off ? $"HORN {n} >" : $"HORN {n}", stTag); GUI.color = Color.white;
+        }
+    }
+
     static Rect G(Rect r) => new Rect(r.x, Screen.height - r.y - r.height, r.width, r.height); // screen rect -> GUI rect
 
     void OnGUI()
@@ -522,6 +587,7 @@ public partial class BattleView : MonoBehaviour
         GUI.Label(new Rect(10, 6, 340 * Ui, 80 * Ui), $"FPS {fps:0}   sim {simMs:0.0} ms   units {sim.alive[0] + sim.alive[1]}\n" +
             $"<color=#ff8a7a>ATT {sim.alive[0]}/{sim.start[0]}</color>   <color=#8ab4ff>DEF {sim.alive[1]}/{sim.start[1]}</color>   t {sim.time:0}s   keep {sim.inKeep}/25\n" + SiegeHud(), st);
         if (sim.outcome != 0) GUI.Label(new Rect(0, Screen.height * .3f, Screen.width, 60 * Ui), sim.outcome == 1 ? "VICTORY — the siege is broken" : "DEFEAT — the keep has fallen", stBig);
+        HornGui(white);
         if (boxMode) GUI.Label(new Rect(10, 80 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
         // banner icons: selected first, then own squads, then nearest; a label that would overlap is stacked once, else hidden
         labelOrder.Clear(); placed.Clear();
@@ -544,7 +610,8 @@ public partial class BattleView : MonoBehaviour
             placed.Add(r);
             GUI.color = big ? new Color(1, .9f, .2f, .9f) : q.team == 0 ? new Color(.7f, .15f, .1f, .7f) : new Color(.15f, .3f, .8f, .75f);
             GUI.DrawTexture(r, white); GUI.color = big ? Color.black : Color.white;
-            GUI.Label(r, big ? $"{ShortQ(q)} {q.alive}" : ShortQ(q), big ? stBig2 : stTag);
+            string nm = sim.IsHorn(s) ? "HRN" : ShortQ(q);
+            GUI.Label(r, big ? $"{nm} {q.alive}" : nm, big ? stBig2 : stTag);
             GUI.color = Color.white;
         }
         // ladder push progress (spearmen toppling a ladder)
@@ -612,10 +679,10 @@ public partial class BattleView : MonoBehaviour
 
     IEnumerator Record()
     {
-        // fast-forward (same 0.05 s steps as the headless test, so -warSeed n replays its battle n) to the moment the first
-        // wall section gives way: the capture opens on the falling blocks and the rush into the gap
-        while (sim.time < ffTo && sim.breaches == 0) yield return null;
-        pivot = float3(FocusX(), 4, W.WallZ); yaw = 340; pitch = 15; dist = 44; UpdateCamera();
+        // fast-forward (same 0.05 s steps as the headless test, so -warSeed n replays its battle n) until the assault has
+        // massed at the foot of the wall: the moment the autopilot would blow the horn (here the finger does it)
+        float2 cc;
+        while (sim.time < ffTo && !(sim.time > 50f && sim.WallCrowd(out cc) >= 250)) yield return null;
         ffTo = 0;
         Time.captureFramerate = 30;
         if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
@@ -665,41 +732,31 @@ public partial class BattleView : MonoBehaviour
         }
     }
 
-    // 30 s of the siege: stones land on the failing wall section and blocks tumble; the finger sends a reserve squad
-    // behind it; a catapult throws; the ram at the gate; back inside to the breach and the plug line.
+    // 30 s: the assault massed at the wall; the finger blows the horn and picks the edge nearest the crowd; from the
+    // crowd's flank, the relief horse comes in, bowls the stormers over and breaks them; then a wide view of the rout.
     IEnumerator Demo()
     {
-        float wx = FocusX();
-        // outside the damaged stretch: stones come down on it and the last rows go
-        for (float e = 0; e < 9f; e += Time.deltaTime) { yaw += 1.6f * Time.deltaTime; wx = FocusX(); pivot.x = lerp(pivot.x, wx, .05f); yield return null; }
-        // the player answers: a sword squad from the reserve is sent to stand behind the failing stretch
-        var res = defSquads.FindAll(s => sim.sq[s].cls == 1 && sim.sq[s].alive > 20 && sim.sq[s].cy < 5f);
-        res.Sort((a, b) => abs(sim.sq[a].centroid.x - wx).CompareTo(abs(sim.sq[b].centroid.x - wx)));
-        if (res.Count > 0)
+        sim.WallCrowd(out float2 c);
+        float side = c.x < 0 ? -1f : 1f;
+        pivot = float3(c.x, W.Height(c.x, c.y - 4f), c.y - 4f); yaw = 0; pitch = 32; dist = 95; UpdateCamera();
+        yield return Wait(2.5f);
+        yield return Tap(HornBtn().center);
+        yield return Wait(.4f);
+        yield return Tap(HornArrow(side < 0 ? 0 : 1).center);
+        float t0 = sim.time;
+        yield return CamTo(float3(c.x + side * 22f, 2, c.y - 6f), side < 0 ? 270 : 90, 15, 52, 1.8f);
+        while (sim.time - t0 < 12.5f)
         {
-            yield return CamTo(float3(wx, 2, W.WallZ + 14f), 190, 48, 70, 1.6f);
-            yield return Tap(CtrlRect(2).center);
-            yield return Tap(BarPoint(res[0]));
-            yield return Tap(cam.WorldToScreenPoint(new Vector3(wx, W.Height(wx, W.WallZ + 7f), W.WallZ + 7f)));
-            yield return Tap(CtrlRect(2).center);
+            var h = HornCentroid(out int n); if (n > 0) { float2 m = lerp(h, c, .5f); pivot.x = lerp(pivot.x, m.x, .04f); pivot.z = lerp(pivot.z, m.y, .04f); }
+            yield return null;
         }
-        // behind the catapult that is pounding it, as it throws
-        int cat = -1; float cd = 1e9f;
-        for (int e = 0; e < sim.eng.Length; e++) if (sim.eng[e].kind == 1 && sim.EngineWorks(e)) { float dd = abs(sim.eng[e].aim.x - wx); if (dd < cd) { cd = dd; cat = e; } }
-        if (cat >= 0)
+        for (float e = 0; e < 7f; e += Time.deltaTime)
         {
-            var g = sim.eng[cat];
-            yield return CamTo(float3(g.pos.x, W.Height(g.pos.x, g.pos.y) + 3, g.pos.y), 20, 14, 24, 1.4f);
-            for (float e = 0; e < 3f; e += Time.deltaTime) { yaw -= 6f * Time.deltaTime; yield return null; }
+            var h = HornCentroid(out int n); if (n > 0) { pivot.x = lerp(pivot.x, h.x, .03f); pivot.z = lerp(pivot.z, h.y, .03f); }
+            yaw -= side * 9f * Time.deltaTime; dist = lerp(dist, 62f, .02f); pitch = lerp(pitch, 26f, .02f);
+            yield return null;
         }
-        // the ram under its shed at the gate
-        yield return CamTo(float3(W.GateX, W.Height(W.GateX, W.WallZ - 5) + 3, W.WallZ - 4), 320, 22, 30, 1.6f);
-        for (float e = 0; e < 2.5f; e += Time.deltaTime) { yaw += 5f * Time.deltaTime; yield return null; }
-        // inside, at the breach: the plug line against the rubble and the debris
-        wx = FocusX();
-        yield return CamTo(float3(wx, 3, W.WallZ + 4), 165, 32, 40, 1.8f);
-        for (float e = 0; e < 4f; e += Time.deltaTime) { yaw -= 4f * Time.deltaTime; yield return null; }
-        yield return CamTo(float3(0, 0, 165), 182, 42, 170, 2.2f);
+        yield return CamTo(float3(c.x, 0, W.WallZ - 34f), 0, 52, 165, 2.5f);
         while (recFrame < 900 && recDir != "") yield return null;
         if (recDir == "") yield return Wait(3f);
     }}

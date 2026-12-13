@@ -11,7 +11,7 @@ public struct Stat { public float hp, dmg, cd, reach, speed, armor, radius, spac
 public struct Unit
 {
     public float3 pos; public float2 vel;
-    public float yaw, hp, cd, phase, swing, deadT, climb, ammo;
+    public float yaw, hp, cd, phase, swing, deadT, climb, ammo, stun;   // stun: knocked down by a charge (seconds left)
     public int squad, slot;
     public byte team, cls, state, onWall; // state: 0 alive, 1 climbing ladder, 2 dead
 }
@@ -21,7 +21,7 @@ public struct Squad
     public float2 anchor, fwd, dest, destFwd, centroid;
     public float cy, morale, speed, spacing, engageR, ammo;
     public int files, alive, size, target, ladder, wave;
-    public byte team, cls, order, wall, fire, sel, aura, combat, engine, gap; // engine: 0 none, 1 catapult, 2 ram; gap: storm openings first
+    public byte team, cls, order, wall, fire, sel, aura, combat, engine, gap, horn; // engine: 0 none, 1 catapult, 2 ram; gap: storm openings first; horn: relief horse (routs off the map)
 }
 
 public struct Arrow { public float3 pos, vel; public float life, mul; public byte team, state; } // state 0 free, 1 flying, 2 stuck

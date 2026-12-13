@@ -26,7 +26,7 @@ public partial class BattleSim
 
     void BuildSiege()
     {
-        lvl = new NativeArray<byte>(W.Cols, Allocator.Persistent);
+        lvl = new NativeArray<byte>(W.Cols, Allocator.Persistent); adm = new NativeArray<float>(W.Cols + 2, Allocator.Persistent); where = new byte[N];
         pass = new NativeArray<float>(2 * W.Cols + 4, Allocator.Persistent);
         colHp = new float[W.Cols];
         for (int c = 0; c < W.Cols; c++) { bool solid = W.SolidCol(c); lvl[c] = (byte)(solid ? 255 : 5); colHp[c] = solid ? 0 : W.ColHp; }
@@ -47,7 +47,7 @@ public partial class BattleSim
         UpdatePasses();
     }
 
-    void DisposeSiege() { if (lvl.IsCreated) { lvl.Dispose(); pass.Dispose(); } }
+    void DisposeSiege() { if (lvl.IsCreated) { lvl.Dispose(); pass.Dispose(); adm.Dispose(); } }
 
     public float WallH(float x) { byte l = lvl[W.Col(x)]; return l == 255 ? W.WallTop : l * 1.5f; }
     public int EngineOf(int s) { for (int e = 0; e < eng.Length; e++) if (eng[e].squad == s) return e; return -1; }
@@ -55,42 +55,64 @@ public partial class BattleSim
     public bool EngineWorks(int e) { var g = eng[e]; var q = sq[g.squad]; return g.state == 0 && q.alive >= 2 && q.order != (byte)Ord.Rout; }
 
     // A breach is a slope of loose masonry the width of the fallen columns: only so many men fit inside the wall's
-    // thickness at once. The ones furthest through keep their place; the rest are shoved back to the foot of the wall.
-    readonly List<int2> gapQ = new List<int2>();
-    void ThrottleGaps()
+    // thickness at once. Men at its mouth queue: each frame the free places are shared out among those waiting
+    // (UnitJob refuses the step into the rubble to the others, so they stand and wait their turn).
+    public NativeArray<float> adm;
+    int[] gOcc = new int[W.Cols + 2], gWait = new int[W.Cols + 2];
+    public int GapCap(int p) => max(3, (int)(pass[2 + 2 * p] * 2f / .9f) * 3);
+    void GapAdmit()
+    {
+        int np = (int)pass[0]; if (np == 0) return;
+        System.Array.Clear(gOcc, 0, np); System.Array.Clear(gWait, 0, np);
+        for (int i = 0; i < N; i++)
+        {
+            var a = u[i];
+            if (a.state != 0 || a.onWall != 0) continue;
+            float dz = abs(a.pos.z - W.WallZ); if (dz > W.WallHT + 2f) continue;
+            for (int p = 0; p < np; p++)
+            {
+                if (abs(a.pos.x - pass[1 + 2 * p]) > pass[2 + 2 * p] + .3f) continue;
+                if (dz < W.WallHT) gOcc[p]++;
+                else if (!(autoDefend && a.team == 1 && sq[a.squad].sel == 0 && a.cls != (byte)Cls.Cavalry)) gWait[p]++;
+                break;
+            }
+        }
+        for (int p = 0; p < np; p++) { int free = GapCap(p) - gOcc[p]; adm[p] = free <= 0 ? 0 : min(1f, free / max(1f, gWait[p])); }
+    }
+    public int GapOcc(int p) => gOcc[p];
+
+    // How attackers got inside: over the wall (ladders, stairs), through a rubble gap, through the broken gate, or
+    // anywhere else (which would be a bug: the test reports it).
+    byte[] where;   // 0 outside on the ground, 1 on the wall or a ladder, 2 inside on the ground
+    public int entWall, entGap, entGate, entBad;
+    void TrackEntries()
     {
         int np = (int)pass[0];
-        for (int p = 0; p < np; p++)
+        for (int i = 0; i < N; i++)
         {
-            float px = pass[1 + 2 * p], hw = pass[2 + 2 * p];
-            int cap = max(3, (int)(hw * 2f / .9f) * 3);
-            gapQ.Clear();
-            for (int i = 0; i < N; i++)
+            var a = u[i]; if (a.team != 0 || a.state == 2) continue;
+            byte w = a.state == 1 || a.onWall != 0 ? (byte)1 : a.pos.z > W.WallZ + W.WallHT ? (byte)2 : a.pos.z < W.WallZ - W.WallHT ? (byte)0 : where[i];
+            if (w == 2 && where[i] != 2)
             {
-                var a = u[i];
-                if (a.state != 0 || a.onWall != 0 || abs(a.pos.z - W.WallZ) >= W.WallHT || abs(a.pos.x - px) > hw + .3f) continue;
-                if (autoDefend && a.team == 1 && sq[a.squad].sel == 0 && a.cls != (byte)Cls.Cavalry)
-                {   // the autopilot holds the inner lip of a breach; it never feeds men out into the rubble
-                    float z = W.WallZ + W.WallHT + .15f; a.pos = float3(a.pos.x, W.Height(a.pos.x, z), z); a.vel = 0; u[i] = a; continue;
+                if (where[i] == 1) entWall++;
+                else if (gateOpen && abs(a.pos.x - W.GateX) < W.GateHW + .5f) entGate++;
+                else
+                {
+                    bool gap = false;
+                    for (int p = 0; p < np; p++) if (abs(a.pos.x - pass[1 + 2 * p]) <= pass[2 + 2 * p] + 1.5f) gap = true;
+                    if (gap) entGap++; else entBad++;
                 }
-                float prog = a.team == 0 ? a.pos.z - W.WallZ : W.WallZ - a.pos.z;   // how far through, from its own side
-                gapQ.Add(int2(i, (int)(prog * 1000f)));
             }
-            if (gapQ.Count <= cap) continue;
-            gapQ.Sort((x, y) => y.y.CompareTo(x.y));
-            for (int k = cap; k < gapQ.Count; k++)
-            {
-                int i = gapQ[k].x; var a = u[i];
-                float z = a.team == 0 ? W.WallZ - W.WallHT - .15f : W.WallZ + W.WallHT + .15f;
-                a.pos = float3(a.pos.x, W.Height(a.pos.x, z), z); a.vel = 0;
-                u[i] = a;
-            }
+            where[i] = w;
         }
     }
 
+    // a squad deliberately posted over the gate (wall order with its post on the gatehouse) drops stones on the ram
+    static bool Posted(Squad q) => q.wall != 0 && abs(q.dest.x - W.GateX) < W.GateHW + 3f;
+
     void Siege(float dt)
     {
-        ThrottleGaps();
+        TrackEntries();
         for (int e = 0; e < eng.Length; e++)
         {
             var g = eng[e]; var q = sq[g.squad];
@@ -115,7 +137,7 @@ public partial class BattleSim
                 if (distance(g.pos, float2(W.GateX, W.WallZ - W.WallHT - 1.5f)) < 3f)
                 {
                     g.reload -= dt * min(crew, 12) / 12f;
-                    if (g.reload <= 0) { g.reload = 2.5f; g.swing = .6f; gateHp -= 80f; if (gateHp <= 0) OpenGate(); }
+                    if (g.reload <= 0) { g.reload = 2.5f; g.swing = .6f; gateHp -= 150f; if (gateHp <= 0) OpenGate(); }
                 }
             }
             eng[e] = g;
@@ -215,7 +237,7 @@ public partial class BattleSim
         for (int i = 0; i < N; i++)
         {
             var a = u[i]; if (a.state != 0) continue;
-            if (a.team == 1 && a.onWall != 0 && abs(a.pos.x - W.GateX) < W.GateHW) top++;
+            if (a.team == 1 && a.onWall != 0 && abs(a.pos.x - W.GateX) < W.GateHW && Posted(sq[a.squad])) top++;   // only men told to man the gatehouse
             else if (a.team == 0 && a.onWall == 0 && abs(a.pos.x - W.GateX) < 6f && a.pos.z > W.WallZ - 9f && a.pos.z < W.WallZ) below++;
         }
         if (top == 0 || below == 0) return;

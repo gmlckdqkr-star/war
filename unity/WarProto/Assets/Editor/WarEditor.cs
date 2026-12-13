@@ -96,22 +96,31 @@ public static class WarEditor
         int seeds = int.Parse(Arg("-warSeeds", "5"), inv);
         BattleSim.ArcherPriority = int.Parse(Arg("-warArcherPri", "1"), inv);
         var lines = new List<string>(); var table = new List<string>();
-        int[] wins = new int[2];
-        foreach (bool auto in new[] { false, true })
-            for (uint seed = 1; seed <= seeds; seed++)
+        string modes = Arg("-warModes", "012");   // 0 no input, 1 bot without the horn, 2 bot with the horn
+        string[] names = { "no input", "bot, no horn", "bot + horn", "bot + horn into the spears", "horn only", "horn only, into the spears" };   // 3: same riders, called at 30 s / 75 s head-on, charging the spear blocks
+        int[] wins = new int[6];
+        foreach (char mc in modes)
+            for (uint seed = uint.Parse(Arg("-warFrom", "1"), inv); seed <= seeds; seed++)
             {
-                var s = new BattleSim { autoDefend = auto };
+                int mi = mc - '0'; bool auto = mi >= 1 && mi <= 3;
+                var s = new BattleSim { autoDefend = auto, hornEnabled = mi >= 2, botHorn = mi == 2 || mi == 4, hornOnly = mi == 4, hornBlunt = mi == 3 || mi == 5 };
                 s.Build(scale, seed);
-                var sw = Stopwatch.StartNew(); float next = 60f; int steps = 0;
-                string mode = auto ? "bot" : "no input";
+                float every = float.Parse(Arg("-warEvery", "60"), inv); var sw = Stopwatch.StartNew(); float next = every; int steps = 0;
+                string mode = names[mi];
                 lines.Add($"## seed={seed} defenders={mode} units={s.N} (att {s.start[0]}, def {s.start[1]}) squads={s.S}");
                 while (s.time < 900f && s.outcome == 0)
                 {
                     s.Step(.05f); steps++;
-                    if (s.time >= next) { next += 60f; lines.Add(Line(s)); }
+                    if ((mi == 3 || mi == 5) && s.HornLeft > 0 && s.time >= (s.hornCalls == 0 ? 30f : 75f))
+                    {   // the wrong call: early, before the assault is stuck at the wall, straight into the attacking spears' faces
+                        float2 c = 0; int n = 0;
+                        for (int q = 0; q < s.S; q++) { var r = s.sq[q]; if (r.team == 0 && r.alive > 0 && r.cls == (byte)Cls.Spear) { c += r.centroid * r.alive; n += r.alive; } }
+                        if (n > 0) { c /= n; s.CallHorn(BattleSim.HornEntry(c, new float2(0, 1)), c); }
+                    }
+                    if (s.time >= next) { next += every; lines.Add(Line(s)); if (s.time > 262 && s.time < 292 && Arg("-warDbg", "") != "") for (int q = 0; q < s.S; q++) { var r = s.sq[q]; if (r.team == 1 && r.alive > 0) lines.Add($"  sq{q} cls{r.cls} n{r.alive} ord{r.order} wall{r.wall} c({r.centroid.x:0},{r.centroid.y:0}) d({r.dest.x:0},{r.dest.y:0}) m{r.morale:0} cb{r.combat} tgt{r.target}"); } }
                 }
                 string res = s.outcome == 1 ? "DEFENDERS WIN" : s.outcome == 2 ? "ATTACKERS WIN" : "TIMEOUT";
-                if (s.outcome == 1) wins[auto ? 1 : 0]++;
+                if (s.outcome == 1) wins[mi]++;
                 if (s.outcome == 0)
                 {
                     var sb = new System.Text.StringBuilder("  stall ladders:");
@@ -128,16 +137,17 @@ public static class WarEditor
                 lines.Add($"RESULT {res} at t={s.time:0}s | {Line(s)} | avg step {sw.Elapsed.TotalMilliseconds / steps:0.00} ms");
                 int burnt = 0; for (int e = 0; e < s.eng.Length; e++) if (s.eng[e].kind == 1 && !s.EngineWorks(e)) burnt++;
                 string gate = s.gateOpen ? $"broken {s.gateOpenT:0}s" : $"{s.gateHp / W.GateHp * 100:0}%";
-                table.Add($"| {seed} | {mode} | {res} | {s.time:0} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.breaches}{(s.firstBreachT >= 0 ? $" ({s.firstBreachT:0}s)" : "")} | {gate} | {s.stonesOnWall}/{s.stonesFired} | {burnt}/3 | {s.pushes} | {s.laddersBuilt} | {s.kills[0]}/{s.kills[2]} | {s.kills[1]}/{s.kills[3]} | {s.stoneKills}/{s.gateKills} |");
+                string horn = s.hornCalls == 0 ? "-" : string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(s.hornT, s.hornCalls), x => $"{x:0}s")) + $" (riders lost {HornLost(s)}, rode off {s.hornLeftField}, knocked {s.kills[4]})";
+                table.Add($"| {seed} | {mode} | {res} | {s.time:0} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.breaches}{(s.firstBreachT >= 0 ? $" ({s.firstBreachT:0}s)" : "")} | {gate} | {s.entWall}/{s.entGap}/{s.entGate}/{s.entBad} | {burnt}/3 | {horn} | {s.pushes} | {s.laddersBuilt} | {s.kills[0]}/{s.kills[2]} | {s.kills[1]}/{s.kills[3]} | {s.stoneKills}/{s.gateKills} |");
                 s.Dispose();
             }
         var head = new List<string>
         {
-            $"# Stage 6 (siege physics) sim test  scale={scale} seeds={seeds} archerPriority={BattleSim.ArcherPriority}",
-            $"defender wins: no input {wins[0]}/{seeds}, bot {wins[1]}/{seeds}",
+            $"# Stage 7 (horn cavalry, siege follow-up) sim test  scale={scale} seeds={seeds} modes={modes} archerPriority={BattleSim.ArcherPriority}",
+            $"defender wins: no input {wins[0]}/{seeds}, bot without horn {wins[1]}/{seeds}, bot with horn {wins[2]}/{seeds}" + (modes.Contains("3") ? $", bot + horn into the spears {wins[3]}/{seeds}" : "") + (modes.Contains("4") ? $", horn only {wins[4]}/{seeds}" : "") + (modes.Contains("5") ? $", horn only into the spears {wins[5]}/{seeds}" : ""),
             "",
-            "| seed | defenders | result | t (s) | attackers alive | defenders alive | breaches (first) | gate | stones on wall/fired | catapults stopped | ladders toppled | ladders rebuilt | att deaths arrow/melee | def deaths arrow/melee | stone/gatehouse kills |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "| seed | defenders | result | t (s) | attackers alive | defenders alive | breaches (first) | gate | attackers in via wall/gap/gate/other | catapults stopped | horn calls | ladders toppled | ladders rebuilt | att deaths arrow/melee | def deaths arrow/melee | stone/gatehouse kills |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         };
         head.AddRange(table); head.Add(""); head.Add("## timelines (every 60 s)"); head.AddRange(lines);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
@@ -145,6 +155,12 @@ public static class WarEditor
         foreach (var l in head) if (l.StartsWith("|") || l.StartsWith("def") || l.StartsWith("#")) Debug.Log("[War] " + l);
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
+    static int HornLost(BattleSim s)
+    {   // riders called in, minus those still on the field and those who rode off the map
+        int alive = 0; for (int q = 0; q < s.S; q++) if (s.IsHorn(q)) alive += s.sq[q].alive;
+        return s.hornCalls * BattleSim.HornPer * BattleSim.HornSize - alive - s.hornLeftField;
+    }
+
     static string Line(BattleSim s)
     {
         int lad = 0; for (int k = 0; k < s.lad.Length; k++) if (s.lad[k].y > 0) lad++;
@@ -153,7 +169,7 @@ public static class WarEditor
         for (int i = 0; i < s.N; i++) if (s.u[i].team == 0 && s.u[i].state != 2 && s.u[i].onWall != 0) onWall0++;
         var dc = new int[6]; var dz = new int[3];
         for (int i = 0; i < s.N; i++) { var a = s.u[i]; if (a.team != 1 || a.state == 2) continue; dc[a.cls]++; dz[a.onWall != 0 ? 2 : a.pos.z > W.WallZ ? 1 : 0]++; }
-        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]} toppled={s.pushes} falls={s.falls} breaches={s.breaches} gate={s.gateHp:0}{(s.gateOpen ? "(open)" : "")} stones={s.stonesOnWall}/{s.stonesFired} burnt={s.enginesBurnt} spare={s.spareLadders} built={s.laddersBuilt}";
+        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} inside={s.breachN} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]} toppled={s.pushes} falls={s.falls} breaches={s.breaches} gate={s.gateHp:0}{(s.gateOpen ? "(open)" : "")} stones={s.stonesOnWall}/{s.stonesFired} burnt={s.enginesBurnt} spare={s.spareLadders} built={s.laddersBuilt}";
     }
 
     // Opens the battle scene and enters play mode (non-batch editor launch with -warDemo fps|record).
