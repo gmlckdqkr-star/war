@@ -3,7 +3,7 @@ using Unity.Mathematics;
 using static Unity.Mathematics.math;
 
 // Grey-box war prototype: shared data types and world geometry (Burst-safe, no managed state).
-public enum Cls : byte { Spear, Sword, Archer, Cavalry, Ladder, Commander }
+public enum Cls : byte { Spear, Sword, Archer, Cavalry, Ladder, Commander, Crew }  // Crew: siege engine crews
 public enum Ord : byte { Idle, Move, Attack, Assault, Rout }
 
 public struct Stat { public float hp, dmg, cd, reach, speed, armor, radius, spacing; }
@@ -21,7 +21,7 @@ public struct Squad
     public float2 anchor, fwd, dest, destFwd, centroid;
     public float cy, morale, speed, spacing, engageR, ammo;
     public int files, alive, size, target, ladder, wave;
-    public byte team, cls, order, wall, fire, sel, aura, combat;
+    public byte team, cls, order, wall, fire, sel, aura, combat, engine, gap; // engine: 0 none, 1 catapult, 2 ram; gap: storm openings first
 }
 
 public struct Arrow { public float3 pos, vel; public float life, mul; public byte team, state; } // state 0 free, 1 flying, 2 stuck
@@ -35,6 +35,17 @@ public static class W
     public const float Quiver = 30f, PushTime = 5f;   // attacker arrows per quiver; seconds of spear work to topple a ladder
     public const float SupplyX = 0f, SupplyZ = -50f;  // attacker arrow wagons
     public const int Attackers = 0, Defenders = 1;
+    // destructible curtain wall: 80 columns of 2 m (x = -79 + 2c), 5 rows of 1.5 m each; tower and gate columns are solid (255)
+    public const int Cols = 80; public const float ColHp = 1200f, GateHp = 3000f;
+    public static int Col(float x) => clamp((int)round((x + 79f) * .5f), 0, Cols - 1);
+    public static float ColX(int c) => -79f + 2f * c;
+    public static bool SolidCol(int c)
+    {
+        float x = ColX(c);
+        if (x > 13f && x < 27f) return true;
+        for (int k = 0; k < 5; k++) if (abs(x - (-80 + 40 * k)) < 5.5f) return true;
+        return false;
+    }
 
     public static Stat S(byte c)
     {
@@ -45,6 +56,7 @@ public static class W
             case 2: return new Stat { hp = 70, dmg = 6, cd = 1.4f, reach = 1.2f, speed = 3.6f, armor = .1f, radius = .36f, spacing = 1.6f };
             case 3: return new Stat { hp = 160, dmg = 19, cd = 1.2f, reach = 1.8f, speed = 8.5f, armor = .3f, radius = .8f, spacing = 2.5f };
             case 4: return new Stat { hp = 80, dmg = 9, cd = 1.4f, reach = 1.3f, speed = 2.8f, armor = .15f, radius = .4f, spacing = 1.5f };
+            case 6: return new Stat { hp = 80, dmg = 8, cd = 1.4f, reach = 1.3f, speed = 2.6f, armor = .15f, radius = .4f, spacing = 1.6f };
             default: return new Stat { hp = 600, dmg = 30, cd = 1.0f, reach = 1.8f, speed = 4.0f, armor = .5f, radius = .45f, spacing = 1.5f };
         }
     }
@@ -70,12 +82,23 @@ public static class W
 
     public static int CellX(float v) => clamp((int)((v + 250f) / Cell), 0, GridN - 1);
 
-    public static bool Blocked(float2 p, byte team, byte onWall)
+    // lvl: rows standing per column (255 = solid tower/gate column). A column with fewer than 5 rows breaks the wall walk;
+    // with 1 or 0 rows it is a rubble gap anyone can walk through.
+    public static bool Blocked(float2 p, byte team, byte onWall, NativeArray<byte> lvl, bool gateOpen)
     {
         if (abs(p.x) > Map || abs(p.y) > Map) return true;
-        if (onWall != 0) return abs(p.y - WallZ) > 1.15f || abs(p.x) > 79.5f;
+        if (onWall != 0)
+        {
+            if (abs(p.y - WallZ) > 1.15f || abs(p.x) > 79.5f) return true;
+            byte l = lvl[Col(p.x)]; return l != 255 && l < 5;
+        }
         if (abs(p.x) > 83f && p.y > 171f) return true; // cliffs either side of the castle
-        if (abs(p.y - WallZ) < WallHT + .35f && abs(p.x) < 86f && !(team == Defenders && abs(p.x - GateX) < GateHW - .6f)) return true;
+        if (abs(p.y - WallZ) < WallHT + .35f && abs(p.x) < 86f)
+        {
+            if (abs(p.x - GateX) < GateHW - .6f) { if (team != Defenders && !gateOpen) return true; }
+            else if (abs(p.x) > 80f) return true;
+            else { byte l = lvl[Col(p.x)]; if (l == 255 || l > 1) return true; }
+        }
         for (int k = 0; k < 5; k++)
         {
             float2 t = float2(-80f + 40f * k, WallZ);
@@ -84,12 +107,14 @@ public static class W
         return abs(p.x - KeepX) < KeepH + .3f && abs(p.y - KeepZ) < KeepH + .3f;
     }
 
-    // No melee through the curtain wall: ground units on opposite sides cannot engage (the gate gap excepted).
-    public static bool SameSide(float2 a, float2 b)
+    // No melee through the curtain wall: ground units on opposite sides cannot engage (rubble gaps and the broken gate excepted).
+    public static bool SameSide(float2 a, float2 b, NativeArray<float> pass)
     {
         if (abs(a.x) > 86f || abs(b.x) > 86f) return true;
         if ((a.y > WallZ) == (b.y > WallZ)) return true;
-        return abs(a.x - GateX) < GateHW && abs(b.x - GateX) < GateHW;
+        int n = (int)pass[0];   // the gate counts only once broken (it is then one of the openings)
+        for (int k = 0; k < n; k++) { float x = pass[1 + 2 * k], r = pass[2 + 2 * k] + 1.5f; if (abs(a.x - x) < r && abs(b.x - x) < r) return true; }
+        return false;
     }
 
     // Stair points on the inner wall face, clear of towers.
@@ -101,14 +126,51 @@ public static class W
     }
     static void Pick(ref float b, ref float bd, float x, float c) { float d = abs(x - c); if (d < bd) { bd = d; b = c; } }
 
-    // Returns the next waypoint toward goal, handling wall levels (ground outside / inside / wall walk).
-    public static float2 Route(ref Unit a, float2 p, float2 goal, bool gWall, int myLadder, NativeArray<float2> lad, bool canClimb, out bool tele)
+    // wall walk between x0 and x1 is unbroken
+    public static bool WallClear(float x0, float x1, NativeArray<byte> lvl)
+    {
+        int a = Col(min(x0, x1)), b = Col(max(x0, x1));
+        for (int c = a; c <= b; c++) { byte l = lvl[c]; if (l != 255 && l < 5) return false; }
+        return true;
+    }
+
+    // nearest stair reachable along the wall walk from x
+    static float StairFor(float x, NativeArray<byte> lvl)
+    {
+        float s = Stair(x); if (WallClear(x, s, lvl)) return s;
+        float bd = 1e9f;
+        for (int k = 0; k < 5; k++) { float c = k == 0 ? -60f : k == 1 ? -20f : k == 2 ? 8f : k == 3 ? 32f : 60f; if (WallClear(x, c, lvl) && abs(c - x) < bd) { bd = abs(c - x); s = c; } }
+        return s;
+    }
+
+    static int NearestPass(float x, NativeArray<float> pass)
+    {
+        int n = (int)pass[0], b = -1; float bd = 1e9f;
+        for (int k = 0; k < n; k++) { float d = abs(pass[1 + 2 * k] - x); if (d < bd) { bd = d; b = k; } }
+        return b;
+    }
+
+    // Returns the next waypoint toward goal, handling wall levels (ground outside / inside / wall walk),
+    // rubble gaps and the broken gate (attackers), and wall walks cut by breaches (round by the stairs).
+    public static float2 Route(ref Unit a, float2 p, float2 goal, bool gWall, int myLadder, NativeArray<float2> lad, NativeArray<float> pass, NativeArray<byte> lvl, bool preferPass, bool canClimb, out bool tele)
     {
         tele = false;
-        int lvl = a.onWall != 0 ? 2 : (p.y > WallZ ? 1 : 0);
+        int lv = a.onWall != 0 ? 2 : (p.y > WallZ ? 1 : 0);
         int gl = gWall ? 2 : (goal.y > WallZ && abs(goal.x) < 84f ? 1 : 0);
-        if (lvl == gl) return goal;
-        if (lvl == 2)
+        if (lv == 2 && gl == 2 && !WallClear(p.x, goal.x, lvl)) gl = 1;
+        if (lv == gl) return goal;
+        if (lv != 2 && gl != 2 && a.team == Attackers)
+        {
+            int pk = NearestPass(p.x, pass);
+            int lk = NearestLadder(p.x, myLadder, lad);
+            if (pk >= 0 && (preferPass || lk < 0 || abs(pass[1 + 2 * pk] - p.x) < abs(lad[lk].x - p.x) + 30f))
+            {
+                float bx = pass[1 + 2 * pk], tol = max(.5f, pass[2 + 2 * pk] - .5f), side = lv == 0 ? -1f : 1f;
+                if (abs(p.x - bx) > tol) return float2(clamp(p.x, bx - tol, bx + tol), WallZ + side * 3.5f); // line up in front of the opening
+                return float2(p.x, WallZ - side * 4f);
+            }
+        }
+        if (lv == 2)
         {
             if (gl == 0 && a.team == Attackers)
             {
@@ -120,15 +182,15 @@ public static class W
                     return w0;
                 }
             }
-            float sx = Stair(p.x); float2 w = float2(sx, WallZ + .8f);
+            float sx = StairFor(p.x, lvl); float2 w = float2(sx, WallZ + .8f);
             if (distancesq(p, w) < 1.2f) { a.onWall = 0; a.pos = float3(sx, Height(sx, WallZ + 2.8f), WallZ + 2.8f); tele = true; }
             return w;
         }
-        if (lvl == 1)
+        if (lv == 1)
         {
             if (gl == 2 || a.team == Attackers)
             {
-                float sx = Stair(gl == 2 ? goal.x : p.x); float2 w = float2(sx, WallZ + 2.8f);
+                float sx = StairFor(gl == 2 ? goal.x : p.x, lvl); float2 w = float2(sx, WallZ + 2.8f);
                 if (distancesq(p, w) < 1.5f) { a.onWall = 1; a.pos = float3(sx, WallTop, WallZ + .8f); tele = true; }
                 return w;
             }
@@ -142,7 +204,6 @@ public static class W
         if (canClimb && distancesq(p, b) < 1.6f) { a.state = 1; a.climb = a.pos.y - 100f; a.pos = float3(b.x, a.pos.y, b.y); tele = true; } // climb start is arbitrated in ApplyJob
         return b;
     }
-
     static int NearestLadder(float x, int pref, NativeArray<float2> lad)
     {
         if (pref >= 0 && lad[pref].y > 0) return pref;

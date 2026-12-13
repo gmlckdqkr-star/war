@@ -1,3 +1,4 @@
+using Unity.Mathematics;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -115,6 +116,7 @@ public static class WarEditor
                 {
                     var sb = new System.Text.StringBuilder("  stall ladders:");
                     for (int k = 0; k < s.lad.Length; k++) sb.Append($" {s.lad[k].x:0}:{s.lad[k].y:0}");
+                    sb.Append($" pass={s.pass[0]:0}");
                     lines.Add(sb.ToString());
                 }
                 if (s.outcome == 0)
@@ -124,16 +126,18 @@ public static class WarEditor
                         lines.Add($"  stall sq{q} team={r.team} cls={(Cls)r.cls} ord={(Ord)r.order} alive={r.alive} c=({r.centroid.x:0},{r.centroid.y:0}) cy={r.cy:0.0} mor={r.morale:0} ammo={Mathf.Min(r.ammo, 999):0} tgt={r.target} lad={r.ladder} fire={r.fire} anchor=({r.anchor.x:0},{r.anchor.y:0})");
                     }
                 lines.Add($"RESULT {res} at t={s.time:0}s | {Line(s)} | avg step {sw.Elapsed.TotalMilliseconds / steps:0.00} ms");
-                table.Add($"| {seed} | {mode} | {res} | {s.time:0} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.pushes} | {s.falls} | {s.kills[0]}/{s.kills[2]} | {s.kills[1]}/{s.kills[3]} |");
+                int burnt = 0; for (int e = 0; e < s.eng.Length; e++) if (s.eng[e].kind == 1 && !s.EngineWorks(e)) burnt++;
+                string gate = s.gateOpen ? $"broken {s.gateOpenT:0}s" : $"{s.gateHp / W.GateHp * 100:0}%";
+                table.Add($"| {seed} | {mode} | {res} | {s.time:0} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.breaches}{(s.firstBreachT >= 0 ? $" ({s.firstBreachT:0}s)" : "")} | {gate} | {s.stonesOnWall}/{s.stonesFired} | {burnt}/3 | {s.pushes} | {s.laddersBuilt} | {s.kills[0]}/{s.kills[2]} | {s.kills[1]}/{s.kills[3]} | {s.stoneKills}/{s.gateKills} |");
                 s.Dispose();
             }
         var head = new List<string>
         {
-            $"# Gate A sim test  scale={scale} seeds={seeds} archerPriority={BattleSim.ArcherPriority}",
+            $"# Stage 6 (siege physics) sim test  scale={scale} seeds={seeds} archerPriority={BattleSim.ArcherPriority}",
             $"defender wins: no input {wins[0]}/{seeds}, bot {wins[1]}/{seeds}",
             "",
-            "| seed | defenders | result | t (s) | attackers alive | defenders alive | ladders toppled | fall deaths | att deaths arrow/melee | def deaths arrow/melee |",
-            "|---|---|---|---|---|---|---|---|---|---|"
+            "| seed | defenders | result | t (s) | attackers alive | defenders alive | breaches (first) | gate | stones on wall/fired | catapults stopped | ladders toppled | ladders rebuilt | att deaths arrow/melee | def deaths arrow/melee | stone/gatehouse kills |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         };
         head.AddRange(table); head.Add(""); head.Add("## timelines (every 60 s)"); head.AddRange(lines);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
@@ -149,7 +153,7 @@ public static class WarEditor
         for (int i = 0; i < s.N; i++) if (s.u[i].team == 0 && s.u[i].state != 2 && s.u[i].onWall != 0) onWall0++;
         var dc = new int[6]; var dz = new int[3];
         for (int i = 0; i < s.N; i++) { var a = s.u[i]; if (a.team != 1 || a.state == 2) continue; dc[a.cls]++; dz[a.onWall != 0 ? 2 : a.pos.z > W.WallZ ? 1 : 0]++; }
-        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]} toppled={s.pushes} falls={s.falls}";
+        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]} toppled={s.pushes} falls={s.falls} breaches={s.breaches} gate={s.gateHp:0}{(s.gateOpen ? "(open)" : "")} stones={s.stonesOnWall}/{s.stonesFired} burnt={s.enginesBurnt} spare={s.spareLadders} built={s.laddersBuilt}";
     }
 
     // Opens the battle scene and enters play mode (non-batch editor launch with -warDemo fps|record).

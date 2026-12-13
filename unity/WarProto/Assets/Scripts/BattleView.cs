@@ -516,7 +516,8 @@ public class BattleView : MonoBehaviour
             if (SquadRect(k).Contains(sp)) { int s = defSquads[k]; if (sim.sq[s].alive == 0) return; if (sel.Contains(s)) sel.Remove(s); else sel.Add(s); return; }
     }
 
-    static string Short(byte c) => c switch { 0 => "SP", 1 => "SW", 2 => "AR", 3 => "CV", 4 => "LD", _ => "CMD" };
+    static string Short(byte c) => c switch { 0 => "SP", 1 => "SW", 2 => "AR", 3 => "CV", 4 => "LD", 6 => "ENG", _ => "CMD" };
+    static string ShortQ(Squad q) => q.engine == 1 ? "CAT" : q.engine == 2 ? "RAM" : Short(q.cls);
 
     static Rect G(Rect r) => new Rect(r.x, Screen.height - r.y - r.height, r.width, r.height); // screen rect -> GUI rect
 
