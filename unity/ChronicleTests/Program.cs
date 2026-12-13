@@ -78,6 +78,10 @@ static class Program
         Check(same, "같은 날짜를 두 번 만들면 공성·변수·적 편성이 완전히 같다");
         Console.WriteLine($"연간 지문 {fp:X16} (다른 프로세스·기기에서 같은 값이어야 함)\n");
 
+        // ids are saved in timelines/share codes and used by the chapter data (PR #6): append-only, never reorder
+        var frozen = new Dictionary<int, string> { { 5, "예루살렘 공성" }, { 10, "귀주성 전투" }, { 19, "콘스탄티노플 함락" }, { 32, "진주성 1차 전투" } };
+        Check(frozen.All(kv => Sieges.Get(kv.Key)?.name == kv.Value) && Sieges.All.Select((x, i) => x.id == i).All(b => b), "공성 id 고정 (장 데이터가 쓰는 5·10·19·32 포함, 배열 순서 = id)");
+
         // ---------- 2. calendar ----------
         Console.WriteLine("## 2. 역사 달력\n");
         int ann = 0, repeats = 0, prev = -1; var count = new int[Sieges.All.Length]; var modCount = new int[Daily.ModName.Length];

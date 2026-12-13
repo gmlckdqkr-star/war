@@ -32,7 +32,8 @@ namespace GG.Chronicle
         static Siege S(string name, string place, int y, int m, int d, bool approx, Faction f, Doctrine doc, bool fell, float scale, string note)
             => new Siege { id = n++, name = name, place = place, year = y, month = m, day = d, approx = approx, att = f, doc = doc, histFell = fell, scale = scale, note = note };
 
-        // Chronological. id = index; never reorder or delete after release (saves and share codes refer to ids).
+        // id = index, FROZEN: saves, share codes and chapter data (PR #6: 5, 10, 19, 32) refer to ids. Append new sieges at the END only;
+        // never insert, reorder or delete (ChronicleTests checks this). Chronological order is used only for ids 0..37.
         public static readonly Siege[] All =
         {
             S("시라쿠사 공성", "시칠리아", -212, 9, 1, true, Faction.Rome, Doctrine.Engineer, true, 1.00f, "아르키메데스의 병기도 끝내 로마군을 막지 못했다."),
