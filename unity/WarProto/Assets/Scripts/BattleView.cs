@@ -32,6 +32,9 @@ public class BattleView : MonoBehaviour
     float3 pivot = float3(10, 0, 140); float yaw = 180, pitch = 40, dist = 130;
     // selection & input state
     readonly List<int> sel = new List<int>();
+    readonly List<(int s, Vector3 p, float key)> labelOrder = new List<(int, Vector3, float)>();
+    readonly List<Rect> placed = new List<Rect>();
+    bool Free(Rect r) { foreach (var x in placed) if (x.Overlaps(r)) return false; return true; }
     bool boxMode; int tState; Vector2 tStart; bool mL, mDrag, mR, rDrag; Vector2 mStart, rStart;
     readonly List<Plan> preview = new List<Plan>();
     bool boxActive; Vector2 boxA, boxB;
@@ -40,7 +43,7 @@ public class BattleView : MonoBehaviour
     // modes
     string demo = ""; string outPath; string recDir; int recFrame; float ffTo;
     readonly List<Vector2> demoPtr = new List<Vector2>();
-    Texture2D dot; GUIStyle st, stBig, stBtn;
+    Texture2D dot; GUIStyle st, stBig, stBtn, stTag, stBig2;
     readonly List<int> defSquads = new List<int>();
 
     struct Plan { public int s; public float2 c, fwd; public int files; public bool wall; }
@@ -83,7 +86,7 @@ public class BattleView : MonoBehaviour
         dot.Apply();
 
         if (demo == "fps") { sim.autoDefend = true; ffTo = 70f; Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
-        else if (demo == "record") { ffTo = 44f; StartCoroutine(Record()); }
+        else if (demo == "record") { sim.autoDefend = true; ffTo = 95f; StartCoroutine(Record()); }
     }
 
     void OnDestroy()
@@ -525,6 +528,8 @@ public class BattleView : MonoBehaviour
             st = new GUIStyle(GUI.skin.label) { fontSize = (int)(13 * Ui), richText = true }; st.normal.textColor = Color.white;
             stBig = new GUIStyle(st) { fontSize = (int)(26 * Ui), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             stBtn = new GUIStyle(st) { alignment = TextAnchor.UpperCenter, fontSize = (int)(12 * Ui) };
+            stTag = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(10 * Ui) };
+            stBig2 = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(13 * Ui), fontStyle = FontStyle.Bold };
         }
         var white = Texture2D.whiteTexture;
         // HUD
@@ -533,16 +538,40 @@ public class BattleView : MonoBehaviour
             $"<color=#ff8a7a>ATT {sim.alive[0]}/{sim.start[0]}</color>   <color=#8ab4ff>DEF {sim.alive[1]}/{sim.start[1]}</color>   t {sim.time:0}s   keep {sim.inKeep}/25", st);
         if (sim.outcome != 0) GUI.Label(new Rect(0, Screen.height * .3f, Screen.width, 60 * Ui), sim.outcome == 1 ? "VICTORY — the siege is broken" : "DEFEAT — the keep has fallen", stBig);
         if (boxMode) GUI.Label(new Rect(10, 62 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
-        // banner icons
+        // banner icons: selected first, then own squads, then nearest; a label that would overlap is stacked once, else hidden
+        labelOrder.Clear(); placed.Clear();
         for (int s = 0; s < sim.S; s++)
         {
             var q = sim.sq[s]; if (q.alive == 0) continue;
             var p = cam.WorldToScreenPoint(new Vector3(q.centroid.x, q.cy + 6.6f, q.centroid.y));
             if (p.z <= 0 || p.z > 350) continue;
-            var r = new Rect(p.x - 17 * Ui, Screen.height - p.y - 9 * Ui, 34 * Ui, 16 * Ui);
-            GUI.color = q.sel != 0 ? new Color(1, .9f, .2f, .85f) : q.team == 0 ? new Color(.7f, .15f, .1f, .7f) : new Color(.15f, .3f, .8f, .7f);
-            GUI.DrawTexture(r, white); GUI.color = Color.white;
-            GUI.Label(r, Short(q.cls), stBtn);
+            labelOrder.Add((s, p, (q.sel != 0 ? 0 : q.team == 1 ? 1000 : 2000) + p.z));
+        }
+        labelOrder.Sort((a, b) => a.key.CompareTo(b.key));
+        foreach (var (s, p, _) in labelOrder)
+        {
+            var q = sim.sq[s]; bool big = q.sel != 0;
+            float w = (big ? 58 : 30) * Ui, h = (big ? 20 : 14) * Ui;
+            var r = new Rect(p.x - w * .5f, Screen.height - p.y - h * .5f, w, h);
+            bool ok = Free(r);
+            if (!ok && !big) { r.y -= h + 2; ok = Free(r); }
+            if (!ok && !big) continue;
+            placed.Add(r);
+            GUI.color = big ? new Color(1, .9f, .2f, .9f) : q.team == 0 ? new Color(.7f, .15f, .1f, .7f) : new Color(.15f, .3f, .8f, .75f);
+            GUI.DrawTexture(r, white); GUI.color = big ? Color.black : Color.white;
+            GUI.Label(r, big ? $"{Short(q.cls)} {q.alive}" : Short(q.cls), big ? stBig2 : stTag);
+            GUI.color = Color.white;
+        }
+        // ladder push progress (spearmen toppling a ladder)
+        for (int k = 0; k < sim.lad.Length; k++)
+        {
+            float pr = sim.LadderPushProgress(k); if (pr <= 0 || sim.lad[k].y <= 0) continue;
+            var p = cam.WorldToScreenPoint(new Vector3(sim.lad[k].x, W.WallTop + 3f, W.WallZ));
+            if (p.z <= 0) continue;
+            var r = new Rect(p.x - 20 * Ui, Screen.height - p.y, 40 * Ui, 5 * Ui);
+            GUI.color = new Color(0, 0, 0, .6f); GUI.DrawTexture(r, white);
+            GUI.color = new Color(.4f, .85f, 1f, .95f); GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(pr), r.height), white);
+            GUI.color = Color.white;
         }
         // drag box
         if (boxActive) { GUI.color = new Color(1, 1, .3f, .2f); GUI.DrawTexture(G(Rect.MinMaxRect(Mathf.Min(boxA.x, boxB.x), Mathf.Min(boxA.y, boxB.y), Mathf.Max(boxA.x, boxB.x), Mathf.Max(boxA.y, boxB.y))), white); GUI.color = Color.white; }
@@ -649,39 +678,44 @@ public class BattleView : MonoBehaviour
 
     // 30 s of player-style orders: select wall archers, target enemy archers, cavalry sortie onto the archer flank,
     // drag a spear line behind the gate, swords onto the ladder assault, then camera pinch/twist/tilt.
+    // ladder with the most attackers at its foot or on its rungs
+    int HotLadder()
+    {
+        int best = 0; float bv = -1;
+        for (int k = 0; k < sim.lad.Length; k++)
+        {
+            if (sim.lad[k].y <= 0) continue;
+            float v = 0, lx = sim.lad[k].x;
+            for (int i = 0; i < sim.N; i++) { var a = sim.u[i]; if (a.team == 0 && a.state != 2 && abs(a.pos.x - lx) < 8f && a.pos.z > W.WallZ - 14f && a.pos.z < W.WallZ) v += a.state == 1 ? 4 : 1; }
+            if (v > bv) { bv = v; best = k; }
+        }
+        return best;
+    }
+
+    // 30 s: the defenders (bot-assisted) hold the ladder tops; the finger selects squads and gives orders
     IEnumerator Demo()
     {
-        pivot = float3(10, 0, 150); yaw = 180; pitch = 38; dist = 135;
-        var wallArch = defSquads.FindAll(s => sim.sq[s].cls == 2 && sim.sq[s].wall != 0);
-        var cav = defSquads.FindAll(s => sim.sq[s].cls == 3);
-        var spear = defSquads.FindAll(s => sim.sq[s].cls == 0);
-        var sword = defSquads.FindAll(s => sim.sq[s].cls == 1);
-        yield return Wait(.5f);
-        yield return Tap(BarPoint(wallArch[0])); yield return Tap(BarPoint(wallArch[1])); yield return Tap(BarPoint(wallArch[2]));
-        int ea = sim.NearestSquad(0, float2(0, 120), q => q.cls == 2);
+        int k = HotLadder(); float lx = sim.lad[k].x;
+        pivot = float3(lx, 6, W.WallZ - 2); yaw = 200; pitch = 22; dist = 38;
+        yield return Wait(.6f);
+        // select the spearmen holding this ladder top
+        int hold = sim.NearestSquad(1, float2(lx, W.WallZ), q => q.cy > 5f && (q.cls == 0 || q.cls == 1), 15f);
+        if (hold >= 0) yield return Tap(SquadPoint(hold));
+        for (float e = 0; e < 7.5f; e += Time.deltaTime) { yaw += 4f * Time.deltaTime; yield return null; }
+        // wide view of the wall, then counter-battery: wall archers onto the enemy archers
+        yield return CamTo(float3(0, 0, 160), 185, 38, 150, 2f);
+        yield return Tap(CtrlRect(2).center);
+        var wallArch = defSquads.FindAll(s => sim.sq[s].cls == 2 && sim.sq[s].alive > 0 && sim.sq[s].cy > 5f);
+        for (int n = 0; n < Mathf.Min(2, wallArch.Count); n++) yield return Tap(BarPoint(wallArch[n]));
+        int ea = sim.NearestSquad(0, float2(0, 100), q => q.cls == 2 && q.order != (byte)Ord.Rout);
         if (ea >= 0) yield return Tap(SquadPoint(ea));
-        yield return CamTo(float3(0, 0, 130), 200, 30, 110, 2.5f);
         yield return Tap(CtrlRect(2).center);
-        yield return Tap(BarPoint(cav[0])); yield return Tap(BarPoint(cav[1]));
-        int flank = sim.NearestSquad(0, float2(160, 120), q => q.cls == 2);
-        if (flank >= 0) yield return Tap(SquadPoint(flank));
-        for (float e = 0; e < 6.5f; e += Time.deltaTime)
-        {
-            var c = sim.sq[cav[0]].centroid; pivot = lerp(pivot, float3(c.x, 0, c.y), Time.deltaTime * 1.5f);
-            yaw = lerp(yaw, 215, Time.deltaTime); Pinch(1f - Time.deltaTime * .05f); yield return null;
-        }
-        yield return CamTo(float3(15, 0, 175), 180, 55, 75, 1.5f);
-        yield return Tap(CtrlRect(2).center);
-        yield return Tap(BarPoint(spear[1])); yield return Tap(BarPoint(spear[2]));
-        Vector2 a = cam.WorldToScreenPoint(new Vector3(2, 0, 188)), b = cam.WorldToScreenPoint(new Vector3(40, 0, 188));
-        demoPtr.Add(a); yield return Wait(.3f); demoPtr.Clear();
-        yield return Drag(a, b, 1.2f);
-        yield return Tap(CtrlRect(2).center);
-        yield return Tap(BarPoint(sword[0])); yield return Tap(BarPoint(sword[1]));
-        int lt = sim.NearestSquad(0, float2(0, 175), q => q.cls == 4 || q.cls == 1);
-        if (lt >= 0) yield return Tap(SquadPoint(lt));
-        for (float e = 0; e < 3f; e += Time.deltaTime) { Twist(-25f * Time.deltaTime); Tilt(-6f * Time.deltaTime); Pinch(1f + Time.deltaTime * .25f); yield return null; }
+        for (float e = 0; e < 4f; e += Time.deltaTime) { Twist(-8f * Time.deltaTime); yield return null; }
+        // another ladder up close
+        int k2 = HotLadder(); if (k2 == k) k2 = (k + 3) % sim.lad.Length;
+        yield return CamTo(float3(sim.lad[k2].x, 6, W.WallZ - 2), 160, 25, 42, 2f);
+        for (float e = 0; e < 6f; e += Time.deltaTime) { yaw -= 5f * Time.deltaTime; Pinch(1f - Time.deltaTime * .03f); yield return null; }
+        yield return CamTo(float3(0, 0, 175), 180, 50, 190, 2.5f);
         while (recFrame < 900 && recDir != "") yield return null;
         if (recDir == "") yield return Wait(3f);
-    }
-}
+    }}

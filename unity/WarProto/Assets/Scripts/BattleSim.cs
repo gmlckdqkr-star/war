@@ -553,7 +553,7 @@ public class BattleSim : IDisposable
         for (int s = 0; s < S; s++)
         {
             var q = sq[s];
-            if (q.team != 1 || q.alive == 0 || q.order == (byte)Ord.Rout || q.cls == (byte)Cls.Commander || Array.IndexOf(ladDef, s) >= 0) continue;
+            if (q.team != 1 || q.alive == 0 || q.order == (byte)Ord.Rout || q.cls == (byte)Cls.Commander || q.sel != 0 || Array.IndexOf(ladDef, s) >= 0) continue; // selected = under manual control
             int t = -1;
             if (q.cls == (byte)Cls.Archer)
             {
