@@ -184,7 +184,7 @@ public class BattleSim : IDisposable
             loss[s] = 0; flank[s] = 0;
             if (ne > 40f) q.morale += 3f * dt;
             if (q.aura != 0) q.morale += 3f * dt;
-            if (q.combat != 0) q.morale -= min(routNear, 2) * 1.5f * dt;
+            if (q.combat != 0 && routNear > 0) q.morale -= .75f * dt;
             q.morale = clamp(q.morale, 0, 100);
             if (q.alive > 0 && q.order != (byte)Ord.Rout && q.morale < 18f) { q.order = (byte)Ord.Rout; q.wall = 0; q.fire = 0; }
             else if (q.order == (byte)Ord.Rout && q.morale > 50f && ne > 40f && q.alive > q.size * .15f)

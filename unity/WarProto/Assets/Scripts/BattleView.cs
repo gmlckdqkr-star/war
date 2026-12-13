@@ -82,7 +82,7 @@ public class BattleView : MonoBehaviour
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
         dot.Apply();
 
-        if (demo == "fps") { sim.autoDefend = true; ffTo = 70f; StartCoroutine(FpsBench()); }
+        if (demo == "fps") { sim.autoDefend = true; ffTo = 70f; Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
         else if (demo == "record") { ffTo = 44f; StartCoroutine(Record()); }
     }
 
@@ -590,6 +590,7 @@ public class BattleView : MonoBehaviour
             fightMin = Mathf.Min(fightMin, sim.fighting[0] + sim.fighting[1]);
             yaw += 6f * Time.unscaledDeltaTime;
         }
+        ScreenCapture.CaptureScreenshot(outPath + ".png"); yield return null; yield return null;
         float el = Time.realtimeSinceStartup - t0;
         File.WriteAllText(outPath, $"avgFps={frames / el:0.0} worstFrameMs={worst * 1000:0.0} avgSimMs={simSum / frames:0.00} units={sim.N} alive={sim.alive[0] + sim.alive[1]} inCombatMin={fightMin} screen={Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} t={sim.time:0}\n");
         Quit();
