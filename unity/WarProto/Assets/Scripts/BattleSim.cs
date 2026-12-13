@@ -54,7 +54,9 @@ public partial class BattleSim : IDisposable
             }
         }
         int R(int n) => max(1, (int)round(n * scale));
-        // Attackers (team 0) face north.
+        // Attackers (team 0) face north. A historical chapter brings its own army (Chapters/ChapterData.cs).
+        if (chapter != null) ChapterArmy(Add);
+        else {
         Add(0, Cls.Archer, R(10), 40, 20, -150, 150, 45, 1);
         Add(0, Cls.Ladder, 8, 20, 10, -105, 105, 30, 1);
         Add(0, Cls.Sword, R(7), 50, 10, -120, 120, 15, 1, false, 0);
@@ -67,6 +69,7 @@ public partial class BattleSim : IDisposable
         Add(0, Cls.Crew, 1, 20, 4, W.GateX, W.GateX, 22, 1);                                   // battering ram crew (first wave)
         Add(0, Cls.Sword, 1, 40, 10, 0, 0, -65, 1);
         Add(0, Cls.Commander, 1, 1, 1, 0, 0, -58, 1);
+        }
         // Defenders (team 1) face south.
         foreach (var x in new[] { -60f, -20f, 33f, 60f }) Add(1, Cls.Archer, 1, 40, 20, x, x, W.WallZ - .9f, -1, true);
         Add(1, Cls.Spear, 4, 40, 10, -50, 50, 192, -1);
@@ -135,6 +138,7 @@ public partial class BattleSim : IDisposable
         }
         hornSq = hl.ToArray();
         u2.CopyFrom(u);
+        ChapterBuilt();
         BuildSiege();
         SquadUpdate(0);
     }
@@ -152,7 +156,7 @@ public partial class BattleSim : IDisposable
         if (dt <= 0) return;
         time += dt; frame++;
         thinkT -= dt;
-        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
+        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); ChapterThink(); if (autoDefend) { ThinkDefenders(); ChapterDefend(); } else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
         GapAdmit();
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         uint fs = frame + seed * 104729u;
@@ -162,7 +166,9 @@ public partial class BattleSim : IDisposable
             .Schedule(JobHandle.CombineDependencies(uj, aj)).Complete();
         (u, u2) = (u2, u);
         Siege(dt);
+        ChapterStep(dt);
         SquadUpdate(dt);
+        ChapterPost();
     }
 
     // ---------------- squad level (main thread, ~100 squads) ----------------
@@ -240,7 +246,7 @@ public partial class BattleSim : IDisposable
             int ladOk = 0; for (int k = 0; k < lad.Length; k++) if (lad[k].y >= 0) ladOk++;
             int over = 0; for (int i = 0; i < N; i++) { var a = u[i]; if (a.team == 0 && a.state != 2 && (a.onWall != 0 || a.state == 1 || a.pos.z > W.WallZ + 1f)) over++; }
             // assault exhausted: no ladder left or coming, no opening, no working siege engine, nobody over the wall
-            bool spent = ladOk == 0 && spareLadders == 0 && !AnyBuilding && pass[0] == 0 && !SiegeAlive();
+            bool spent = ladOk == 0 && spareLadders == 0 && !AnyBuilding && pass[0] == 0 && !SiegeAlive() && !ChapterAlive();
             keepT = inKeep >= 25 && defAtKeep * 2 < inKeep ? keepT + dt : max(0, keepT - 2f * dt);
             if (keepT >= 10f || defOk == 0) outcome = 2;
             // the storming foot is broken (horse and archers cannot take a castle), or the assault has nothing left
@@ -407,7 +413,7 @@ public partial class BattleSim : IDisposable
         for (int s = 0; s < S; s++)
         {
             var q = sq[s];
-            if (q.team != 0 || q.alive == 0 || q.order == (byte)Ord.Rout) continue;
+            if (q.team != 0 || q.alive == 0 || q.order == (byte)Ord.Rout || ChapterOwns(s)) continue;
             bool Outside(Squad r) => r.centroid.y < W.WallZ - 4f && r.cy < 5f;
             switch ((Cls)q.cls)
             {
