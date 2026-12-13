@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/LordBanner.unity
+    guid: f1161223fd4558e4fbe38be81c77aff9
+  - enabled: 1
     path: Assets/Scenes/Battle.unity
     guid: 8b1910896b88f7a4aa4fee1ef369b9dc
   m_configObjects:

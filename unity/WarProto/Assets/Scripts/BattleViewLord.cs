@@ -15,8 +15,8 @@ using TPhase = UnityEngine.InputSystem.TouchPhase;
 // camera kicks, and the men it hits are thrown.
 public partial class BattleView
 {
-    float camYaw = 180f, camPitch = 22f, hitstop, shake, flash, hornMsgT = -10; int lastImpacts, lastKnocks;
-    const float CamDist = 13f;
+    float camYaw = 180f, camPitch = 27f, hitstop, shake, flash, hornMsgT = -10; int lastImpacts, lastKnocks;
+    const float CamDist = 14f;
     int stickId = -99, lookId = -99; Vector2 stickO, stickP, lookStart; float stickT, lookT;
     int lordSel = -1, lordBot = -1;
     Transform towerT, tunnelT, tunnelRim; readonly List<Transform> ring = new List<Transform>();
@@ -163,8 +163,8 @@ public partial class BattleView
         Vector3 back = new Vector3(-sin(yr) * cos(pr), sin(pr), -cos(yr) * cos(pr));
         Vector3 cp = tgt + back * dist;
         bool lin = a.pos.z > W.WallZ;
-        if (lin && cp.z < W.WallZ + 3f) { cp.y += (W.WallZ + 3f - cp.z) * .8f; cp.z = W.WallZ + 3f; }          // don't hide behind the curtain wall
-        if (!lin && cp.z > W.WallZ - 3f) { cp.y += (cp.z - (W.WallZ - 3f)) * .8f; cp.z = W.WallZ - 3f; }
+        if (lin && cp.z < W.WallZ + 4f) { cp.y += 4f + (W.WallZ + 4f - cp.z) * 1.2f; cp.z = W.WallZ + 4f; }          // don't hide behind the curtain wall: look down over it
+        if (!lin && cp.z > W.WallZ - 4f) { cp.y += 4f + (cp.z - (W.WallZ - 4f)) * 1.2f; cp.z = W.WallZ - 4f; }
         cp.y = Mathf.Max(cp.y, W.Height(cp.x, cp.z) + 1.5f);
         var cur = cam.transform.position;
         cp = (cur - cp).sqrMagnitude > 900f ? cp : Vector3.Lerp(cur, cp, saturate(dt * 10f));
@@ -207,8 +207,8 @@ public partial class BattleView
         {
             var a = sim.u[sim.lordU]; float3 p = a.pos;
             float3 back = -float3(sin(a.yaw), 0, cos(a.yaw)) * .5f;
-            boxM[offBanner + sim.lordSq * 2] = Unity.Mathematics.float4x4.TRS(p + back + float3(0, 4.4f, 0), Unity.Mathematics.quaternion.identity, float3(.12f, 5.6f, .12f));
-            boxM[offBanner + sim.lordSq * 2 + 1] = Unity.Mathematics.float4x4.TRS(p + back * 3f + float3(0, 6.4f, 0), Unity.Mathematics.quaternion.RotateY(a.yaw + PI * .5f + .25f * sin(Time.time * 4f)), float3(.06f, 1.5f, 2.2f));
+            boxM[offBanner + sim.lordSq * 2] = Unity.Mathematics.float4x4.TRS(p + back * 1.6f + float3(0, 3.4f, 0), Unity.Mathematics.quaternion.identity, float3(.1f, 3.6f, .1f));
+            boxM[offBanner + sim.lordSq * 2 + 1] = Unity.Mathematics.float4x4.TRS(p + back * 2.9f + float3(0, 4.7f, 0), Unity.Mathematics.quaternion.RotateY(a.yaw + PI * .5f + .25f * sin(Time.time * 4f)), float3(.05f, .9f, 1.3f));
             boxC[offBanner + sim.lordSq * 2 + 1] = float4(1f, .8f, .15f, 1);
         }
     }

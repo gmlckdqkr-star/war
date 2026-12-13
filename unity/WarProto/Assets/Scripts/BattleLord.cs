@@ -86,8 +86,8 @@ public partial class BattleSim
         if (sp == SpGuard) guardSq = s;
         if (sp == SpLord) lordSq = s;
         if (sp == SpTower) towerCrew = s;
-        if (sp == SpTunnel) { tunnelList.Add(s); q.ladder = 0; }
-        if (sp == SpEast) q.ladder = eastK++ % 5;   // the four ladders and the tower bridge
+        if (sp == SpTunnel) { tunnelList.Add(s); q.ladder = -1; }
+        if (sp == SpEast) q.ladder = eastK++ % 4;   // the four ladders (the tower's bridge is taken once it is up)
         if (sp == SpGate) q.ladder = 0;
     }
 
@@ -311,6 +311,8 @@ public partial class BattleSim
         {
             towerUp = true; towerZ = W.WallZ - 5f;
             var l = lad[TowerLad]; l.x = TowerX; l.y = 1; lad[TowerLad] = l;
+            int n = 0;   // half the east foot still outside goes for the bridge
+            for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && q.alive > 0 && q.ladder >= 0 && q.ladder < 4 && LadderX[q.ladder] > 90f && q.centroid.y < W.WallZ - 6f && (n++ & 1) == 0) { q.ladder = TowerLad; sq[s] = q; } }
             OrderAssault(towerCrew, KeepGoal(TowerX));
         }
     }
@@ -345,8 +347,9 @@ public partial class BattleSim
             a.state = 0; a.deadT = 0; a.pos = float3(p.x, W.Height(p.x, p.y), p.y); a.vel = 0; a.onWall = 0; a.yaw = 0;
             u[i] = a; n++;
         }
-        q.alive = n; q.centroid = q.anchor = q.dest = TunnelMouth; q.order = (byte)Ord.Idle; q.morale = 80; sq[s] = q;
+        q.alive = n; q.centroid = q.anchor = q.dest = TunnelMouth; q.order = (byte)Ord.Idle; q.morale = 80; q.ladder = -1; sq[s] = q;
         waveT[s] = 0; start[0] += n;
+        OrderAssault(s, KeepGoal(TunnelMouth.x));   // up out of the ground and straight for the keep
     }
 
     // How near each threat is to breaking: what the edge markers and the bots read.
@@ -392,7 +395,7 @@ public partial class BattleSim
             if (sev[best] > sev[botT] + .12f || sev[botT] < .1f) botT = best;
             if (CanHorn) { int hot = 0, other = -1; for (int k = 0; k < 3; k++) if (sev[k] >= .5f) { hot++; if (k != botT) other = k; } if (hot >= 2 && other >= 0) LordHorn(BotPost(other)); }
         }
-        float2 goal = BotPost(botT);
+        float2 goal = inKeep >= 8 && mode == 2 ? float2(W.KeepX, W.KeepZ - 18f) : BotPost(botT);   // men at the keep door come first
         bool goalIn = goal.y > W.WallZ;
         if (LordHpFrac < .3f) resting = true; else if (LordHpFrac > .7f) resting = false;
         if (resting) goal = float2(W.KeepX + 14f, W.KeepZ - 16f);   // out of the press to get his breath back
