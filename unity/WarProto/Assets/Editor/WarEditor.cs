@@ -85,33 +85,62 @@ public static class WarEditor
         if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
     }
 
-    // Headless balance test: defenders do nothing vs a simple defender bot.
+    // Headless balance test: for each seed, defenders do nothing vs the defender bot.
     [MenuItem("War/Sim Test")]
     public static void SimTest()
     {
         var outPath = Arg("-warOut", "Logs/simtest.txt");
-        float scale = float.Parse(Arg("-warScale", "1"), System.Globalization.CultureInfo.InvariantCulture);
-        var lines = new List<string>();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        float scale = float.Parse(Arg("-warScale", "1"), inv);
+        int seeds = int.Parse(Arg("-warSeeds", "5"), inv);
+        BattleSim.ArcherPriority = int.Parse(Arg("-warArcherPri", "1"), inv);
+        var lines = new List<string>(); var table = new List<string>();
+        int[] wins = new int[2];
         foreach (bool auto in new[] { false, true })
-        {
-            var s = new BattleSim { autoDefend = auto };
-            s.Build(scale);
-            var sw = Stopwatch.StartNew(); float next = 30f; int steps = 0;
-            lines.Add($"## defenders={(auto ? "bot" : "no input")} units={s.N} (att {s.start[0]}, def {s.start[1]}) squads={s.S}");
-            while (s.time < 900f && s.outcome == 0)
+            for (uint seed = 1; seed <= seeds; seed++)
             {
-                s.Step(.05f); steps++;
-                if (s.time >= next) { next += 30f; lines.Add(Line(s)); }
+                var s = new BattleSim { autoDefend = auto };
+                s.Build(scale, seed);
+                var sw = Stopwatch.StartNew(); float next = 60f; int steps = 0;
+                string mode = auto ? "bot" : "no input";
+                lines.Add($"## seed={seed} defenders={mode} units={s.N} (att {s.start[0]}, def {s.start[1]}) squads={s.S}");
+                while (s.time < 900f && s.outcome == 0)
+                {
+                    s.Step(.05f); steps++;
+                    if (s.time >= next) { next += 60f; lines.Add(Line(s)); }
+                }
+                string res = s.outcome == 1 ? "DEFENDERS WIN" : s.outcome == 2 ? "ATTACKERS WIN" : "TIMEOUT";
+                if (s.outcome == 1) wins[auto ? 1 : 0]++;
+                if (s.outcome == 0)
+                {
+                    var sb = new System.Text.StringBuilder("  stall ladders:");
+                    for (int k = 0; k < s.lad.Length; k++) sb.Append($" {s.lad[k].x:0}:{s.lad[k].y:0}");
+                    lines.Add(sb.ToString());
+                }
+                if (s.outcome == 0)
+                    for (int q = 0; q < s.S; q++)
+                    {
+                        var r = s.sq[q]; if (r.alive == 0) continue;
+                        lines.Add($"  stall sq{q} team={r.team} cls={(Cls)r.cls} ord={(Ord)r.order} alive={r.alive} c=({r.centroid.x:0},{r.centroid.y:0}) cy={r.cy:0.0} mor={r.morale:0} ammo={Mathf.Min(r.ammo, 999):0} tgt={r.target} lad={r.ladder} fire={r.fire} anchor=({r.anchor.x:0},{r.anchor.y:0})");
+                    }
+                lines.Add($"RESULT {res} at t={s.time:0}s | {Line(s)} | avg step {sw.Elapsed.TotalMilliseconds / steps:0.00} ms");
+                table.Add($"| {seed} | {mode} | {res} | {s.time:0} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.pushes} | {s.falls} | {s.kills[0]}/{s.kills[2]} | {s.kills[1]}/{s.kills[3]} |");
+                s.Dispose();
             }
-            lines.Add($"RESULT {(s.outcome == 1 ? "DEFENDERS WIN" : s.outcome == 2 ? "ATTACKERS WIN" : "TIMEOUT")} at t={s.time:0}s | {Line(s)} | avg step {sw.Elapsed.TotalMilliseconds / steps:0.00} ms");
-            s.Dispose();
-        }
+        var head = new List<string>
+        {
+            $"# Gate A sim test  scale={scale} seeds={seeds} archerPriority={BattleSim.ArcherPriority}",
+            $"defender wins: no input {wins[0]}/{seeds}, bot {wins[1]}/{seeds}",
+            "",
+            "| seed | defenders | result | t (s) | attackers alive | defenders alive | ladders toppled | fall deaths | att deaths arrow/melee | def deaths arrow/melee |",
+            "|---|---|---|---|---|---|---|---|---|---|"
+        };
+        head.AddRange(table); head.Add(""); head.Add("## timelines (every 60 s)"); head.AddRange(lines);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
-        File.WriteAllLines(outPath, lines);
-        foreach (var l in lines) Debug.Log("[War] " + l);
+        File.WriteAllLines(outPath, head);
+        foreach (var l in head) if (l.StartsWith("|") || l.StartsWith("def") || l.StartsWith("#")) Debug.Log("[War] " + l);
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
-
     static string Line(BattleSim s)
     {
         int lad = 0; for (int k = 0; k < s.lad.Length; k++) if (s.lad[k].y > 0) lad++;
@@ -120,7 +149,7 @@ public static class WarEditor
         for (int i = 0; i < s.N; i++) if (s.u[i].team == 0 && s.u[i].state != 2 && s.u[i].onWall != 0) onWall0++;
         var dc = new int[6]; var dz = new int[3];
         for (int i = 0; i < s.N; i++) { var a = s.u[i]; if (a.team != 1 || a.state == 2) continue; dc[a.cls]++; dz[a.onWall != 0 ? 2 : a.pos.z > W.WallZ ? 1 : 0]++; }
-        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]}";
+        return $"def[sp {dc[0]} sw {dc[1]} ar {dc[2]} cv {dc[3]} | out {dz[0]} in {dz[1]} wall {dz[2]}] t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]} toppled={s.pushes} falls={s.falls}";
     }
 
     // Opens the battle scene and enters play mode (non-batch editor launch with -warDemo fps|record).

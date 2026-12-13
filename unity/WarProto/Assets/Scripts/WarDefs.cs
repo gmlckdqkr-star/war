@@ -11,7 +11,7 @@ public struct Stat { public float hp, dmg, cd, reach, speed, armor, radius, spac
 public struct Unit
 {
     public float3 pos; public float2 vel;
-    public float yaw, hp, cd, phase, swing, deadT, climb;
+    public float yaw, hp, cd, phase, swing, deadT, climb, ammo;
     public int squad, slot;
     public byte team, cls, state, onWall; // state: 0 alive, 1 climbing ladder, 2 dead
 }
@@ -19,7 +19,7 @@ public struct Unit
 public struct Squad
 {
     public float2 anchor, fwd, dest, destFwd, centroid;
-    public float cy, morale, speed, spacing, engageR;
+    public float cy, morale, speed, spacing, engageR, ammo;
     public int files, alive, size, target, ladder, wave;
     public byte team, cls, order, wall, fire, sel, aura, combat;
 }
@@ -32,6 +32,8 @@ public static class W
     public const float Map = 245f, Cell = 4f, TowerR = 5f, Range = 115f, ArrowDmg = 20f;
     public const float KeepX = 0f, KeepZ = 225f, KeepH = 12f;
     public const int GridN = 125;
+    public const float Quiver = 30f, PushTime = 5f;   // attacker arrows per quiver; seconds of spear work to topple a ladder
+    public const float SupplyX = 0f, SupplyZ = -50f;  // attacker arrow wagons
     public const int Attackers = 0, Defenders = 1;
 
     public static Stat S(byte c)
@@ -80,6 +82,14 @@ public static class W
             if (lengthsq(p - t) < (TowerR + .4f) * (TowerR + .4f)) return true;
         }
         return abs(p.x - KeepX) < KeepH + .3f && abs(p.y - KeepZ) < KeepH + .3f;
+    }
+
+    // No melee through the curtain wall: ground units on opposite sides cannot engage (the gate gap excepted).
+    public static bool SameSide(float2 a, float2 b)
+    {
+        if (abs(a.x) > 86f || abs(b.x) > 86f) return true;
+        if ((a.y > WallZ) == (b.y > WallZ)) return true;
+        return abs(a.x - GateX) < GateHW && abs(b.x - GateX) < GateHW;
     }
 
     // Stair points on the inner wall face, clear of towers.
