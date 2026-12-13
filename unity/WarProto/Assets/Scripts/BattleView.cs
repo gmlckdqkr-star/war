@@ -19,6 +19,7 @@ public partial class BattleView : MonoBehaviour
 {
     public Shader instShader, flatShader;
     public float scale = 1f;
+    public bool lordMode;   // gate 1 scene (LordBanner): the player rides the lord
 
     BattleSim sim; Camera cam;
     Mesh capMesh, boxMesh; Material instMat;
@@ -71,7 +72,8 @@ public partial class BattleView : MonoBehaviour
         dot = new Texture2D(32, 32, TextureFormat.RGBA32, false);
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
         dot.Apply();
-        if (demo == "record") { StartCoroutine(Record()); return; }
+        if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
+        if (lordMode) { LordStart(); return; }
         if (demo == "" && Arg("-warCampaign", "1") == "1") { OpenCampaign(); return; }   // the game: a campaign, upkeep first
         Begin(null);
         if (demo == "fps") { sim.autoDefend = true; ffTo = float.Parse(Arg("-warFF", "70"), System.Globalization.CultureInfo.InvariantCulture); Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
@@ -80,7 +82,7 @@ public partial class BattleView : MonoBehaviour
     uint seed;
     void Begin(CampaignState c)
     {
-        sim = new BattleSim(); sim.Build(c == null ? scale : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
+        sim = new BattleSim { lordMode = lordMode }; sim.Build(c == null ? scale : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
         for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1 && !sim.IsHorn(s)) defSquads.Add(s);   // relief horse: tap its banner
 
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
@@ -128,17 +130,16 @@ public partial class BattleView : MonoBehaviour
         }
         // curtain wall from 2 x 1.5 x 3 m blocks (later stages can make these fall)
         int col = 0;
-        for (float xc = -79f; xc <= 79f; xc += 2f, col++)
+        for (col = 0; col < W.Cols; col++)
         {
-            bool skip = xc > 13f && xc < 27f;
-            for (int k = 0; k < 5 && !skip; k++) if (Mathf.Abs(xc - (-80 + 40 * k)) < 5.5f) skip = true;
-            if (skip) continue;
-            for (int r = 0; r < 5; r++) { var b = Box(new Vector3(xc, .75f + r * 1.5f, W.WallZ), new Vector3(2f, 1.5f, 3f), (col + r) % 2 == 0 ? stone : stone2); b.name = "WallBlock"; b.isStatic = false; wallBlk[col, r] = b; }
-            if (col % 2 == 0) { var m = Box(new Vector3(xc, W.WallTop + .6f, W.WallZ - 1.1f), new Vector3(1f, 1.2f, .8f), stone2); m.name = "Merlon"; m.isStatic = false; merlon[col] = m; }
+            float xc = W.ColX(col);
+            if (W.SolidCol(col)) continue;
+            for (int r = 0; r < 5; r++) { var b = Box(new Vector3(xc, .75f + r * 1.5f, W.WallZ), new Vector3(W.ColW, 1.5f, 3f), (col + r) % 2 == 0 ? stone : stone2); b.name = "WallBlock"; b.isStatic = false; wallBlk[col, r] = b; }
+            { var m = Box(new Vector3(xc, W.WallTop + .6f, W.WallZ - 1.1f), new Vector3(1.4f, 1.2f, .8f), stone2); m.name = "Merlon"; m.isStatic = false; merlon[col] = m; }
         }
         for (int k = 0; k < 5; k++)
         {
-            float tx = -80 + 40 * k;
+            float tx = W.TowerX(k);
             Box(new Vector3(tx, 6f, W.WallZ), new Vector3(10f, 6f, 10f), stone, PrimitiveType.Cylinder).name = "Tower";
             Box(new Vector3(tx, 12.3f, W.WallZ), new Vector3(11f, .3f, 11f), stone2, PrimitiveType.Cylinder);
         }
@@ -148,7 +149,7 @@ public partial class BattleView : MonoBehaviour
         gateObj = Box(new Vector3(20f, 6.4f, W.WallZ - 1.8f), new Vector3(8f, 3.2f, .3f), wood); gateObj.name = "Gate"; gateObj.isStatic = false; gatePos = gateObj.transform.position;
         Box(new Vector3(W.KeepX, 9f, W.KeepZ), new Vector3(24f, 18f, 24f), keepM).name = "Keep";
         Box(new Vector3(W.KeepX, 21f, W.KeepZ), new Vector3(10f, 6f, 10f), stone2).name = "KeepTop";
-        foreach (var sx in new[] { -60f, -20f, 8f, 32f, 60f })
+        foreach (var sx in new[] { -120f, -40f, 8f, 32f, 120f })
             for (int s = 0; s < 5; s++) Box(new Vector3(sx, .75f + s * 1.5f, W.WallZ + 2.2f + (4 - s) * .9f), new Vector3(2.4f, 1.5f, .9f), stone2).name = "Stair";
     }
 
@@ -156,10 +157,10 @@ public partial class BattleView : MonoBehaviour
     void Update()
     {
         if (sim == null) { if (demo == "") UpkeepInput(); UpdateCamera(); return; }   // upkeep screen: the castle behind it
-        if (demo == "") HandleInput();
+        if (lordMode) LordFrame(); else if (demo == "") HandleInput();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (ffTo > sim.time) for (int k = 0; k < 40 && sim.time < ffTo; k++) sim.Step(.05f);
-        else sim.Step(Time.deltaTime);
+        else sim.Step(lordMode ? LordDt(Time.deltaTime) : Time.deltaTime);
         float ms = (float)sw.Elapsed.TotalMilliseconds;
         simMs = lerp(simMs, ms, .1f);
         frameAcc += Time.unscaledDeltaTime; frameN++; statT += Time.unscaledDeltaTime;
@@ -167,7 +168,7 @@ public partial class BattleView : MonoBehaviour
         for (int s = 0; s < sim.S; s++) { var q = sim.sq[s]; byte v = (byte)(sel.Contains(s) ? 1 : 0); if (q.sel != v) { q.sel = v; sim.sq[s] = q; } }
         sel.RemoveAll(s => sim.sq[s].alive == 0);
         SiegeFrame();
-        UpdateCamera();
+        if (lordMode) LordCamera(); else UpdateCamera();
         Render();
     }
 
@@ -198,6 +199,7 @@ public partial class BattleView : MonoBehaviour
             boxM[offBanner + s * 2 + 1] = show ? F4.TRS(p + float3(.8f, 5.4f, 0), Q.RotateY(radians(yaw) + PI * .5f), float3(.06f, 1f, 1.6f)) : F4.zero;
             boxC[offBanner + s * 2] = float4(.3f, .25f, .2f, 1); boxC[offBanner + s * 2 + 1] = tc;
         }
+        if (lordMode) LordRenderFx();
         // formation preview markers
         int pi = 0;
         foreach (var pl in preview)
@@ -389,7 +391,7 @@ public partial class BattleView : MonoBehaviour
         if (!Physics.Raycast(cam.ScreenPointToRay(sp), out var h, 3000f)) return false;
         p = h.point; return true;
     }
-    static bool OnWall(float3 p) => p.y > 6f && abs(p.z - W.WallZ) < 2.6f && abs(p.x) < 80f;
+    static bool OnWall(float3 p) => p.y > 6f && abs(p.z - W.WallZ) < 2.6f && abs(p.x) < 160f;
 
     int PickSquad(Vector2 sp)
     {
@@ -584,6 +586,7 @@ public partial class BattleView : MonoBehaviour
     {
         if (st == null) Styles();
         if (sim == null) { if (camp != null) UpkeepGui(); return; }
+        if (lordMode) { LordGui(); return; }
         var white = Texture2D.whiteTexture;
         // HUD
         GUI.color = new Color(0, 0, 0, .45f); GUI.DrawTexture(new Rect(4, 4, 330 * Ui, 72 * Ui), white); GUI.color = Color.white;

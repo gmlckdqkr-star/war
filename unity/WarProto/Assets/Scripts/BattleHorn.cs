@@ -14,7 +14,8 @@ public partial class BattleSim
     public bool botHorn = true;        // the autopilot blows it (the recorded demo blows it itself)
     public bool hornBlunt;             // test only: the riders go straight for the spear blocks (the wrong charge)
     public int hornCalls;
-    public int HornLeft => hornEnabled ? HornMaxCalls - hornCalls : 0;
+    public int HornLeft => hornEnabled ? (lordMode ? 1 : HornMaxCalls) - hornCalls : 0;
+    int HSize => lordMode ? LordHornSize : HornSize;
     public readonly float[] hornT = { -1, -1 };
     public readonly float2[] hornFrom = new float2[2], hornAim = new float2[2];
     public readonly int[] hornSent = new int[2], hornBack = new int[2];
@@ -29,13 +30,13 @@ public partial class BattleSim
         get
         {
             int n = 0; if (hornSq == null) return 0;
-            foreach (int s in hornSq) for (int m = 0; m < HornSize; m++) { var a = u[firstU[s] + m]; if (a.state == 2 && a.hp > 0f) n++; }
+            foreach (int s in hornSq) for (int m = 0; m < HSize; m++) { var a = u[firstU[s] + m]; if (a.state == 2 && a.hp > 0f) n++; }
             return n;
         }
     }
     public bool CanHorn => HornLeft > 0 && outcome == 0 && !HornOnField && HornReserve >= 20;
     // of the 180, how many are gone for good (dead); riders still out at the end count as alive
-    public int HornLost { get { int n = 0; if (hornSq == null) return 0; foreach (int s in hornSq) for (int m = 0; m < HornSize; m++) { var a = u[firstU[s] + m]; if (a.state == 2 && a.hp <= 0f) n++; } return n; } }
+    public int HornLost { get { int n = 0; if (hornSq == null) return 0; foreach (int s in hornSq) for (int m = 0; m < HSize; m++) { var a = u[firstU[s] + m]; if (a.state == 2 && a.hp <= 0f) n++; } return n; } }
 
     public const float HornDist = 90f;   // riders appear this far out from the point they are sent at (off the edge of a battle view)
     // where riders sent at aim from direction dir come in: on the map, outside the walls, clear of the cliffs
@@ -43,7 +44,7 @@ public partial class BattleSim
     {
         float2 p = aim + normalizesafe(dir, float2(-1, 0)) * HornDist;
         p = float2(clamp(p.x, -236f, 236f), clamp(p.y, -236f, W.WallZ - 12f));
-        if (abs(p.x) > 83f && p.y > 166f) p.y = 166f;
+        if (abs(p.x) > 163f && p.y > 166f) p.y = 166f;
         return p;
     }
 
@@ -51,7 +52,7 @@ public partial class BattleSim
     {
         if (!CanHorn) return false;
         int g = hornCalls++;
-        aim = float2(clamp(aim.x, -200f, 200f), min(aim.y, W.WallZ - 6f));
+        aim = float2(clamp(aim.x, -200f, 200f), lordMode ? clamp(aim.y, -200f, 236f) : min(aim.y, W.WallZ - 6f));
         float2 f = normalizesafe(aim - from, float2(0, 1)), right = float2(f.y, -f.x);
         var st = W.S((byte)Cls.Cavalry);
         int sent = 0;
@@ -61,7 +62,7 @@ public partial class BattleSim
             var q = sq[s];
             float2 c = from + right * ((k - (HornPer - 1) * .5f) * 25f) + f * 6f;
             int F = 9, n = 0;
-            for (int m = 0; m < HornSize; m++)
+            for (int m = 0; m < HSize; m++)
             {
                 int i = firstU[s] + m; var a = u[i];
                 if (!(a.state == 2 && a.hp > 0f)) continue;   // the dead stay dead
@@ -94,7 +95,7 @@ public partial class BattleSim
         for (int s = 0; s < S; s++)
         {
             var r = sq[s];
-            if (r.team != 0 || r.alive == 0 || r.cy >= 5f || r.centroid.y >= W.WallZ || r.order == (byte)Ord.Rout) continue;
+            if (r.team != 0 || r.alive == 0 || r.cy >= 5f || (!lordMode && r.centroid.y >= W.WallZ) || r.order == (byte)Ord.Rout) continue;
             float d = distance(r.centroid, from); if (d > maxD) continue;
             bool spear = r.cls == (byte)Cls.Spear;
             float sc = hornBlunt ? d + (spear ? -200f : 0f)
@@ -231,7 +232,7 @@ public partial class BattleSim
         {
             var a = u[i];
             if (a.team != 0 || a.state != 0 || a.onWall != 0 || a.cls == (byte)Cls.Archer || a.cls == (byte)Cls.Cavalry) continue;
-            if (a.pos.z > W.WallZ - 35f && a.pos.z < W.WallZ - 1f && abs(a.pos.x) < 80f) { n++; c += a.pos.xz; }
+            if (a.pos.z > W.WallZ - 35f && a.pos.z < W.WallZ - 1f && abs(a.pos.x) < 160f) { n++; c += a.pos.xz; }
         }
         if (n > 0) c /= n;
         return n;

@@ -82,7 +82,7 @@ public partial class BattleView
         if (c < 0 || c >= W.Cols || r < 0 || r > 4) return;
         var g = wallBlk[c, r]; if (g == null || !g.activeSelf) return;
         g.SetActive(false);
-        Spawn(g.transform.position, new Vector3(1.85f, 1.4f, 2.8f), g.GetComponent<MeshRenderer>().sharedMaterial, 400f);
+        Spawn(g.transform.position, new Vector3(W.ColW - .15f, 1.4f, 2.8f), g.GetComponent<MeshRenderer>().sharedMaterial, 400f);
         if (r == 4 && merlon[c] != null && merlon[c].activeSelf)
         {
             merlon[c].SetActive(false);

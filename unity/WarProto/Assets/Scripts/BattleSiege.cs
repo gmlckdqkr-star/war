@@ -164,7 +164,7 @@ public partial class BattleSim
         float wide = max(0, 3 - g.shots) * 2.2f; g.shots = (byte)min(250, g.shots + 1);
         float2 t = float2(W.ColX(best) + tri() * (1.6f + wide), W.WallZ + tri() * (2.0f + wide * 1.5f));
         float3 from = float3(g.pos.x, W.Height(g.pos.x, g.pos.y) + 5f, g.pos.y);
-        bool onWall = abs(t.y - W.WallZ) < W.WallHT + .2f && abs(t.x) < 79.5f;
+        bool onWall = abs(t.y - W.WallZ) < W.WallHT + .2f && abs(t.x) < 159.5f;
         float3 to = float3(t.x, onWall ? WallH(t.x) : W.Height(t.x, t.y), t.y);
         stones.Add(new Stone { from = from, to = to, t0 = time, T = StoneT });
         g.swing = 1f; stonesFired++;
@@ -174,7 +174,7 @@ public partial class BattleSim
     void Impact(float3 p)
     {
         if (impacts.Count < 64) impacts.Add(p);
-        if (abs(p.z - W.WallZ) < W.WallHT + .2f && abs(p.x) < 79.5f)
+        if (abs(p.z - W.WallZ) < W.WallHT + .2f && abs(p.x) < 159.5f)
         {
             int c = W.Col(p.x);
             if (!W.SolidCol(c) && colHp[c] > 0) { stonesOnWall++; HitCol(c, 260f); if (c > 0) HitCol(c - 1, 70f); if (c < W.Cols - 1) HitCol(c + 1, 70f); }
@@ -260,7 +260,7 @@ public partial class BattleSim
     }
 
     // ---------------- ladder rebuilding (attackers) ----------------
-    float2 Workshop(int k) => float2(clamp(LadderX[k] * .5f, -45f, 45f), 22f);
+    float2 Workshop(int k) => float2(clamp(LadderX[k] * .5f, -90f, 90f), 22f);
 
     bool Rebuild(int s, int k)
     {

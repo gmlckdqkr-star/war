@@ -28,22 +28,24 @@ public struct Arrow { public float3 pos, vel; public float life, mul; public byt
 
 public static class W
 {
-    public const float WallZ = 180f, WallHX = 80f, WallTop = 7.5f, WallHT = 1.5f, GateX = 20f, GateHW = 4f;
+    public const float WallZ = 180f, WallHX = 160f, WallTop = 7.5f, WallHT = 1.5f, GateX = 20f, GateHW = 4f;
     public const float Map = 245f, Cell = 4f, TowerR = 5f, Range = 115f, ArrowDmg = 20f;
     public const float KeepX = 0f, KeepZ = 225f, KeepH = 12f;
     public const int GridN = 125;
     public const float Quiver = 30f, PushTime = 5f;   // attacker arrows per quiver; seconds of spear work to topple a ladder
     public const float SupplyX = 0f, SupplyZ = -50f;  // attacker arrow wagons
     public const int Attackers = 0, Defenders = 1;
-    // destructible curtain wall: 80 columns of 2 m (x = -79 + 2c), 5 rows of 1.5 m each; tower and gate columns are solid (255)
-    public const int Cols = 80; public const float ColHp = 1200f, GateHp = 3000f;
-    public static int Col(float x) => clamp((int)round((x + 79f) * .5f), 0, Cols - 1);
-    public static float ColX(int c) => -79f + 2f * c;
+    // destructible curtain wall: 80 columns of 4 m (x = -158 + 4c), 5 rows of 1.5 m each; tower and gate columns are solid (255)
+    // Gate 1 (lord banner) doubled the wall to 320 m so the three threats sit 120 m apart.
+    public const int Cols = 80; public const float ColW = 4f, ColHp = 1200f, GateHp = 3000f;
+    public static int Col(float x) => clamp((int)round((x + 158f) * .25f), 0, Cols - 1);
+    public static float ColX(int c) => -158f + 4f * c;
+    public static float TowerX(int k) => -160f + 80f * k;
     public static bool SolidCol(int c)
     {
         float x = ColX(c);
         if (x > 13f && x < 27f) return true;
-        for (int k = 0; k < 5; k++) if (abs(x - (-80 + 40 * k)) < 5.5f) return true;
+        for (int k = 0; k < 5; k++) if (abs(x - TowerX(k)) < 5.5f) return true;
         return false;
     }
 
@@ -77,7 +79,7 @@ public static class W
     {
         float h = 3f * sin(x * .021f) * cos(z * .017f) + 2f * sin((x + z) * .031f) + 1.2f * sin(x * .07f - z * .05f);
         h *= saturate((160f - z) / 45f);
-        return h + 26f * smoothstep(82f, 94f, abs(x)) * smoothstep(160f, 176f, z);
+        return h + 26f * smoothstep(162f, 174f, abs(x)) * smoothstep(160f, 176f, z);
     }
 
     public static int CellX(float v) => clamp((int)((v + 250f) / Cell), 0, GridN - 1);
@@ -89,19 +91,19 @@ public static class W
         if (abs(p.x) > Map || abs(p.y) > Map) return true;
         if (onWall != 0)
         {
-            if (abs(p.y - WallZ) > 1.15f || abs(p.x) > 79.5f) return true;
+            if (abs(p.y - WallZ) > 1.15f || abs(p.x) > 159.5f) return true;
             byte l = lvl[Col(p.x)]; return l != 255 && l < 5;
         }
-        if (abs(p.x) > 83f && p.y > 171f) return true; // cliffs either side of the castle
-        if (abs(p.y - WallZ) < WallHT + .35f && abs(p.x) < 86f)
+        if (abs(p.x) > 163f && p.y > 171f) return true; // cliffs either side of the castle
+        if (abs(p.y - WallZ) < WallHT + .35f && abs(p.x) < 166f)
         {
             if (abs(p.x - GateX) < GateHW - .6f) { if (team != Defenders && !gateOpen) return true; }
-            else if (abs(p.x) > 80f) return true;
+            else if (abs(p.x) > 160f) return true;
             else { byte l = lvl[Col(p.x)]; if (l == 255 || l > 1) return true; }
         }
         for (int k = 0; k < 5; k++)
         {
-            float2 t = float2(-80f + 40f * k, WallZ);
+            float2 t = float2(TowerX(k), WallZ);
             if (lengthsq(p - t) < (TowerR + .4f) * (TowerR + .4f)) return true;
         }
         return abs(p.x - KeepX) < KeepH + .3f && abs(p.y - KeepZ) < KeepH + .3f;
@@ -110,7 +112,7 @@ public static class W
     // No melee through the curtain wall: ground units on opposite sides cannot engage (rubble gaps and the broken gate excepted).
     public static bool SameSide(float2 a, float2 b, NativeArray<float> pass)
     {
-        if (abs(a.x) > 86f || abs(b.x) > 86f) return true;
+        if (abs(a.x) > 166f || abs(b.x) > 166f) return true;
         if ((a.y > WallZ) == (b.y > WallZ)) return true;
         int n = (int)pass[0];   // the gate counts only once broken (it is then one of the openings)
         for (int k = 0; k < n; k++) { float x = pass[1 + 2 * k], r = pass[2 + 2 * k] + 1.5f; if (abs(a.x - x) < r && abs(b.x - x) < r) return true; }
@@ -120,8 +122,8 @@ public static class W
     // Stair points on the inner wall face, clear of towers.
     public static float Stair(float x)
     {
-        float b = -60f, bd = abs(x + 60f);
-        Pick(ref b, ref bd, x, -20f); Pick(ref b, ref bd, x, 8f); Pick(ref b, ref bd, x, 32f); Pick(ref b, ref bd, x, 60f);
+        float b = -120f, bd = abs(x + 120f);
+        Pick(ref b, ref bd, x, -40f); Pick(ref b, ref bd, x, 8f); Pick(ref b, ref bd, x, 32f); Pick(ref b, ref bd, x, 120f);
         return b;
     }
     static void Pick(ref float b, ref float bd, float x, float c) { float d = abs(x - c); if (d < bd) { bd = d; b = c; } }

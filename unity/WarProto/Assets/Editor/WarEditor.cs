@@ -14,7 +14,8 @@ using Debug = UnityEngine.Debug;
 // Batchmode entry points:  Unity.exe -batchmode -quit -projectPath <p> -executeMethod WarEditor.<Method> -logFile <f>
 public static class WarEditor
 {
-    const string Scene = "Assets/Scenes/Battle.unity";
+    const string Scene = "Assets/Scenes/Battle.unity", LordScene = "Assets/Scenes/LordBanner.unity";
+    static string[] Scenes => File.Exists(LordScene) ? new[] { LordScene, Scene } : new[] { Scene };   // gate 1: the lord banner opens the build
 
     static string Arg(string name, string def)
     {
@@ -81,7 +82,7 @@ public static class WarEditor
 
     static void Build(BuildTarget target, string path)
     {
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = path, target = target });
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = Scenes, locationPathName = path, target = target });
         var s = r.summary;
         Debug.Log($"[War] build {target} result={s.result} errors={s.totalErrors} size={s.totalSize} time={s.totalTime} out={s.outputPath}");
         if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
@@ -230,7 +231,74 @@ public static class WarEditor
     // Opens the battle scene and enters play mode (non-batch editor launch with -warDemo fps|record).
     public static void Play()
     {
-        EditorSceneManager.OpenScene(Scene);
+        EditorSceneManager.OpenScene(Arg("-warScene", "") == "lord" ? LordScene : Scene);
         EditorApplication.isPlaying = true;
+    }
+
+    // Gate 1 scene: the same castle and sim, the BattleView in lord mode. Build order: LordBanner first.
+    [MenuItem("War/Setup Lord Banner Scene")]
+    public static void SetupLordScene()
+    {
+        Directory.CreateDirectory("Assets/Scenes");
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.62f, .7f, .78f);
+        cam.nearClipPlane = .3f; cam.farClipPlane = 1500f; cam.fieldOfView = 55f;
+        var go = new GameObject("LordBanner");
+        var v = go.AddComponent<BattleView>();
+        v.lordMode = true;
+        v.instShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarInstanced.shader");
+        v.flatShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarFlat.shader");
+        EditorSceneManager.SaveScene(scene, LordScene);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(LordScene, true), new EditorBuildSettingsScene(Scene, true) };
+        AssetDatabase.SaveAssets();
+        Debug.Log("[War] lord scene ready");
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    // Gate 1 bot check: no input must lose, a lord who stays at one threat must lose 80 %+, one who rides to the
+    // worst threat must win 80 %+. 10 seeds, 5-minute battles.
+    public static void LordTest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seeds = int.Parse(Arg("-warSeeds", "10"), inv);
+        string outPath = Arg("-warOut", "lord_test.txt");
+        string modes = Arg("-warModes", "012");
+        string[] names = { "no input", "stays at the gate", "rides to the worst threat" };
+        var table = new List<string>(); int[] wins = new int[3], runs = new int[3];
+        float[] sumBreak = new float[3]; int[] nBreak = new int[3]; float sumHot = 0; int nHot = 0;
+        foreach (char mc in modes)
+        {
+            int mi = mc - '0';
+            for (uint seed = 1; seed <= seeds; seed++)
+            {
+                var s = new BattleSim { lordMode = true, botHorn = false };
+                s.Build(1f, seed);
+                while (s.outcome == 0 && s.time < 330f) { s.LordBot(mi); s.Step(.05f); }
+                runs[mi]++; if (s.outcome == 1) wins[mi]++;
+                string res = s.outcome == 1 ? "HELD (dawn)" : s.LordDown ? "**LORD FELL**" : s.outcome == 2 ? "**KEEP FELL**" : "unfinished";
+                string B(int k) => s.breakT[k] < 0 ? "-" : $"{s.breakT[k]:0}s";
+                if (mi == 0) for (int k = 0; k < 2; k++) if (s.breakT[k] >= 0) { sumBreak[k] += s.breakT[k]; nBreak[k]++; }
+                sumHot += s.hot2T; nHot++;
+                table.Add($"| {seed} | {names[mi]} | {res} | {s.time:0} | {s.LordHpFrac * 100:0}% | {B(0)} | {B(1)} | {B(2)}{(s.tunnelDone ? " (collapsed)" : "")} | {s.hot2T:0}s | {s.lordImpacts}/{s.lordKnocks}/{s.lordKills} | {(s.hornCalls > 0 ? $"{s.hornT[0]:0}s" : "-")} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.maxInKeep} | {s.GateHpFrac * 100:0}% |");
+                s.Dispose();
+            }
+        }
+        var head = new List<string>
+        {
+            $"# Gate 1 (lord banner) bot check  seeds={seeds}  battle={BattleSim.LordTime:0}s",
+            $"defender wins: no input {wins[0]}/{runs[0]}, stays at the gate {wins[1]}/{runs[1]}, rides to the worst threat {wins[2]}/{runs[2]}",
+            $"unattended (no input): gate broke at avg {(nBreak[0] > 0 ? sumBreak[0] / nBreak[0] : -1):0}s (ram starts at 4 s), east broke at avg {(nBreak[1] > 0 ? sumBreak[1] / nBreak[1] : -1):0}s (ladders start ~10 s); tunnel opens at {BattleSim.TunnelStart + BattleSim.TunnelDig:0}s by design",
+            $"two or more threats past half way after 2:00: avg {(nHot > 0 ? sumHot / nHot : 0):0} s per battle",
+            "",
+            "| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | charges hit/knocked/killed | horn | attackers | defenders | max in keep | gate hp |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+        };
+        head.AddRange(table);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+        File.WriteAllLines(outPath, head);
+        foreach (var l in head) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 }
