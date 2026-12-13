@@ -24,12 +24,12 @@ public struct Squad
     public byte team, cls, order, wall, fire, sel, aura, combat;
 }
 
-public struct Arrow { public float3 pos, vel; public float life; public byte team, state; } // state 0 free, 1 flying, 2 stuck
+public struct Arrow { public float3 pos, vel; public float life, mul; public byte team, state; } // state 0 free, 1 flying, 2 stuck
 
 public static class W
 {
     public const float WallZ = 180f, WallHX = 80f, WallTop = 7.5f, WallHT = 1.5f, GateX = 20f, GateHW = 4f;
-    public const float Map = 245f, Cell = 4f, TowerR = 5f, Range = 115f, ArrowDmg = 24f;
+    public const float Map = 245f, Cell = 4f, TowerR = 5f, Range = 115f, ArrowDmg = 20f;
     public const float KeepX = 0f, KeepZ = 225f, KeepH = 12f;
     public const int GridN = 125;
     public const int Attackers = 0, Defenders = 1;
@@ -92,7 +92,7 @@ public static class W
     static void Pick(ref float b, ref float bd, float x, float c) { float d = abs(x - c); if (d < bd) { bd = d; b = c; } }
 
     // Returns the next waypoint toward goal, handling wall levels (ground outside / inside / wall walk).
-    public static float2 Route(ref Unit a, float2 p, float2 goal, bool gWall, int myLadder, NativeArray<float2> lad, out bool tele)
+    public static float2 Route(ref Unit a, float2 p, float2 goal, bool gWall, int myLadder, NativeArray<float2> lad, bool canClimb, out bool tele)
     {
         tele = false;
         int lvl = a.onWall != 0 ? 2 : (p.y > WallZ ? 1 : 0);
@@ -129,7 +129,7 @@ public static class W
         int l = NearestLadder(p.x, myLadder, lad);
         if (l < 0) return float2(myLadder >= 0 ? lad[myLadder].x : clamp(goal.x, -70f, 70f), WallZ - 12f);
         float2 b = float2(lad[l].x, WallZ - WallHT - .55f);
-        if (distancesq(p, b) < 1.6f) { a.state = 1; a.climb = a.pos.y; a.pos = float3(b.x, a.pos.y, b.y); tele = true; }
+        if (canClimb && distancesq(p, b) < 1.6f) { a.state = 1; a.climb = a.pos.y - 100f; a.pos = float3(b.x, a.pos.y, b.y); tele = true; } // climb start is arbitrated in ApplyJob
         return b;
     }
 

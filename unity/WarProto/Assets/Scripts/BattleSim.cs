@@ -14,7 +14,7 @@ public class BattleSim : IDisposable
     public NativeArray<Squad> sq;
     public NativeArray<Arrow> ar;
     public NativeArray<float2> lad;
-    NativeArray<int> cs, ci, cc, hitT, arHit, loss, flank, cursor;
+    NativeArray<int> cs, ci, cc, hitT, arHit, loss, flank, cursor; public NativeArray<int> kills; NativeArray<float> ladBusy;
     NativeArray<float> hitD, arDmg;
     NativeArray<byte> hitF;
     NativeArray<float4> fire;
@@ -77,7 +77,7 @@ public class BattleSim : IDisposable
         hitF = new NativeArray<byte>(N, Allocator.Persistent); fire = new NativeArray<float4>(N, Allocator.Persistent);
         arHit = new NativeArray<int>(A, Allocator.Persistent); arDmg = new NativeArray<float>(A, Allocator.Persistent);
         loss = new NativeArray<int>(S, Allocator.Persistent); flank = new NativeArray<int>(S, Allocator.Persistent);
-        cursor = new NativeArray<int>(1, Allocator.Persistent);
+        cursor = new NativeArray<int>(1, Allocator.Persistent); kills = new NativeArray<int>(4, Allocator.Persistent); ladBusy = new NativeArray<float>(LadderX.Length, Allocator.Persistent);
 
         var rng = new Random(12345);
         int ui = 0, ladderK = 0, infK = 0;
@@ -116,7 +116,7 @@ public class BattleSim : IDisposable
     {
         if (!u.IsCreated) return;
         u.Dispose(); u2.Dispose(); sq.Dispose(); ar.Dispose(); lad.Dispose(); cs.Dispose(); cc.Dispose(); ci.Dispose();
-        hitT.Dispose(); hitD.Dispose(); hitF.Dispose(); fire.Dispose(); arHit.Dispose(); arDmg.Dispose(); loss.Dispose(); flank.Dispose(); cursor.Dispose();
+        hitT.Dispose(); hitD.Dispose(); hitF.Dispose(); fire.Dispose(); arHit.Dispose(); arDmg.Dispose(); loss.Dispose(); flank.Dispose(); cursor.Dispose(); kills.Dispose(); ladBusy.Dispose();
     }
 
     public void Step(float dt)
@@ -129,7 +129,7 @@ public class BattleSim : IDisposable
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         var uj = new UnitJob { u = u, o = u2, sq = sq, cs = cs, ci = ci, lad = lad, hitT = hitT, hitD = hitD, hitF = hitF, fire = fire, dt = dt, seed = frame * 2654435761u + 1 }.Schedule(N, 32, g);
         var aj = new ArrowJob { ar = ar, u = u, cs = cs, ci = ci, hit = arHit, dmg = arDmg, dt = dt, seed = frame * 40503u + 7 }.Schedule(A, 128, g);
-        new ApplyJob { u = u2, ar = ar, hitT = hitT, hitD = hitD, hitF = hitF, arHit = arHit, arDmg = arDmg, fire = fire, loss = loss, flank = flank, cursor = cursor }
+        new ApplyJob { u = u2, ar = ar, hitT = hitT, hitD = hitD, hitF = hitF, arHit = arHit, arDmg = arDmg, fire = fire, loss = loss, flank = flank, cursor = cursor, kills = kills, lad = lad, ladBusy = ladBusy, time = time }
             .Schedule(JobHandle.CombineDependencies(uj, aj)).Complete();
         (u, u2) = (u2, u);
         SquadUpdate(dt);
@@ -184,7 +184,7 @@ public class BattleSim : IDisposable
             loss[s] = 0; flank[s] = 0;
             if (ne > 40f) q.morale += 3f * dt;
             if (q.aura != 0) q.morale += 3f * dt;
-            q.morale -= min(routNear, 2) * 4f * dt;
+            if (q.combat != 0) q.morale -= min(routNear, 2) * 1.5f * dt;
             q.morale = clamp(q.morale, 0, 100);
             if (q.alive > 0 && q.order != (byte)Ord.Rout && q.morale < 18f) { q.order = (byte)Ord.Rout; q.wall = 0; q.fire = 0; }
             else if (q.order == (byte)Ord.Rout && q.morale > 50f && ne > 40f && q.alive > q.size * .15f)
@@ -222,8 +222,8 @@ public class BattleSim : IDisposable
                 if (q.cls == 2)
                 {
                     q.engageR = 2.5f; q.wall = (byte)(q.wall != 0 && q.cy > 5 ? 1 : 0);
-                    if (d > W.Range * .9f) StepAnchor(ref q, t.centroid, dt); else q.anchor = lerp(q.anchor, q.centroid + q.fwd * 0f, dt);
-                    q.fire = (byte)(d <= W.Range ? 1 : 0);
+                    if (q.wall == 0 && d > W.Range * .9f) StepAnchor(ref q, t.centroid, dt);
+                    q.fire = (byte)(d <= W.Range * (q.wall != 0 ? 1.3f : 1f) ? 1 : 0);
                 }
                 else
                 {
@@ -359,12 +359,35 @@ public class BattleSim : IDisposable
     }
 
     // Simple defender autopilot, used only by tests/benchmarks (players command defenders themselves).
+    readonly int[] ladDef = { -1, -1, -1, -1, -1, -1, -1, -1 };
+
     void ThinkDefenders()
     {
+        // hold every deployed ladder top with one melee squad
+        for (int k = 0; k < lad.Length; k++)
+        {
+            if (lad[k].y <= 0) continue;
+            int d = ladDef[k];
+            if (d >= 0 && (sq[d].alive == 0 || sq[d].order == (byte)Ord.Rout)) d = -1;
+            if (d < 0)
+            {
+                float2 top = float2(lad[k].x, W.WallZ);
+                float bd = 1e9f;
+                for (int s = 0; s < S; s++)
+                {
+                    var r = sq[s];
+                    if (r.team != 1 || r.alive == 0 || r.order == (byte)Ord.Rout || (r.cls != (byte)Cls.Spear && r.cls != (byte)Cls.Sword) || System.Array.IndexOf(ladDef, s) >= 0) continue;
+                    float dd = distance(r.centroid, top); if (dd < bd) { bd = dd; d = s; }
+                }
+                if (d < 0) continue;
+                ladDef[k] = d;
+                OrderMove(d, top, float2(0, -1), (sq[d].alive + 1) / 2, true);
+            }
+        }
         for (int s = 0; s < S; s++)
         {
             var q = sq[s];
-            if (q.team != 1 || q.alive == 0 || q.order == (byte)Ord.Rout || q.cls == (byte)Cls.Commander) continue;
+            if (q.team != 1 || q.alive == 0 || q.order == (byte)Ord.Rout || q.cls == (byte)Cls.Commander || System.Array.IndexOf(ladDef, s) >= 0) continue;
             int t;
             if (q.cls == (byte)Cls.Archer) t = NearestSquad(0, q.centroid, null, W.Range);
             else t = NearestSquad(0, q.centroid, r => r.cy > 5f || r.centroid.y > W.WallZ, q.cls == (byte)Cls.Cavalry ? 60f : 120f);
@@ -415,7 +438,7 @@ public class BattleSim : IDisposable
             a.cd -= dt; a.swing = max(0, a.swing - dt);
             if (a.state == 1)
             {
-                a.climb += 1.8f * dt; a.pos.y = a.climb; a.phase += dt * 5f;
+                a.climb += 1.2f * dt; a.pos.y = a.climb; a.phase += dt * 5f;
                 if (a.climb >= W.WallTop) { a.state = 0; a.onWall = 1; a.pos = float3(a.pos.x, W.WallTop, W.WallZ - .7f); }
                 o[i] = a; return;
             }
@@ -430,7 +453,7 @@ public class BattleSim : IDisposable
 
             // neighbour scan: separation (3x3) + nearest enemy (engage radius)
             float er = rout ? 0 : q.engageR; if (a.cls == 2) er = min(er, 2.5f);
-            int best = -1; float bd = er; float2 push = 0;
+            int best = -1; float bd = er; float2 push = 0; bool ladderBusy = false;
             int cx = W.CellX(p.x), cz = W.CellX(p.y), rr = max(1, (int)ceil(er / W.Cell));
             for (int dz = -rr; dz <= rr; dz++)
             {
@@ -450,6 +473,7 @@ public class BattleSim : IDisposable
                             float r = st.radius + W.S(b.cls).radius;
                             if (dsq < r * r && dsq > 1e-6f) { float dl = sqrt(dsq); push += dv / dl * (r - dl) * (b.team == a.team ? 1f : 1.5f); }
                         }
+                        if (near && b.state == 1 && abs(b.pos.x - p.x) < 1.2f && b.pos.y < a.pos.y + 3f) ladderBusy = true;
                         if (b.team != a.team && dy < 2.3f && dsq < bd * bd) { bd = sqrt(dsq); best = j; }
                     }
                 }
@@ -470,6 +494,7 @@ public class BattleSim : IDisposable
                         byte fl = (byte)(fd < -.2f ? 2 : fd < .35f ? 1 : 0);
                         m *= fl == 2 ? 1.6f : fl == 1 ? 1.25f : 1f;
                         if (sq[e.squad].order == (byte)Ord.Rout) m *= 1.8f;
+                        if (e.state == 1) m *= 3f; // climbing a ladder: defenceless
                         hitT[i] = best; hitF[i] = fl;
                         hitD[i] = st.dmg * m * (1 - W.S(e.cls).armor) * (.7f + .6f * rng.NextFloat());
                         a.cd = st.cd * (.85f + .3f * rng.NextFloat()); a.swing = .45f;
@@ -479,7 +504,7 @@ public class BattleSim : IDisposable
             }
             else
             {
-                wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, out tele);
+                wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, !ladderBusy, out tele);
                 if (rout) spd *= 1.15f;
                 else if (q.order != (byte)Ord.Assault) spd = min(st.speed, q.speed * (distance(p, goal) > 2.5f ? 1.5f : 1f));
             }
@@ -487,11 +512,11 @@ public class BattleSim : IDisposable
             if (a.cls == 2 && q.fire != 0 && q.target >= 0 && !fighting && !rout && a.cd <= 0)
             {
                 var t = sq[q.target]; float d = distance(p, t.centroid);
-                if (d < W.Range && t.alive > 0)
+                if (d < W.Range * (a.onWall != 0 ? 1.3f : 1f) && t.alive > 0)
                 {
                     float spread = 1.5f + d * .045f;
                     float2 tp = t.centroid + (rng.NextFloat2() - .5f) * 2f * spread;
-                    fire[i] = float4(tp.x, t.cy > 5f ? 1 : 0, tp.y, 1);
+                    fire[i] = float4(tp.x, t.cy > 5f ? 1 : 0, tp.y, a.onWall != 0 ? 1.25f : 1f);
                     a.cd = 3.4f + rng.NextFloat() * 1.4f; a.swing = .6f; a.yaw = atan2(tp.x - p.x, tp.y - p.y);
                 }
             }
@@ -538,7 +563,7 @@ public class BattleSim : IDisposable
             r.life += dt;
             if (r.state == 2) { if (r.life > 5f) r.state = 0; ar[k] = r; return; }
             r.vel.y -= 9.81f * dt; r.pos += r.vel * dt;
-            if (abs(r.pos.z - W.WallZ) < W.WallHT && abs(r.pos.x) < W.WallHX && r.pos.y < W.WallTop + .1f) { r.state = 2; r.life = 0; }
+            if (r.team == 0 && abs(r.pos.z - W.WallZ) < W.WallHT && abs(r.pos.x) < W.WallHX && r.pos.y < W.WallTop + .1f) { r.state = 2; r.life = 0; }
             else
             {
                 float g = W.Height(r.pos.x, r.pos.z);
@@ -549,10 +574,10 @@ public class BattleSim : IDisposable
                     if (j >= 0)
                     {
                         var b = u[j]; var rng = Random.CreateFromIndex(seed + (uint)k * 31u);
-                        float d = W.ArrowDmg * (1 - W.S(b.cls).armor) * (.75f + .5f * rng.NextFloat());
+                        float d = W.ArrowDmg * r.mul * (1 - W.S(b.cls).armor) * (.75f + .5f * rng.NextFloat());
                         float2 from = -normalizesafe(r.vel.xz);
                         if ((b.cls == 1 || b.cls == 5) && dot(float2(sin(b.yaw), cos(b.yaw)), from) > .3f && rng.NextFloat() < .55f) d = 0; // shield
-                        if (b.onWall != 0 && r.vel.z > 0 && rng.NextFloat() < .4f) d = 0;                                                  // merlon cover
+                        if (b.onWall != 0 && r.vel.z > 0 && rng.NextFloat() < .65f) d = 0;                                                  // merlon cover
                         hit[k] = j; dmg[k] = d; r.state = 2; r.life = 3.5f;
                     }
                 }
@@ -593,12 +618,25 @@ public class BattleSim : IDisposable
         [ReadOnly] public NativeArray<float> hitD, arDmg;
         [ReadOnly] public NativeArray<byte> hitF;
         [ReadOnly] public NativeArray<float4> fire;
-        public NativeArray<int> loss, flank, cursor;
+        public NativeArray<int> loss, flank, cursor, kills;
+        [ReadOnly] public NativeArray<float2> lad;
+        public NativeArray<float> ladBusy;
+        public float time;
 
         public void Execute()
         {
-            for (int i = 0; i < u.Length; i++) if (hitT[i] >= 0) Damage(hitT[i], hitD[i], hitF[i]);
-            for (int k = 0; k < ar.Length; k++) if (arHit[k] >= 0) Damage(arHit[k], arDmg[k], 0);
+            // one climber per ladder every 2.2 s
+            for (int i = 0; i < u.Length; i++)
+            {
+                var a = u[i];
+                if (a.state != 1 || a.climb > -50f) continue;
+                int k = 0; for (int n = 1; n < lad.Length; n++) if (abs(lad[n].x - a.pos.x) < abs(lad[k].x - a.pos.x)) k = n;
+                if (ladBusy[k] > time) { a.state = 0; a.climb = 0; }
+                else { a.climb += 100f; ladBusy[k] = time + 2.2f; }
+                u[i] = a;
+            }
+            for (int i = 0; i < u.Length; i++) if (hitT[i] >= 0) Damage(hitT[i], hitD[i], hitF[i], 2);
+            for (int k = 0; k < ar.Length; k++) if (arHit[k] >= 0) Damage(arHit[k], arDmg[k], 0, 0);
             int c = cursor[0];
             for (int i = 0; i < u.Length; i++)
             {
@@ -611,13 +649,13 @@ public class BattleSim : IDisposable
                 float3 t = float3(f.x, (f.y > 0 ? W.WallTop : W.Height(f.x, f.z)) + .9f, f.z);
                 float T = clamp(distance(o.xz, t.xz) / 38f, .6f, 3.2f);
                 float2 vxz = (t.xz - o.xz) / T;
-                ar[c] = new Arrow { pos = o, vel = float3(vxz.x, (t.y - o.y + .5f * 9.81f * T * T) / T, vxz.y), team = u[i].team, state = 1 };
+                ar[c] = new Arrow { mul = f.w, pos = o, vel = float3(vxz.x, (t.y - o.y + .5f * 9.81f * T * T) / T, vxz.y), team = u[i].team, state = 1 };
                 c = (c + 1) % ar.Length;
             }
             cursor[0] = c;
         }
 
-        void Damage(int j, float d, byte fl)
+        void Damage(int j, float d, byte fl, int kind)
         {
             var b = u[j];
             if (b.state == 2 || d <= 0) return;
@@ -626,7 +664,7 @@ public class BattleSim : IDisposable
             if (b.hp <= 0)
             {
                 if (b.state == 1) b.pos.y = W.Height(b.pos.x, b.pos.z);
-                b.state = 2; b.deadT = 0; loss[b.squad]++;
+                b.state = 2; b.deadT = 0; loss[b.squad]++; kills[kind + b.team]++;
             }
             u[j] = b;
         }

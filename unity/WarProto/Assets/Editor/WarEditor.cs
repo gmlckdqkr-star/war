@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Debug = UnityEngine.Debug;
+
+// Batchmode entry points:  Unity.exe -batchmode -quit -projectPath <p> -executeMethod WarEditor.<Method> -logFile <f>
+public static class WarEditor
+{
+    const string Scene = "Assets/Scenes/Battle.unity";
+
+    static string Arg(string name, string def)
+    {
+        var a = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+        return def;
+    }
+
+    [MenuItem("War/Setup Battle Scene")]
+    public static void SetupScene()
+    {
+        Directory.CreateDirectory("Assets/Scenes");
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.62f, .7f, .78f);
+        cam.nearClipPlane = .5f; cam.farClipPlane = 1500f; cam.fieldOfView = 50f;
+        var go = new GameObject("Battle");
+        var v = go.AddComponent<BattleView>();
+        v.instShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarInstanced.shader");
+        v.flatShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarFlat.shader");
+        EditorSceneManager.SaveScene(scene, Scene);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
+        PlayerSettings.productName = "WarProto";
+        PlayerSettings.companyName = "GG";
+        AssetDatabase.SaveAssets();
+        Debug.Log("[War] scene ready");
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    static void EnsureScene()
+    {
+        if (File.Exists(Scene)) return;
+        bool b = Application.isBatchMode;
+        Directory.CreateDirectory("Assets/Scenes");
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        EditorSceneManager.SaveScene(scene, Scene);
+        if (!b) SetupScene();
+    }
+
+    [MenuItem("War/Build Android APK")]
+    public static void BuildAndroid()
+    {
+        var t = NamedBuildTarget.Android;
+        PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.SetApplicationIdentifier(t, "com.gg.warproto");
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        EditorUserBuildSettings.buildAppBundle = false;
+        Build(BuildTarget.Android, "Build/Android/WarProto.apk");
+    }
+
+    [MenuItem("War/Build Windows (recording)")]
+    public static void BuildWindows()
+    {
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultScreenWidth = 540; PlayerSettings.defaultScreenHeight = 960;
+        PlayerSettings.resizableWindow = true;
+        Build(BuildTarget.StandaloneWindows64, "Build/Win/WarProto.exe");
+    }
+
+    static void Build(BuildTarget target, string path)
+    {
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = path, target = target });
+        var s = r.summary;
+        Debug.Log($"[War] build {target} result={s.result} errors={s.totalErrors} size={s.totalSize} time={s.totalTime} out={s.outputPath}");
+        if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    // Headless balance test: defenders do nothing vs a simple defender bot.
+    [MenuItem("War/Sim Test")]
+    public static void SimTest()
+    {
+        var outPath = Arg("-warOut", "Logs/simtest.txt");
+        float scale = float.Parse(Arg("-warScale", "1"), System.Globalization.CultureInfo.InvariantCulture);
+        var lines = new List<string>();
+        foreach (bool auto in new[] { false, true })
+        {
+            var s = new BattleSim { autoDefend = auto };
+            s.Build(scale);
+            var sw = Stopwatch.StartNew(); float next = 30f; int steps = 0;
+            lines.Add($"## defenders={(auto ? "bot" : "no input")} units={s.N} (att {s.start[0]}, def {s.start[1]}) squads={s.S}");
+            while (s.time < 900f && s.outcome == 0)
+            {
+                s.Step(.05f); steps++;
+                if (s.time >= next) { next += 30f; lines.Add(Line(s)); }
+            }
+            lines.Add($"RESULT {(s.outcome == 1 ? "DEFENDERS WIN" : s.outcome == 2 ? "ATTACKERS WIN" : "TIMEOUT")} at t={s.time:0}s | {Line(s)} | avg step {sw.Elapsed.TotalMilliseconds / steps:0.00} ms");
+            s.Dispose();
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+        File.WriteAllLines(outPath, lines);
+        foreach (var l in lines) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    static string Line(BattleSim s)
+    {
+        int lad = 0; for (int k = 0; k < s.lad.Length; k++) if (s.lad[k].y > 0) lad++;
+        int rout0 = 0, rout1 = 0, onWall0 = 0;
+        for (int q = 0; q < s.S; q++) if (s.sq[q].alive > 0 && s.sq[q].order == (byte)Ord.Rout) { if (s.sq[q].team == 0) rout0++; else rout1++; }
+        for (int i = 0; i < s.N; i++) if (s.u[i].team == 0 && s.u[i].state != 2 && s.u[i].onWall != 0) onWall0++;
+        return $"t={s.time:0} att={s.alive[0]} def={s.alive[1]} ladders={lad} attOnWall={onWall0} inKeep={s.inKeep} routing att={rout0} def={rout1} deaths(arrow/melee) att={s.kills[0]}/{s.kills[2]} def={s.kills[1]}/{s.kills[3]}";
+    }
+
+    // Opens the battle scene and enters play mode (non-batch editor launch with -warDemo fps|record).
+    public static void Play()
+    {
+        EditorSceneManager.OpenScene(Scene);
+        EditorApplication.isPlaying = true;
+    }
+}
