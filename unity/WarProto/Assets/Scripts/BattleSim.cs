@@ -39,11 +39,14 @@ public partial class BattleSim : IDisposable
     float thinkT;
     public static readonly float[] LadderX = { -70, -52, -28, -10, 6, 32, 52, 70 };
 
-    struct Def { public byte team, cls; public int size, files, wave, ladder; public float2 pos, fwd; public bool wall, horn; }
+    struct Def { public byte team, cls; public int size, files, wave, ladder; public float2 pos, fwd; public bool wall, horn, tower; }
+    public CampaignState camp;   // null: a single battle; otherwise the campaign's castle and garrison
+    int[] garIdx;
+    public int GarrisonIndex(int s) => garIdx == null ? -1 : garIdx[s];
 
-    public void Build(float scale = 1f, uint seed = 12345)
+    public void Build(float scale = 1f, uint seed = 12345, CampaignState camp = null)
     {
-        this.seed = max(1u, seed);
+        this.seed = max(1u, seed); this.camp = camp;
         var d = new List<Def>();
         void Add(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false)
         {
@@ -77,6 +80,18 @@ public partial class BattleSim : IDisposable
         Add(1, Cls.Commander, 1, 1, 1, 6, 6, 203, -1);
         // relief horse, off the map until the horn is blown (two calls)
         Add(1, Cls.Cavalry, HornSquads, HornSize, 9, 30, 60, 236, -1, false, 0, true);
+        // campaign towers: each holds 20 archers of its own (always full: the tower's garrison)
+        if (camp != null)
+            for (int k = 0; k < Campaign.TowerX.Length; k++)
+                if (camp.tower[k]) { Add(1, Cls.Archer, 1, 20, 10, Campaign.TowerX[k], Campaign.TowerX[k], W.WallZ - .9f, -1, true); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
+        // the garrison that carries over between battles: castle squads bar the commander, the relief horse, tower archers
+        garIdx = new int[d.Count]; int gn = 0;
+        for (int s = 0; s < d.Count; s++) { var x = d[s]; garIdx[s] = x.team == 1 && !x.horn && !x.tower && x.cls != (byte)Cls.Commander ? gn++ : -1; }
+        if (camp != null && (camp.squads == null || camp.squads.Length != gn))
+        {
+            camp.squads = new CampaignSquad[gn];
+            for (int s = 0; s < d.Count; s++) if (garIdx[s] >= 0) camp.squads[garIdx[s]] = new CampaignSquad { cls = d[s].cls, size = d[s].size, men = d[s].size };
+        }
 
         S = d.Count; N = 0; foreach (var x in d) N += x.size;
         u = new NativeArray<Unit>(N, Allocator.Persistent); u2 = new NativeArray<Unit>(N, Allocator.Persistent);
@@ -93,7 +108,7 @@ public partial class BattleSim : IDisposable
         cursor = new NativeArray<int>(1, Allocator.Persistent); kills = new NativeArray<int>(8, Allocator.Persistent); ladBusy = new NativeArray<float>(LadderX.Length, Allocator.Persistent);
         mem = new NativeArray<int>(N, Allocator.Persistent); memStart = new NativeArray<int>(S + 1, Allocator.Persistent);
         int L = LadderX.Length;
-        waveT = new float[S]; resup = new bool[S]; firstU = new int[S]; isHorn = new bool[S]; hornPh = new byte[S]; hornClock = new float[S]; var hl = new List<int>(); ladPush = new float[L]; ladRaise = new float[L]; ladDownT = new float[L];
+        waveT = new float[S]; resup = new bool[S]; firstU = new int[S]; isHorn = new bool[S]; hornIn = new int[S]; hornPh = new byte[S]; hornClock = new float[S]; var hl = new List<int>(); ladPush = new float[L]; ladRaise = new float[L]; ladDownT = new float[L];
         ladSquad = new int[L]; ladRaiser = new int[L]; ladHits = new int[L];
         for (int k = 0; k < L; k++) { ladSquad[k] = -1; ladRaiser[k] = -1; }
 
@@ -117,6 +132,8 @@ public partial class BattleSim : IDisposable
             q.ammo = ammo;
             sq[s] = q;
             float2 right = float2(x.fwd.y, -x.fwd.x);
+            int gk = garIdx[s], men = camp != null && gk >= 0 ? camp.squads[gk].men : x.size;
+            float hpMul = camp != null && gk >= 0 ? Campaign.Army.HpMult(x.cls, camp.classLvl[x.cls], camp.squads[gk].vet) : 1f;
             for (int k = 0; k < x.size; k++, ui++)
             {
                 int rank = k / x.files, file = k % x.files;
@@ -124,10 +141,11 @@ public partial class BattleSim : IDisposable
                 if (x.wall) p.y = clamp(p.y, W.WallZ - 1f, W.WallZ + 1f);
                 u[ui] = new Unit
                 {
-                    pos = float3(p.x, x.wall ? W.WallTop : W.Height(p.x, p.y), p.y), yaw = atan2(x.fwd.x, x.fwd.y), hp = st.hp,
+                    pos = float3(p.x, x.wall ? W.WallTop : W.Height(p.x, p.y), p.y), yaw = atan2(x.fwd.x, x.fwd.y), hp = st.hp * hpMul,
                     cd = rng.NextFloat(0, 3), phase = rng.NextFloat(0, 6), squad = s, slot = k, team = x.team, cls = x.cls, onWall = (byte)(x.wall ? 1 : 0), ammo = ammo
                 };
-                if (x.horn) { var r = u[ui]; r.state = 2; r.deadT = -1f; u[ui] = r; continue; }   // in reserve: absent from the field until called
+                if (x.horn) { var h = u[ui]; h.hp = st.hp * HornHp; u[ui] = h; }   // relief knights: heavier horse
+                if (x.horn || k >= men) { var r = u[ui]; r.state = 2; r.deadT = -1f; u[ui] = r; continue; }   // in reserve (horn) or a gap in the ranks (campaign losses): absent from the field
                 if (x.cls == (byte)Cls.Commander) cmdr[x.team] = ui;
                 if (x.team == 0 && Storm(x.cls)) stormStart++;
                 start[x.team]++;
@@ -152,7 +170,7 @@ public partial class BattleSim : IDisposable
         if (dt <= 0) return;
         time += dt; frame++;
         thinkT -= dt;
-        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
+        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
         GapAdmit();
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         uint fs = frame + seed * 104729u;
@@ -229,7 +247,8 @@ public partial class BattleSim : IDisposable
             if (q.order == (byte)Ord.Rout && q.morale > 50f && ne > calm && q.alive > q.size * .15f)
             { q.order = (byte)Ord.Idle; q.anchor = q.dest = q.centroid; }
             if (q.order == (byte)Ord.Rout && ne > calm) q.morale += 4f * dt;
-            Orders(ref q, dt);
+            if (q.brace != 0 && q.order != (byte)Ord.Rout) TurnTo(ref q, q.braceDir, dt * 3f);   // braced: stands, faces the horse
+            else Orders(ref q, dt);
             sq[s] = q;
         }
         if (outcome == 0)
@@ -782,7 +801,7 @@ public partial class BattleSim : IDisposable
             if (rout) { gWall = false; goal = q.horn != 0 ? q.dest : a.team == 0 ? float2(p.x, -240f) : float2(clamp(p.x, -60f, 60f), 200f); }   // relief horse breaks off the way it came
 
             // neighbour scan: separation (3x3) + nearest enemy (engage radius)
-            float er = rout ? 0 : q.engageR; if (a.cls == 2) er = min(er, 2.5f);
+            float er = rout || q.ride != 0 ? 0 : q.engageR; if (a.cls == 2) er = min(er, 2.5f);
             int best = -1; float bd = er; float2 push = 0; bool ladderBusy = false;
             int cx = W.CellX(p.x), cz = W.CellX(p.y), rr = max(1, (int)ceil(er / W.Cell));
             for (int dz = -rr; dz <= rr; dz++)
@@ -825,12 +844,14 @@ public partial class BattleSim : IDisposable
                         float sp0 = length(a.vel);
                         bool charge = a.cls == 3 && sp0 > 4.5f;
                         byte knock = 0;
-                        if (charge && e.cls == 0 && fl <= 1 && !erout && e.stun <= 0 && e.state == 0)
-                        {   // ridden straight onto a braced spear front: the horse balks and the rider is hurt
-                            hitT[i] = i; hitF[i] = 0; hitD[i] = 55f * (.7f + .6f * rng.NextFloat());
-                            a.vel *= .15f; a.cd = st.cd; a.swing = .45f;
+                        bool braced = sq[e.squad].brace != 0;
+                        if (charge && e.cls == 0 && !erout && e.stun <= 0 && e.state == 0 && (braced ? fl <= 1 : fl == 0))
+                        {   // ridden onto a spear front: the horse balks onto the points; grounded spears all but kill it
+                            hitT[i] = i; hitF[i] = 0; hitD[i] = (braced ? 320f : 45f) * (.7f + .6f * rng.NextFloat());
+                            a.vel *= braced ? .05f : .3f; a.cd = st.cd; a.swing = .45f;
                             o[i] = a; return;
                         }
+                        if (a.cls == 0 && q.brace != 0 && e.cls == 3) m *= 1.8f;   // braced spears against horse
                         if (charge) { m *= 2.2f; if (e.cls != 3 && e.state == 0 && (fl != 0 || e.cls != 0 || erout)) knock = 0x80; } // flank/rear impact knocks him down
                         if (e.stun > 0) m *= 1.5f;
                         m *= fl == 2 ? 1.6f : fl == 1 ? 1.25f : 1f;
@@ -847,8 +868,9 @@ public partial class BattleSim : IDisposable
                         if (knock != 0 && sp0 > 5.5f) { fighting = false; wp = p + a.vel / sp0 * 4f; }   // rides on through the man he bowled over
                     }
                 }
-                else wp = e.pos.xz;
+                else wp = q.brace != 0 && !rout ? p : e.pos.xz;   // a braced block lets the horse come to it
             }
+            else if (q.brace != 0 && !rout) wp = p;
             else
             {
                 wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, pass, lvl, q.gap != 0, !ladderBusy, out tele);

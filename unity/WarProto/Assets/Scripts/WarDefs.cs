@@ -18,10 +18,10 @@ public struct Unit
 
 public struct Squad
 {
-    public float2 anchor, fwd, dest, destFwd, centroid;
-    public float cy, morale, speed, spacing, engageR, ammo;
+    public float2 anchor, fwd, dest, destFwd, centroid, braceDir;
+    public float cy, morale, speed, spacing, engageR, ammo, braceT;
     public int files, alive, size, target, ladder, wave;
-    public byte team, cls, order, wall, fire, sel, aura, combat, engine, gap, horn; // engine: 0 none, 1 catapult, 2 ram; gap: storm openings first; horn: relief horse (routs off the map)
+    public byte team, cls, order, wall, fire, sel, aura, combat, engine, gap, horn, brace, ride; // ride: horse riding through (wheeling off, going home), not stopping to fight; brace: spear block halted with spears grounded against horse; engine: 0 none, 1 catapult, 2 ram; gap: storm openings first; horn: relief horse (routs off the map)
 }
 
 public struct Arrow { public float3 pos, vel; public float life, mul; public byte team, state; } // state 0 free, 1 flying, 2 stuck

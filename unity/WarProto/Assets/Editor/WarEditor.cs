@@ -1,4 +1,5 @@
 using Unity.Mathematics;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -111,7 +112,7 @@ public static class WarEditor
                 while (s.time < 900f && s.outcome == 0)
                 {
                     s.Step(.05f); steps++;
-                    if ((mi == 3 || mi == 5) && s.HornLeft > 0 && s.time >= (s.hornCalls == 0 ? 30f : 75f))
+                    if ((mi == 3 || mi == 5) && s.CanHorn && s.time >= (s.hornCalls == 0 ? 30f : 75f))
                     {   // the wrong call: early, before the assault is stuck at the wall, straight into the attacking spears' faces
                         float2 c = 0; int n = 0;
                         for (int q = 0; q < s.S; q++) { var r = s.sq[q]; if (r.team == 0 && r.alive > 0 && r.cls == (byte)Cls.Spear) { c += r.centroid * r.alive; n += r.alive; } }
@@ -136,8 +137,8 @@ public static class WarEditor
                     }
                 lines.Add($"RESULT {res} at t={s.time:0}s | {Line(s)} | avg step {sw.Elapsed.TotalMilliseconds / steps:0.00} ms");
                 int burnt = 0; for (int e = 0; e < s.eng.Length; e++) if (s.eng[e].kind == 1 && !s.EngineWorks(e)) burnt++;
-                string gate = s.gateOpen ? $"broken {s.gateOpenT:0}s" : $"{s.gateHp / W.GateHp * 100:0}%";
-                string horn = s.hornCalls == 0 ? "-" : string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(s.hornT, s.hornCalls), x => $"{x:0}s")) + $" (riders lost {HornLost(s)}, rode off {s.hornLeftField}, knocked {s.kills[4]})";
+                string gate = s.gateOpen ? $"broken {s.gateOpenT:0}s" : $"{s.gateHp / s.gateMax * 100:0}%";
+                string horn = s.hornCalls == 0 ? "-" : string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(s.hornT, s.hornCalls), x => $"{x:0}s")) + $" (riders lost {s.HornLost}/{BattleSim.HornPool}, sent/back {s.hornSent[0]}/{s.hornBack[0]}{(s.hornCalls > 1 ? $" + {s.hornSent[1]}/{s.hornBack[1]}" : "")}, knocked {s.kills[4]}, braces {s.braces})";
                 table.Add($"| {seed} | {mode} | {res} | {s.time:0} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.breaches}{(s.firstBreachT >= 0 ? $" ({s.firstBreachT:0}s)" : "")} | {gate} | {s.entWall}/{s.entGap}/{s.entGate}/{s.entBad} | {burnt}/3 | {horn} | {s.pushes} | {s.laddersBuilt} | {s.kills[0]}/{s.kills[2]} | {s.kills[1]}/{s.kills[3]} | {s.stoneKills}/{s.gateKills} |");
                 s.Dispose();
             }
@@ -155,10 +156,64 @@ public static class WarEditor
         foreach (var l in head) if (l.StartsWith("|") || l.StartsWith("def") || l.StartsWith("#")) Debug.Log("[War] " + l);
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
-    static int HornLost(BattleSim s)
-    {   // riders called in, minus those still on the field and those who rode off the map
-        int alive = 0; for (int q = 0; q < s.S; q++) if (s.IsHorn(q)) alive += s.sq[q].alive;
-        return s.hornCalls * BattleSim.HornPer * BattleSim.HornSize - alive - s.hornLeftField;
+
+    // Stage 8: three-battle campaigns, the castle carried from battle to battle. "no upgrades" spends nothing (only the
+    // free partial mending happens); "bot upgrades" spends everything by Campaign.BotSpend. The defenders are the bot
+    // (with the horn) in every battle; the attackers grow 20 % a battle.
+    public static void CampaignTest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seeds = int.Parse(Arg("-warSeeds", "5"), inv);
+        string outPath = Arg("-warOut", "campaign_test.txt");
+        string[] pol = { "no upgrades", "bot upgrades" };
+        var table = new List<string>(); var lines = new List<string>();
+        int[] won = new int[2]; int[,] held = new int[2, 4]; int[,] fought = new int[2, 4];
+        string sample = null;
+        for (int p = 0; p < 2; p++)
+            for (uint seed = 1; seed <= seeds; seed++)
+            {
+                var cs = new CampaignState(); var row = new List<string>();
+                lines.Add($"## seed={seed} {pol[p]}");
+                while (!cs.Over)
+                {
+                    int b = cs.battle;
+                    var s = new BattleSim { autoDefend = true };
+                    s.Build(Campaign.AttackScale(b), seed * 10u + (uint)b, cs);
+                    int gar = 0; for (int q = 0; q < s.S; q++) if (s.GarrisonIndex(q) >= 0) gar += s.sq[q].alive;
+                    int start1 = s.alive[1], start0 = s.start[0];
+                    while (s.time < 900f && s.outcome == 0) s.Step(.05f);
+                    string res = s.outcome == 1 ? "held" : s.outcome == 2 ? "**FELL**" : "timeout";
+                    string gate = s.gateOpen ? "gate broken" : $"gate {s.gateHp / s.gateMax * 100:0}%";
+                    row.Add($"{res} {s.time:0}s, def {s.alive[1]}/{start1}, {s.breaches} br, {gate}");
+                    lines.Add($"battle {b}: attackers {start0}, garrison at start {gar} (+tower archers, horn), {res} at {s.time:0}s, attackers left {s.alive[0]}, defenders left {s.alive[1]}, breaches {s.breaches}, {gate}, horn lost {s.HornLost}/{BattleSim.HornPool}");
+                    fought[p, b]++; if (s.outcome == 1) held[p, b]++;
+                    Campaign.AfterBattle(cs, s); s.Dispose();
+                    lines.Add($"  after: gold {cs.gold} wood {cs.wood} stone {cs.stone}, garrison {Campaign.GarrisonMen(cs)}/{Campaign.GarrisonSize(cs)}, section rows [{string.Join(",", cs.secRows)}], gate {Campaign.GateNow(cs):0}/{Campaign.GateMax(cs):0}");
+                    if (!cs.Over && p == 1)
+                    {
+                        var did = Campaign.BotSpend(cs);
+                        lines.Add($"  spent: {string.Join(", ", did)} -> gold {cs.gold} wood {cs.wood} stone {cs.stone}, garrison {Campaign.GarrisonMen(cs)}/{Campaign.GarrisonSize(cs)}, towers {cs.tower.Count(t => t)}, gate lvl {cs.gateLvl}, section lvl [{string.Join(",", cs.secLvl)}], armour sp/sw/ar {cs.classLvl[0]}/{cs.classLvl[1]}/{cs.classLvl[2]}");
+                    }
+                }
+                bool all = cs.results.Count == Campaign.Battles && cs.results.TrueForAll(r => r == 1);
+                if (all) won[p]++;
+                table.Add($"| {seed} | {pol[p]} | {row[0]} | {(row.Count > 1 ? row[1] : "-")} | {(row.Count > 2 ? row[2] : "-")} | {(all ? "**won**" : cs.results[cs.results.Count - 1] == 2 ? $"lost in battle {cs.results.Count}" : "unfinished")} |");
+                if (p == 1 && seed == 1) sample = JsonUtility.ToJson(cs, true);
+            }
+        var head = new List<string>
+        {
+            $"# Stage 8 campaign test  seeds={seeds}  battles={Campaign.Battles}  attacker scale per battle 1.0/1.2/1.4",
+            $"campaigns won (all 3 battles held): no upgrades {won[0]}/{seeds}, bot upgrades {won[1]}/{seeds}",
+            $"battles held by battle number (held/fought): no upgrades {held[0,1]}/{fought[0,1]}, {held[0,2]}/{fought[0,2]}, {held[0,3]}/{fought[0,3]}; bot upgrades {held[1,1]}/{fought[1,1]}, {held[1,2]}/{fought[1,2]}, {held[1,3]}/{fought[1,3]}",
+            "",
+            "| seed | policy | battle 1 | battle 2 | battle 3 | campaign |",
+            "|---|---|---|---|---|---|"
+        };
+        head.AddRange(table); head.Add(""); head.Add("## per battle"); head.AddRange(lines);
+        File.WriteAllLines(outPath, head);
+        if (sample != null) File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outPath)), "campaign_save_sample.json"), sample);
+        foreach (var l in head) if (l.StartsWith("|") || l.StartsWith("#") || l.StartsWith("camp") || l.StartsWith("batt")) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 
     static string Line(BattleSim s)

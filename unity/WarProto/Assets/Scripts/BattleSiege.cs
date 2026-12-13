@@ -11,8 +11,8 @@ public partial class BattleSim
 {
     public NativeArray<byte> lvl;      // standing rows per wall column (255 = tower or gate column, never falls)
     public NativeArray<float> pass;    // [0] = count, then (x, half width) of each ground opening: rubble gaps, broken gate
-    public float[] colHp;
-    public float gateHp = W.GateHp; public bool gateOpen; public float gateOpenT = -1, firstBreachT = -1;
+    public float[] colHp, colMax;
+    public float gateHp = W.GateHp, gateMax = W.GateHp; public bool gateOpen; public float gateOpenT = -1, firstBreachT = -1;
     public int spareLadders = 4, laddersBuilt, breaches, stonesFired, stonesOnWall, stoneKills, gateKills, enginesBurnt;
     public readonly List<int2> fallen = new List<int2>();   // (column,row) blocks knocked off; the view drains this
     public readonly List<float3> impacts = new List<float3>(); // stone landings, for dust (the view drains this; capped when nobody does)
@@ -28,8 +28,15 @@ public partial class BattleSim
     {
         lvl = new NativeArray<byte>(W.Cols, Allocator.Persistent); adm = new NativeArray<float>(W.Cols + 2, Allocator.Persistent); where = new byte[N];
         pass = new NativeArray<float>(2 * W.Cols + 4, Allocator.Persistent);
-        colHp = new float[W.Cols];
-        for (int c = 0; c < W.Cols; c++) { bool solid = W.SolidCol(c); lvl[c] = (byte)(solid ? 255 : 5); colHp[c] = solid ? 0 : W.ColHp; }
+        colHp = new float[W.Cols]; colMax = new float[W.Cols];
+        for (int c = 0; c < W.Cols; c++)
+        {   // campaign: reinforced sections hold more, unmended damage carries over (fewer rows standing), towers never fall
+            bool solid = !Campaign.Wallable(camp, c);
+            colMax[c] = solid ? W.ColHp : Campaign.ColMax(camp, c);
+            colHp[c] = solid ? 0 : camp == null ? colMax[c] : Campaign.ColNow(camp, c);
+            lvl[c] = (byte)(solid ? 255 : Campaign.Rows(colHp[c], colMax[c]));
+        }
+        gateMax = Campaign.GateMax(camp); gateHp = camp == null ? W.GateHp : max(1f, Campaign.GateNow(camp));
         int L = lad.Length;
         ladBuilding = new bool[L]; ladBuild = new float[L]; ladCarry = new int[L];
         for (int k = 0; k < L; k++) ladCarry[k] = -1;
@@ -184,9 +191,9 @@ public partial class BattleSim
 
     void HitCol(int c, float dmg)
     {
-        if (W.SolidCol(c) || colHp[c] <= 0) return;
+        if (W.SolidCol(c) || lvl[c] == 255 || colHp[c] <= 0) return;
         colHp[c] = max(0, colHp[c] - dmg);
-        int rows = colHp[c] <= 0 ? 0 : (int)ceil(colHp[c] / W.ColHp * 5f - 1e-4f);
+        int rows = Campaign.Rows(colHp[c], colMax[c]);
         int old = lvl[c];
         if (rows >= old) return;
         for (int r = old - 1; r >= rows; r--) fallen.Add(int2(c, r));

@@ -41,7 +41,7 @@ public partial class BattleView : MonoBehaviour
     // stats
     float fps = 60, simMs, frameAcc; int frameN; float statT;
     // modes
-    string demo = ""; string outPath; string recDir; int recFrame; float ffTo;
+    string demo = ""; string outPath; string recDir; int recFrame; float ffTo; bool recPause;
     readonly List<Vector2> demoPtr = new List<Vector2>();
     Texture2D dot; GUIStyle st, stBig, stBtn, stTag, stBig2;
     readonly List<int> defSquads = new List<int>();
@@ -67,7 +67,20 @@ public partial class BattleView : MonoBehaviour
         demo = Arg("-warDemo", ""); outPath = Arg("-warOut", "warfps.txt"); recDir = Arg("-warRecord", "");
         cam = Camera.main;
         BuildWorld();
-        sim = new BattleSim(); sim.Build(scale, uint.Parse(Arg("-warSeed", "12345")));   // -warSeed n: the headless test's battle n
+        seed = uint.Parse(Arg("-warSeed", "12345"));   // -warSeed n: the headless test's battle n
+        dot = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
+        dot.Apply();
+        if (demo == "record") { StartCoroutine(Record()); return; }
+        if (demo == "" && Arg("-warCampaign", "1") == "1") { OpenCampaign(); return; }   // the game: a campaign, upkeep first
+        Begin(null);
+        if (demo == "fps") { sim.autoDefend = true; ffTo = float.Parse(Arg("-warFF", "70"), System.Globalization.CultureInfo.InvariantCulture); Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
+    }
+
+    uint seed;
+    void Begin(CampaignState c)
+    {
+        sim = new BattleSim(); sim.Build(c == null ? scale : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
         for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1 && !sim.IsHorn(s)) defSquads.Add(s);   // relief horse: tap its banner
 
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
@@ -81,13 +94,7 @@ public partial class BattleView : MonoBehaviour
         boxMB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, boxCount, 64); boxCB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, boxCount, 16);
         capP = new MaterialPropertyBlock(); capP.SetBuffer("_M", capMB); capP.SetBuffer("_C", capCB);
         boxP = new MaterialPropertyBlock(); boxP.SetBuffer("_M", boxMB); boxP.SetBuffer("_C", boxCB);
-
-        dot = new Texture2D(32, 32, TextureFormat.RGBA32, false);
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
-        dot.Apply();
-
-        if (demo == "fps") { sim.autoDefend = true; ffTo = float.Parse(Arg("-warFF", "70"), System.Globalization.CultureInfo.InvariantCulture); Application.targetFrameRate = -1; StartCoroutine(FpsBench()); }
-        else if (demo == "record") { sim.autoDefend = true; sim.botHorn = false; ffTo = 300f; StartCoroutine(Record()); }
+        if (c != null) CampaignView(c);
     }
 
     void OnDestroy()
@@ -148,6 +155,7 @@ public partial class BattleView : MonoBehaviour
     // ---------------- frame ----------------
     void Update()
     {
+        if (sim == null) { if (demo == "") UpkeepInput(); UpdateCamera(); return; }   // upkeep screen: the castle behind it
         if (demo == "") HandleInput();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (ffTo > sim.time) for (int k = 0; k < 40 && sim.time < ffTo; k++) sim.Step(.05f);
@@ -405,6 +413,8 @@ public partial class BattleView : MonoBehaviour
 
     public void TapScreen(Vector2 sp, bool touch)
     {
+        if (sim == null) { UpkeepTap(sp); return; }
+        if (CampaignTap(sp)) return;
         if (HornTap(sp)) return;
         if (InBar(sp)) { BarTap(sp); return; }
         int s = PickSquad(sp);
@@ -517,7 +527,7 @@ public partial class BattleView : MonoBehaviour
     }
     bool HornTap(Vector2 sp)
     {
-        if (HornBtn().Contains(sp)) { hornPick = sim.HornLeft > 0 && !hornPick; return true; }
+        if (HornBtn().Contains(sp)) { hornPick = sim.CanHorn && !hornPick; return true; }
         if (!hornPick) return false;
         for (int k = 0; k < 3; k++) if (HornArrow(k).Contains(sp)) { BlowHorn(k); hornPick = false; return true; }
         return false;
@@ -531,14 +541,14 @@ public partial class BattleView : MonoBehaviour
     }
     float2 HornCentroid(out int alive)
     {
-        float2 c = 0; alive = 0; int g = sim.hornCalls - 1; if (g < 0) return c;
-        for (int k = 0; k < BattleSim.HornPer; k++) { var q = sim.sq[sim.hornSq[g * BattleSim.HornPer + k]]; if (q.alive > 0) { c += q.centroid * q.alive; alive += q.alive; } }
+        float2 c = 0; alive = 0; if (sim.hornCalls == 0) return c;
+        foreach (int s in sim.hornSq) { var q = sim.sq[s]; if (q.alive > 0) { c += q.centroid * q.alive; alive += q.alive; } }
         return alive > 0 ? c / alive : c;
     }
     void HornGui(Texture2D white)
     {
         var hb = G(HornBtn());
-        GUI.color = sim.HornLeft <= 0 ? new Color(.25f, .25f, .25f, .7f) : hornPick ? new Color(1f, .78f, .2f, .95f) : new Color(.55f, .36f, .1f, .9f);
+        GUI.color = !sim.CanHorn ? new Color(.25f, .25f, .25f, .7f) : hornPick ? new Color(1f, .78f, .2f, .95f) : new Color(.55f, .36f, .1f, .9f);
         GUI.DrawTexture(hb, white); GUI.color = hornPick ? Color.black : Color.white; GUI.Label(hb, $"HORN  x{sim.HornLeft}", stBig2); GUI.color = Color.white;
         if (hornPick)
         {
@@ -572,15 +582,8 @@ public partial class BattleView : MonoBehaviour
 
     void OnGUI()
     {
-        if (sim == null) return;
-        if (st == null)
-        {
-            st = new GUIStyle(GUI.skin.label) { fontSize = (int)(13 * Ui), richText = true }; st.normal.textColor = Color.white;
-            stBig = new GUIStyle(st) { fontSize = (int)(26 * Ui), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            stBtn = new GUIStyle(st) { alignment = TextAnchor.UpperCenter, fontSize = (int)(12 * Ui) };
-            stTag = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(10 * Ui) };
-            stBig2 = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(13 * Ui), fontStyle = FontStyle.Bold };
-        }
+        if (st == null) Styles();
+        if (sim == null) { if (camp != null) UpkeepGui(); return; }
         var white = Texture2D.whiteTexture;
         // HUD
         GUI.color = new Color(0, 0, 0, .45f); GUI.DrawTexture(new Rect(4, 4, 330 * Ui, 72 * Ui), white); GUI.color = Color.white;
@@ -588,6 +591,7 @@ public partial class BattleView : MonoBehaviour
             $"<color=#ff8a7a>ATT {sim.alive[0]}/{sim.start[0]}</color>   <color=#8ab4ff>DEF {sim.alive[1]}/{sim.start[1]}</color>   t {sim.time:0}s   keep {sim.inKeep}/25\n" + SiegeHud(), st);
         if (sim.outcome != 0) GUI.Label(new Rect(0, Screen.height * .3f, Screen.width, 60 * Ui), sim.outcome == 1 ? "VICTORY — the siege is broken" : "DEFEAT — the keep has fallen", stBig);
         HornGui(white);
+        CampaignGui(white);
         if (boxMode) GUI.Label(new Rect(10, 80 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
         // banner icons: selected first, then own squads, then nearest; a label that would overlap is stacked once, else hidden
         labelOrder.Clear(); placed.Clear();
@@ -647,6 +651,15 @@ public partial class BattleView : MonoBehaviour
         GUI.color = Color.white;
     }
 
+    void Styles()
+    {
+        st = new GUIStyle(GUI.skin.label) { fontSize = (int)(13 * Ui), richText = true }; st.normal.textColor = Color.white;
+        stBig = new GUIStyle(st) { fontSize = (int)(26 * Ui), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        stBtn = new GUIStyle(st) { alignment = TextAnchor.UpperCenter, fontSize = (int)(12 * Ui) };
+        stTag = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(10 * Ui) };
+        stBig2 = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(13 * Ui), fontStyle = FontStyle.Bold };
+    }
+
     static Rect Shrink(Rect r) => new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
 
     // ---------------- benchmark & scripted demo ----------------
@@ -677,24 +690,13 @@ public partial class BattleView : MonoBehaviour
         Quit();
     }
 
-    IEnumerator Record()
-    {
-        // fast-forward (same 0.05 s steps as the headless test, so -warSeed n replays its battle n) until the assault has
-        // massed at the foot of the wall: the moment the autopilot would blow the horn (here the finger does it)
-        float2 cc;
-        while (sim.time < ffTo && !(sim.time > 50f && sim.WallCrowd(out cc) >= 250)) yield return null;
-        ffTo = 0;
-        Time.captureFramerate = 30;
-        if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
-        yield return Demo();
-        Quit();
-    }
 
     IEnumerator Capture()
     {
         while (true)
         {
             yield return new WaitForEndOfFrame();
+            if (recPause) continue;
             var tex = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(recDir, $"f{recFrame++:0000}.jpg"), tex.EncodeToJPG(88));
             Destroy(tex);

@@ -246,7 +246,7 @@ public partial class BattleView
     {
         int cats = 0, catsOk = 0; bool ram = false, ramOk = false;
         for (int e = 0; e < sim.eng.Length; e++) { if (sim.eng[e].kind == 1) { cats++; if (sim.EngineWorks(e)) catsOk++; } else { ram = true; ramOk = sim.EngineWorks(e); } }
-        string gate = sim.gateOpen ? "<color=#ff6a5a>GATE BROKEN</color>" : $"gate {sim.gateHp / W.GateHp:P0}";
+        string gate = sim.gateOpen ? "<color=#ff6a5a>GATE BROKEN</color>" : $"gate {sim.gateHp / sim.gateMax:P0}";
         int gaps = 0; for (int p = 0; p < (int)sim.pass[0]; p++) if (!(sim.gateOpen && abs(sim.pass[1 + 2 * p] - W.GateX) < 1f)) gaps++;
         return $"{gate}   breaches {(gaps > 0 ? $"<color=#ff6a5a>{gaps}</color>" : "0")}   catapults {catsOk}/{cats}{(ram ? (ramOk ? "   ram" : "   ram down") : "")}   spare ladders {sim.spareLadders}";
     }

@@ -1,0 +1,88 @@
+# Stage 8 campaign test  seeds=5  battles=3  attacker scale per battle 1.0/1.2/1.4
+campaigns won (all 3 battles held): no upgrades 0/5, bot upgrades 1/5
+battles held by battle number (held/fought): no upgrades 5/5, 0/5, 0/0; bot upgrades 5/5, 4/5, 1/5
+
+| seed | policy | battle 1 | battle 2 | battle 3 | campaign |
+|---|---|---|---|---|---|
+| 1 | no upgrades | held 536s, def 418/611, 0 br, gate 45% | **FELL** 207s, def 0/418, 2 br, gate broken | - | lost in battle 2 |
+| 2 | no upgrades | held 701s, def 325/611, 0 br, gate 50% | **FELL** 165s, def 1/325, 3 br, gate 25% | - | lost in battle 2 |
+| 3 | no upgrades | held 487s, def 479/611, 0 br, gate 60% | **FELL** 222s, def 1/479, 3 br, gate broken | - | lost in battle 2 |
+| 4 | no upgrades | held 602s, def 429/611, 0 br, gate 45% | **FELL** 200s, def 1/429, 3 br, gate 33% | - | lost in battle 2 |
+| 5 | no upgrades | held 706s, def 425/611, 0 br, gate 70% | **FELL** 206s, def 3/425, 3 br, gate 50% | - | lost in battle 2 |
+| 1 | bot upgrades | held 536s, def 418/611, 0 br, gate 45% | held 654s, def 428/631, 0 br, gate 80% | timeout 900s, def 425/651, 0 br, gate 77% | unfinished |
+| 2 | bot upgrades | held 701s, def 325/611, 0 br, gate 50% | timeout 900s, def 372/631, 0 br, gate 30% | timeout 900s, def 363/631, 0 br, gate 70% | unfinished |
+| 3 | bot upgrades | held 487s, def 479/611, 0 br, gate 60% | held 610s, def 400/631, 0 br, gate 40% | timeout 900s, def 406/651, 0 br, gate 77% | unfinished |
+| 4 | bot upgrades | held 602s, def 429/611, 0 br, gate 45% | held 339s, def 299/631, 1 br, gate 60% | timeout 900s, def 319/651, 0 br, gate 80% | unfinished |
+| 5 | bot upgrades | held 706s, def 425/611, 0 br, gate 70% | held 481s, def 520/631, 0 br, gate 73% | held 562s, def 156/651, 1 br, gate 80% | **won** |
+
+## per battle
+## seed=1 no upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 536s, attackers left 528, defenders left 418, breaches 0, gate 45%, horn lost 46/180
+  after: gold 1026 wood 300 stone 400, garrison 417/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2175/3000
+battle 2: attackers 2457, garrison at start 417 (+tower archers, horn), **FELL** at 207s, attackers left 1834, defenders left 0, breaches 2, gate broken, horn lost 61/180
+  after: gold 1352 wood 450 stone 600, garrison 0/610, section rows [2,3,5,4,5,5,5,5,2,5], gate 1050/3000
+## seed=2 no upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 701s, attackers left 570, defenders left 325, breaches 0, gate 50%, horn lost 46/180
+  after: gold 1012 wood 300 stone 400, garrison 324/610, section rows [4,5,5,5,5,5,5,5,5,5], gate 2250/3000
+battle 2: attackers 2457, garrison at start 324 (+tower archers, horn), **FELL** at 165s, attackers left 2008, defenders left 1, breaches 3, gate 25%, horn lost 69/180
+  after: gold 1277 wood 450 stone 600, garrison 1/610, section rows [2,5,5,2,5,5,5,5,2,5], gate 1875/3000
+## seed=3 no upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 487s, attackers left 481, defenders left 479, breaches 0, gate 60%, horn lost 45/180
+  after: gold 1037 wood 300 stone 400, garrison 478/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2400/3000
+battle 2: attackers 2457, garrison at start 478 (+tower archers, horn), **FELL** at 222s, attackers left 1728, defenders left 1, breaches 3, gate broken, horn lost 61/180
+  after: gold 1376 wood 450 stone 600, garrison 1/610, section rows [2,4,5,2,5,5,5,5,2,5], gate 1050/3000
+## seed=4 no upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 602s, attackers left 616, defenders left 429, breaches 0, gate 45%, horn lost 36/180
+  after: gold 1001 wood 300 stone 400, garrison 428/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2175/3000
+battle 2: attackers 2457, garrison at start 428 (+tower archers, horn), **FELL** at 200s, attackers left 1958, defenders left 1, breaches 3, gate 33%, horn lost 108/180
+  after: gold 1308 wood 450 stone 600, garrison 1/610, section rows [2,4,5,2,5,5,5,5,2,5], gate 1988/3000
+## seed=5 no upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 706s, attackers left 614, defenders left 425, breaches 0, gate 70%, horn lost 43/180
+  after: gold 1006 wood 300 stone 400, garrison 424/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2550/3000
+battle 2: attackers 2457, garrison at start 424 (+tower archers, horn), **FELL** at 206s, attackers left 1909, defenders left 3, breaches 3, gate 50%, horn lost 65/180
+  after: gold 1310 wood 450 stone 600, garrison 3/610, section rows [2,4,5,2,5,5,5,5,2,5], gate 2250/3000
+## seed=1 bot upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 536s, attackers left 528, defenders left 418, breaches 0, gate 45%, horn lost 46/180
+  after: gold 1026 wood 300 stone 400, garrison 417/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2175/3000
+  spent: recruit, repair s0, repair s8, gate repair, tower -20, gate +1, armour Spear 1, armour Sword 1, armour Archer 1, reinforce s1 -> gold 40 wood 15 stone 70, garrison 610/610, towers 1, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/1/1
+battle 2: attackers 2457, garrison at start 610 (+tower archers, horn), held at 654s, attackers left 666, defenders left 428, breaches 0, gate 80%, horn lost 74/180
+  after: gold 823 wood 165 stone 270, garrison 421/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 4050/4500
+  spent: recruit, repair s0, repair s4, repair s1, gate repair, tower 60, armour Spear 2 -> gold 65 wood 55 stone 20, garrison 610/610, towers 2, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 2/1/1
+battle 3: attackers 2837, garrison at start 610 (+tower archers, horn), timeout at 900s, attackers left 800, defenders left 425, breaches 0, gate 77%, horn lost 51/180
+  after: gold 760 wood 205 stone 220, garrison 424/610, section rows [4,5,5,5,4,5,5,5,5,4], gate 3975/4500
+## seed=2 bot upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 701s, attackers left 570, defenders left 325, breaches 0, gate 50%, horn lost 46/180
+  after: gold 1012 wood 300 stone 400, garrison 324/610, section rows [4,5,5,5,5,5,5,5,5,5], gate 2250/3000
+  spent: recruit, repair s0, repair s3, repair s8, gate repair, tower -20, gate +1, armour Spear 1, reinforce s1 -> gold 70 wood 20 stone 41, garrison 610/610, towers 1, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/0/0
+battle 2: attackers 2457, garrison at start 610 (+tower archers, horn), timeout at 900s, attackers left 922, defenders left 372, breaches 0, gate 30%, horn lost 66/180
+  after: gold 639 wood 170 stone 241, garrison 370/610, section rows [4,5,5,5,5,5,5,5,5,5], gate 2925/4500
+  spent: recruit, repair s0, repair s8, repair s1, gate repair, reinforce s1 -> gold 159 wood 5 stone 11, garrison 610/610, towers 1, gate lvl 1, section lvl [0,2,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/0/0
+battle 3: attackers 2837, garrison at start 610 (+tower archers, horn), timeout at 900s, attackers left 1012, defenders left 363, breaches 0, gate 70%, horn lost 57/180
+  after: gold 801 wood 155 stone 211, garrison 362/610, section rows [4,5,5,5,5,5,5,5,5,5], gate 3825/4500
+## seed=3 bot upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 487s, attackers left 481, defenders left 479, breaches 0, gate 60%, horn lost 45/180
+  after: gold 1037 wood 300 stone 400, garrison 478/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2400/3000
+  spent: recruit, repair s8, gate repair, tower -20, gate +1, armour Spear 1, armour Sword 1, armour Archer 1, reinforce s1 -> gold 173 wood 30 stone 70, garrison 610/610, towers 1, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/1/1
+battle 2: attackers 2457, garrison at start 610 (+tower archers, horn), held at 610s, attackers left 738, defenders left 400, breaches 0, gate 40%, horn lost 66/180
+  after: gold 937 wood 180 stone 270, garrison 387/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 3150/4500
+  spent: recruit, repair s0, repair s8, gate repair, tower 60, armour Spear 2 -> gold 111 wood 10 stone 30, garrison 610/610, towers 2, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 2/1/1
+battle 3: attackers 2837, garrison at start 610 (+tower archers, horn), timeout at 900s, attackers left 1221, defenders left 406, breaches 0, gate 77%, horn lost 65/180
+  after: gold 701 wood 160 stone 230, garrison 404/610, section rows [4,5,5,5,4,5,5,5,5,4], gate 3975/4500
+## seed=4 bot upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 602s, attackers left 616, defenders left 429, breaches 0, gate 45%, horn lost 36/180
+  after: gold 1001 wood 300 stone 400, garrison 428/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2175/3000
+  spent: recruit, repair s0, gate repair, tower -20, gate +1, armour Spear 1, armour Sword 1, armour Archer 1, reinforce s1 -> gold 37 wood 15 stone 80, garrison 610/610, towers 1, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/1/1
+battle 2: attackers 2457, garrison at start 610 (+tower archers, horn), held at 339s, attackers left 897, defenders left 299, breaches 1, gate 60%, horn lost 84/180
+  after: gold 763 wood 165 stone 280, garrison 298/610, section rows [3,5,5,5,5,5,5,5,5,5], gate 3600/4500
+  spent: recruit, repair s0, repair s8, repair s1, gate repair, tower 60 -> gold 79 wood 25 stone 11, garrison 610/610, towers 2, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/1/1
+battle 3: attackers 2837, garrison at start 610 (+tower archers, horn), timeout at 900s, attackers left 1090, defenders left 319, breaches 0, gate 80%, horn lost 55/180
+  after: gold 705 wood 175 stone 211, garrison 318/610, section rows [5,5,5,5,4,5,5,5,5,4], gate 4050/4500
+## seed=5 bot upgrades
+battle 1: attackers 2097, garrison at start 610 (+tower archers, horn), held at 706s, attackers left 614, defenders left 425, breaches 0, gate 70%, horn lost 43/180
+  after: gold 1006 wood 300 stone 400, garrison 424/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 2550/3000
+  spent: recruit, repair s0, repair s3, gate repair, tower -20, gate +1, armour Spear 1, armour Sword 1, armour Archer 1, reinforce s1 -> gold 34 wood 40 stone 70, garrison 610/610, towers 1, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 1/1/1
+battle 2: attackers 2457, garrison at start 610 (+tower archers, horn), held at 481s, attackers left 642, defenders left 520, breaches 0, gate 73%, horn lost 56/180
+  after: gold 823 wood 190 stone 270, garrison 505/610, section rows [5,5,5,5,5,5,5,5,5,5], gate 3900/4500
+  spent: recruit, repair s8, repair s0, repair s1, gate repair, tower 60, armour Spear 2 -> gold 233 wood 70 stone 30, garrison 610/610, towers 2, gate lvl 1, section lvl [0,1,0,0,0,0,0,0,0,0], armour sp/sw/ar 2/1/1
+battle 3: attackers 2837, garrison at start 610 (+tower archers, horn), held at 562s, attackers left 929, defenders left 156, breaches 1, gate 80%, horn lost 63/180
+  after: gold 1049 wood 220 stone 230, garrison 155/610, section rows [5,5,5,5,2,5,5,5,5,5], gate 4050/4500
