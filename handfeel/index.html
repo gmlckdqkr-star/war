@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>성벽 위의 손</title>
+<meta name="claude:search" content="A small browser grey-box game seen from the front of a castle wall. Enemies raise ladders and a battering ram; the player swipes ladders off the wall, long-presses to pour boiling oil and taps the ground to drop rocks. Flat grey shapes, no art or sound, landscape touch controls, with a bot demo mode. A tower-defense or castle-siege timing game.">
+<style>
+html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.72);text-align:center;padding:20px}
+.ov h1{margin:0;font-size:28px}.ov p{margin:0;max-width:560px;line-height:1.5;color:#ddd;font-size:15px}
+button{font-size:18px;padding:12px 26px;border-radius:10px;border:0;background:#c9a227;color:#111;font-weight:700}
+button.alt{background:#555;color:#fff}
+#rot{display:none}
+@media (orientation:portrait){#rot{display:flex}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="ov" id="menu">
+  <h1>성벽 위의 손</h1>
+  <p>적이 사다리를 세우고 기어오른다. 너무 일찍 밀면 아무도 안 죽고, 너무 늦으면 무거워서 못 민다.<br>
+  <b>사다리 꼭대기를 아래로 쓸기</b> = 밀어 넘기기 · <b>성벽 위를 길게 누르기</b> = 끓는 기름 (2통) · <b>땅을 탭</b> = 바위 (공성추는 앞쪽을 노려라)</p>
+  <div style="display:flex;gap:10px"><button id="play">직접 지키기</button><button class="alt" id="demo">봇 시범 보기</button></div>
+  <p style="font-size:12px;color:#999">그레이박스 손맛 시험판 · 그림·소리 없음</p>
+</div>
+<div class="ov" id="end" style="display:none">
+  <h1 id="endTitle"></h1><p id="endStats"></p>
+  <div style="display:flex;gap:10px"><button id="again">다시</button><button class="alt" id="menuBtn">메뉴</button></div>
+</div>
+<div class="ov" id="rot" style="z-index:9"><p>폰을 가로로 돌려주세요</p></div>
+<script type="module" src="./main.js"></script>
+</body></html>
