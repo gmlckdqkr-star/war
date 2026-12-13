@@ -696,7 +696,7 @@ public class BattleView : MonoBehaviour
     IEnumerator Demo()
     {
         int k = HotLadder(); float lx = sim.lad[k].x;
-        pivot = float3(lx, 6, W.WallZ - 2); yaw = 200; pitch = 22; dist = 38;
+        pivot = float3(lx, 5, W.WallZ - 3); yaw = 335; pitch = 20; dist = 36; // outside, looking up the ladder
         yield return Wait(.6f);
         // select the spearmen holding this ladder top
         int hold = sim.NearestSquad(1, float2(lx, W.WallZ), q => q.cy > 5f && (q.cls == 0 || q.cls == 1), 15f);
@@ -713,7 +713,7 @@ public class BattleView : MonoBehaviour
         for (float e = 0; e < 4f; e += Time.deltaTime) { Twist(-8f * Time.deltaTime); yield return null; }
         // another ladder up close
         int k2 = HotLadder(); if (k2 == k) k2 = (k + 3) % sim.lad.Length;
-        yield return CamTo(float3(sim.lad[k2].x, 6, W.WallZ - 2), 160, 25, 42, 2f);
+        yield return CamTo(float3(sim.lad[k2].x, 5, W.WallZ - 3), 25, 22, 40, 2f);
         for (float e = 0; e < 6f; e += Time.deltaTime) { yaw -= 5f * Time.deltaTime; Pinch(1f - Time.deltaTime * .03f); yield return null; }
         yield return CamTo(float3(0, 0, 175), 180, 50, 190, 2.5f);
         while (recFrame < 900 && recDir != "") yield return null;
