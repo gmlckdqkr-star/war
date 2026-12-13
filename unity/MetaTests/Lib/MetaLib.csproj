@@ -1,0 +1,13 @@
+<!-- Compiles the Unity meta scripts against .NET Standard 2.1 + C# 9, the same API/language level Unity 6 uses. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../WarProto/Assets/Scripts/Meta/*.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,36 @@
+PASS T_Save_CorruptMainFallsBackToBackup
+PASS T_Save_DiskFullKeepsOldSave
+     export code length 484 chars
+PASS T_Save_ExportImportCode
+PASS T_Save_NewerVersionIsNeverOverwritten
+     28 power-cut cases (0-3 earlier saves x cut at each of 7 file steps)
+PASS T_Save_PowerCutAtEveryStepNeverLosesTheGame
+PASS T_Save_RoundTripKeepsEverything
+PASS T_Store_BundleGrantsEverything
+PASS T_Store_CancelFailPendingDeferred
+PASS T_Store_CosmeticsNeverUnlockGameplay
+PASS T_Store_CrashMidPurchaseIsSettledOnNextStart
+PASS T_Store_FreeChaptersThenOneTimeUnlock
+PASS T_Store_OfflineNeverRevokesAndNewPhoneRestores
+     fire severity in chapter 4: no cistern 2.29, cistern lv3 1.30
+PASS T_Threat_BuildingsLowerSeverity
+     median troops after 30 wins: threats off 194, never pay/build 118, build+pay 197
+PASS T_Threat_ChoicesMatter
+PASS T_Threat_DeterministicAndRestartSafe
+PASS T_Threat_EffectsReachTheBattle
+PASS T_Threat_EveryChoiceSetHasAFreeOption
+PASS T_Threat_NoneDuringGrace
+PASS T_Threat_ReloadCannotRerollGamble
+     threats per won intermission 0.46, longest quiet run 3, runs ending <60 troops 35.1%
+     mix: 역병 31%, 대화재 23%, 지진 15%, 기근 18%, 민란 13%
+PASS T_Threat_Soak1000Campaigns
+
+20 passed, 0 failed
+policy 0 loss<10%: troops p10 179 median 194  wall median 95  food median 164 gold 4920 pop 347
+policy 0 loss<20%: troops p10 95 median 109  wall median 95  food median 352 gold 4920 pop 347
+policy 1 loss<10%: troops p10 121 median 154  wall median 75  food median 183 gold 4575 pop 328
+policy 1 loss<20%: troops p10 75 median 93  wall median 73  food median 304 gold 4574 pop 328
+policy 2 loss<10%: troops p10 87 median 118  wall median 81  food median 126 gold 4920 pop 313
+policy 2 loss<20%: troops p10 58 median 77  wall median 80  food median 199 gold 4920 pop 310
+policy 3 loss<10%: troops p10 178 median 197  wall median 100  food median 392 gold 464 pop 347
+policy 3 loss<20%: troops p10 94 median 108  wall median 100  food median 535 gold 470 pop 347

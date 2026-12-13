@@ -1,0 +1,14 @@
+<!-- Compile-only check of MetaBridge.cs against a minimal UnityEngine stub (the real Unity compile happens in the editor). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../WarProto/Assets/Scripts/MetaBridge.cs" />
+    <Compile Include="UnityStub/UnityEngine.cs" />
+    <ProjectReference Include="../Lib/MetaLib.csproj" />
+  </ItemGroup>
+</Project>
