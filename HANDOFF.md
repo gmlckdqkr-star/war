@@ -1,7 +1,7 @@
 # 인수인계 — 다른 계정에서 이어서 개발하기
 
 이 저장소(github.com/gmlckdqkr-star/war)만 있으면 다른 Claude 계정·다른 PC에서 그대로 이어갈 수 있게 정리한 문서입니다.
-게임 설계·검증 결과의 원본은 `unity/GATE*.md`이고, 이 문서는 "어디에 무엇이 있고 어떻게 돌리는가"만 다룹니다.
+**먼저 `docs/PROJECT_HISTORY.md`(사용자 원 요구, 결정 이력, 검증 원칙, 폐기한 방법)를 읽을 것.** 게임 설계·검증 결과의 원본은 `unity/GATE*.md`이고, 이 문서는 "어디에 무엇이 있고 어떻게 돌리는가"만 다룹니다.
 
 ## 1. 지금 상태 (관문 3 기준)
 
@@ -84,13 +84,16 @@
 
 ```
 GitHub 저장소 gmlckdqkr-star/war 의 브랜치 claude/project-thread-4gn47l 에서 이어서 개발해줘.
-먼저 HANDOFF.md 와 unity/GATE3.md, unity/GATE2.md 를 읽고 현재 상태를 파악해.
+먼저 HANDOFF.md, docs/PROJECT_HISTORY.md, unity/GATE3.md, unity/GATE2.md 를 읽고 현재 상태를 파악해.
 게임: Unity 6000.6.9f1 프로젝트 unity/WarProto (3D 공성 방어 + 성장, 판타지 적, 한국어 기본).
 규칙:
 - 필요 없는 파일은 내 PC에 남기지 말고 깃허브에 저장. 빌드/프레임/임시파일은 쓰고 지워.
 - apk-drop* 브랜치는 덮어쓰지 말고 새 관문은 새 apk-drop-<이름> 브랜치로.
 - unity/WarProto/Assets/Scripts/Army/ 와 unity/ArmyTests/ 는 건드리지 마.
 - 수치(봇 승률, fps)는 실제로 돌린 결과만 쓰고, 결과 파일을 커밋해.
-- 보고는 한국어로, 결론 먼저.
+- 보고는 한국어로, 결론 먼저. 확인됨/추론/미검증 구분, 실행 안 한 건 완료라고 하지 마.
+- 판정 1순위는 내가 폰으로 해 본 느낌. 봇 수치는 보조.
+- 아트(이미지)·사운드·유료 에셋은 게임성 테스트 통과 전엔 묻지도 넣지도 마.
+- PC 작업은 Claude 앱의 Remote Control(내 PC 폴더 C:\Users\USER\war-unity)로 해.
 다음 할 일: HANDOFF.md 7절의 보완점부터, 그다음 (여기에 새 지시를 적으세요. 예: "관문 4: 2장(새 지형·새 적) + 사운드")
 ```
