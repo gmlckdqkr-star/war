@@ -115,7 +115,7 @@ public partial class BattleSim
         if (q.typ == (byte)Tp.Harpy)
         {
             if (time < waveT[s]) return true;
-            int t = NearestSquad(1, q.centroid, r => r.cy < 5f && r.alive > 0 && r.order != (byte)Ord.Rout && r.centroid.y > W.WallZ + 3f, 45f);
+            int t = NearestSquad(1, q.centroid, r => r.cy < 5f && r.alive > 0 && r.order != (byte)Ord.Rout && r.centroid.y > W.WallZ + 3f && !(Shoots(r) && distance(r.centroid, YardBowPost) < 14f), 45f);   // gate 4a: the yard's bowmen shoot from under the keep's eaves, out of a harpy's dive
             if (t >= 0 && q.centroid.y > W.WallZ - 10f) { if (q.order != (byte)Ord.Attack || q.target != t) OrderAttack(s, t); }
             else { var dest = float2(W.KeepX + (s % 3 - 1) * 8f, W.KeepZ - 14f); if (q.order != (byte)Ord.Assault || distance(q.dest, dest) > 1f) OrderAssault(s, dest); }
             return true;
@@ -130,6 +130,8 @@ public partial class BattleSim
         return false;
     }
 
+    static readonly float2 YardBowPost = float2(W.KeepX + 10f, W.KeepZ - 20f);   // where LordGarrison posts the yard's bowmen
+    static bool Shoots(Squad r) => W.Shoots(r.typ);
     bool[] bomber;
     void FantasySquad(int s, byte sp, ref Squad q)
     {
