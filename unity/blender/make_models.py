@@ -403,8 +403,111 @@ def tent_round():
     return m
 
 
+# ---------------- gate 2: the enemy champion, the castle's stages, the day's buildings ----------------
+def champion():
+    m = Mesh("Champion"); infantry(m, tunic=(.35, .08, .07))
+    m.cyl((0, 1.0, 0), (0, 1.52, 0), .3, .27, 7, DARK)                   # black mail over the tunic
+    m.sphere((0, 1.5, -.02), .3, (.38, .3, .22), seg=7, rings=3, scale=(1.25, .45, 1.0), jitter=.15, seed=5)   # fur mantle
+    m.cyl((0, 1.66, 0), (0, 1.9, 0), .18, .17, 8, DARK)                   # great helm
+    m.box((0, 1.74, .17), (.22, .03, .03), (.05, .05, .05))               # eye slit
+    for sd in (-1, 1):                                                    # horns
+        m.cyl((sd * .16, 1.86, 0), (sd * .34, 2.02, -.02), .055, .03, 5, (.9, .86, .74))
+        m.cyl((sd * .34, 2.02, -.02), (sd * .38, 2.22, -.05), .03, 0, 5, (.9, .86, .74))
+    m.box((.3, 1.05, .9), (.06, .1, 1.3), IRON, part=3)                   # two-handed sword
+    m.box((.3, 1.05, .2), (.36, .06, .06), GOLD, part=3)
+    m.box((.3, 1.05, .02), (.07, .07, .26), LEATHER, part=3)
+    top, L = 1.55, 1.3
+    m.box((0, top - L / 2, -.3), (.62, L, .04), (.7, .06, .05), part=10, wave=lambda v: (top - v[1]) / L)
+    m.cyl((0, 1.2, -.3), (0, 3.4, -.32), .03, .03, 4, DWOOD)              # his own pennant on his back
+    m.box((0, 3.05, -.62), (.03, .5, .6), (.85, .08, .06), part=9, wave=lambda v: (-.32 - v[2]) / .6)
+    return m
+
+def palisade_block():
+    # a unit block (the wall's 4 x 1.5 x 3 m row scales it): upright logs with a walk behind
+    m = Mesh("PalisadeBlock"); rnd = random.Random(21)
+    for k in range(6):
+        x = -.5 + (k + .5) / 6; c = (.46 + rnd.uniform(-.05, .05), .32 + rnd.uniform(-.03, .03), .19)
+        m.cyl((x, -.5, .12), (x, .5, .12), .085, .085, 6, c)
+    m.box((0, 0, -.18), (1, 1, .36), (.38, .27, .17))
+    m.box((0, .25, .26), (1.0, .06, .05), DWOOD)
+    return m
+
+def palisade_top():
+    # sharpened log tips along a 4 m column (scaled 4 x 1.2 x 1)
+    m = Mesh("PalisadeTop"); rnd = random.Random(22)
+    for k in range(6):
+        x = -.5 + (k + .5) / 6; h = .55 + rnd.uniform(-.08, .08)
+        m.cyl((x, -.5, .3), (x, -.5 + h, .3), .085 * .25 * 4, .085 * .25 * 4, 6, (.47, .33, .2))
+        m.cyl((x, -.5 + h, .3), (x, .5, .3), .085, 0, 6, (.62, .48, .32))
+    return m
+
+def outer_wall():
+    # 8 m of low outer curtain (2.6 m high, 1.6 m thick) with merlons, centred on x, face toward -z
+    m = Mesh("OuterWall")
+    m.box((0, 1.1, 0), (8.0, 2.2, 1.6), STONE)
+    m.box((0, 2.25, .05), (8.2, .2, 1.8), (.9, .89, .86))
+    for k in range(5): m.box((-3.2 + k * 1.6, 2.75, -.62), (.9, .8, .36), STONE)
+    m.box((0, .25, -.85), (8.0, .5, .3), (.8, .79, .76))
+    return m
+
+def outer_post():
+    m = Mesh("OuterPost")   # the gap's gate posts
+    m.box((0, 2.0, 0), (2.2, 4.0, 2.2), STONE)
+    m.cyl((0, 4.0, 0), (0, 5.4, 0), 1.5, 0, 4, SLATE, phase=math.pi / 4)
+    m.box((0, 5.8, 0), (.08, 1.8, .08), DWOOD); m.box((0, 6.2, -.45), (.04, .7, .8), (.2, .38, .95))
+    return m
+
+def barracks():
+    m = Mesh("Barracks")   # long timber hall, 16 x 7 m, thatch, door to -z
+    m.box((0, .25, 0), (16.4, .5, 7.4), (.62, .6, .56))
+    m.box((0, 2.0, 0), (16, 3.0, 7), (.6, .44, .28))
+    for x in (-8, -4, 0, 4, 8): m.box((x, 2.0, -3.52), (.35, 3.0, .12), DWOOD)
+    v = [(-8.6, 3.5, -4.0), (8.6, 3.5, -4.0), (8.6, 6.6, 0), (-8.6, 6.6, 0), (-8.6, 3.5, 4.0), (8.6, 3.5, 4.0)]
+    m.poly(v, [(0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2)], (.78, .66, .38))
+    m.box((0, 1.4, -3.56), (1.6, 2.4, .1), DWOOD)
+    for x in (-5.5, 5.5): m.box((x, 2.4, -3.56), (1.1, .8, .1), (.12, .1, .08))
+    for k in range(3): m.cyl((-6 + k * .5, 0, -5.2), (-6.4 + k * .5, 2.0, -5.2), .04, .04, 4, DWOOD)   # spear rack
+    m.box((-5.5, 1.2, -5.2), (1.8, .08, .1), DWOOD)
+    m.box((7.6, 7.0, 0), (.1, 2.2, .1), DWOOD); m.box((7.6, 7.6, -.5), (.05, .7, 1.0), (.2, .38, .95))
+    return m
+
+def smithy():
+    m = Mesh("Smithy")   # stone forge house with an open front, chimney, anvil and a glowing hearth
+    m.box((0, .2, 0), (9.4, .4, 7.4), (.62, .6, .56))
+    m.box((0, 2.0, 1.2), (9, 3.6, 5), STONE)
+    for x in (-4.3, 4.3): m.box((x, 1.8, -2.2), (.4, 3.2, .4), DWOOD)
+    m.box((0, 3.5, -1.4), (9.4, .25, 2.6), DWOOD)
+    v = [(-4.8, 3.8, -2.8), (4.8, 3.8, -2.8), (4.8, 5.6, 1.2), (-4.8, 5.6, 1.2), (-4.8, 3.8, 3.9), (4.8, 3.8, 3.9)]
+    m.poly(v, [(0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2)], SLATE)
+    m.box((3.0, 5.5, 2.0), (1.4, 4.0, 1.4), STONE)
+    m.box((-1.5, 1.0, -.6), (2.2, 1.6, 1.4), (.5, .48, .45))
+    m.box((-1.5, 1.3, -1.31), (1.2, .7, .05), (1.0, .55, .12))           # hearth glow
+    m.box((1.6, .45, -1.4), (.5, .9, .5), DARK); m.box((1.6, 1.0, -1.4), (1.0, .25, .4), DARK)   # anvil
+    m.box((3.8, .6, -2.6), (.8, 1.2, .8), WOOD)
+    return m
+
+def infirmary():
+    m = Mesh("Infirmary")   # a white pavilion with a red cross banner and cots
+    m.cyl((0, 0, 0), (0, 2.4, 0), 4.6, 4.5, 12, (.94, .92, .86))
+    m.cyl((0, 2.4, 0), (0, 5.0, 0), 4.7, 0, 12, (.95, .94, .9))
+    m.box((0, 1.2, -4.55), (2.0, 2.3, .1), (.55, .5, .44))
+    m.cyl((0, 4.9, 0), (0, 7.0, 0), .06, .06, 4, DWOOD)
+    m.box((0, 6.5, -.55), (.04, .9, 1.0), WHITE); m.box((0, 6.5, -.55), (.06, .7, .2), (.85, .1, .08)); m.box((0, 6.5, -.55), (.06, .2, .7), (.85, .1, .08))
+    for x in (-5.8, 5.8): m.box((x, .4, -2.0), (.9, .3, 2.0), WHITE); m.box((x, .2, -2.0), (1.0, .2, 2.1), WOOD)
+    return m
+
+def build_stake():
+    m = Mesh("BuildStake")   # a build site: four stakes, a rope square and a pennant
+    for (x, z) in ((-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)): m.cyl((x, 0, z), (x, 1.2, z), .08, .05, 4, WOOD)
+    for (a, b) in (((-1.5, -1.5), (1.5, -1.5)), ((1.5, -1.5), (1.5, 1.5)), ((1.5, 1.5), (-1.5, 1.5)), ((-1.5, 1.5), (-1.5, -1.5))):
+        m.cyl((a[0], 1.0, a[1]), (b[0], 1.0, b[1]), .025, .025, 3, (.85, .8, .6))
+    m.cyl((0, 0, 0), (0, 3.0, 0), .05, .04, 4, DWOOD); m.box((0, 2.7, -.35), (.03, .5, .7), GOLD)
+    return m
+
+
 BUILDERS = [spearman, swordsman, archer, knight, ladder_carrier, commander, crew, lord,
-            ram, catapult, siege_tower, tower, gatehouse, keep, pine, oak, rock, tent, tent_round]
+            ram, catapult, siege_tower, tower, gatehouse, keep, pine, oak, rock, tent, tent_round,
+            champion, palisade_block, palisade_top, outer_wall, outer_post, barracks, smithy, infirmary, build_stake]
 
 for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
 objs = [b().finish() for b in BUILDERS]

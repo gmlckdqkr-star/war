@@ -19,7 +19,7 @@ public partial class BattleView
 {
     // camera and feel
     bool fp = false;   // gate 1c: high third-person chase by default (VIEW switches to the saddle)
-    int offFx; const int FxMax = 220; int lastWaveSeen; float waveMsgT = -10; int waveMsg;
+    int offFx; const int FxMax = 760; int lastWaveSeen; float waveMsgT = -10; int waveMsg;
     float overviewT; const float OverviewDur = 4.5f;
     float camYaw = 180f, lookYaw, lookPitch, hitstop, shake, flash, hornMsgT = -10, gallopPh, chargeKick, fovNow = 60f;
     int lastImpacts, lastKnocks, lastBump, lastChargeId;
@@ -38,7 +38,11 @@ public partial class BattleView
     readonly Vector3[] streak = new Vector3[30];   // x: angle, y: radius 0..1, z: speed
     readonly Vector4[] dust = new Vector4[16];     // x,y screen fraction, z,w velocity
 
-    void LordStart() { Begin(null); LordSetup(); }
+    void LordStart()
+    {
+        if (Arg("-warCampaign", "1") == "1") { LordCampaignOpen(); return; }   // gate 2: the lord's five nights
+        Begin(null); LordSetup();
+    }
 
     void LordSetup()
     {
@@ -76,7 +80,8 @@ public partial class BattleView
     {
         if (sim.lordU < 0) return;
         if (lordBot >= 0) { sim.LordBot(lordBot); return; }
-        LordInput();
+        if (tac && !day && sim.outcome != 0) TacToggle(false);
+        if (tac || day) TacInput(); else LordInput();
     }
 
     float LordDt(float dt)
@@ -94,7 +99,9 @@ public partial class BattleView
         float real = Time.deltaTime;
         shake = max(0, shake - real * 2.2f); flash = max(0, flash - real); chargeKick = max(0, chargeKick - real * 2.2f);
         if (hitstop > 0) { hitstop -= real; return dt * .05f; }   // the blow lands: everything holds for a beat
-        return dt;
+        float k = DuelScale(real);
+        if (tac && !tacNoSlow) k = min(k, TacSlow);   // the tactical view: a quarter speed
+        return dt * k;
     }
 
     // ---------------- layout (GUI coordinates: y down) ----------------
@@ -133,7 +140,10 @@ public partial class BattleView
     // a press on the UI: true if it was taken
     bool LordPress(Vector2 gp, int id)
     {
-        if (sim.outcome != 0) { SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); return true; }
+        if (sim.outcome != 0) { LordNightOver(); return true; }
+        if (TacR.Contains(gp)) { TacToggle(true); return true; }
+        if (RallyR.Contains(gp)) { DoRally(); return true; }
+        if (FlagR.Contains(gp)) { DoFlag(); return true; }
         if (ChargeR.Contains(gp)) { sim.lordChargeReq = true; return true; }
         if (HornR.Contains(gp)) { if (sim.LordHorn()) hornMsgT = Time.time; return true; }
         if (ViewR.Contains(gp)) { fp = !fp; return true; }
@@ -202,6 +212,9 @@ public partial class BattleView
                 if (kb.hKey.wasPressedThisFrame && sim.LordHorn()) hornMsgT = Time.time;
                 if (kb.vKey.wasPressedThisFrame) fp = !fp;
                 if (kb.fKey.wasPressedThisFrame) sim.LordFollowAll();
+                if (kb.tKey.wasPressedThisFrame) TacToggle(true);
+                if (kb.rKey.wasPressedThisFrame) DoRally();
+                if (kb.bKey.wasPressedThisFrame) DoFlag();
                 if (lordSel >= 0) { if (kb.digit1Key.wasPressedThisFrame) Order(lordSel, 0); if (kb.digit2Key.wasPressedThisFrame) Order(lordSel, 1); if (kb.digit3Key.wasPressedThisFrame) Order(lordSel, 2); }
             }
         }
@@ -296,6 +309,7 @@ public partial class BattleView
         // streaks of wind and dirt: they speed up with the horse
         for (int k = 0; k < streak.Length; k++) { var s = streak[k]; s.y += dt * s.z * (.4f + 2.2f * sp01); if (s.y > 1.1f) { s.y = UnityEngine.Random.Range(.25f, .5f); s.x = UnityEngine.Random.Range(0f, 2 * PI); } streak[k] = s; }
         for (int k = 0; k < dust.Length; k++) { var d = dust[k]; d.x += d.z * dt * sp01; d.y += d.w * dt * (.5f + sp01); if (d.y > 1.05f || d.x < -.05f || d.x > 1.05f) d = new Vector4(UnityEngine.Random.Range(.15f, .85f), UnityEngine.Random.Range(.72f, .85f), UnityEngine.Random.Range(-.7f, .7f), UnityEngine.Random.Range(.3f, .7f)); dust[k] = d; }
+        TacBlend();
     }
 
     // ---------------- render extras: thrown men, the lord's banner, the lord hidden in first person ----------------
@@ -390,6 +404,7 @@ public partial class BattleView
                 P(c, Unity.Mathematics.quaternion.RotateY(a + PI * .5f), float3(.06f, .06f, .55f) * (1f - k * .6f), float4(1, 1, .95f, 1));
             }
         }
+        n = GeneralFx(n, FxMax); n = TacFx(n, FxMax);
         for (; n < FxMax; n++) boxM[offFx + n] = Unity.Mathematics.float4x4.zero;
     }
 
@@ -440,6 +455,7 @@ public partial class BattleView
 
     void LordGui()
     {
+        if (day) { DayGui(); TacGui(); if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * Ui, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * Ui, new Color(1, 1, 1, .8f)); } return; }
         if (lordBot >= 0) RefreshCards();
         float U = Ui, W0 = Screen.width, H0 = Screen.height;
         float sp01 = saturate(sim.lordSpeed / BattleSim.LordMax);
@@ -518,6 +534,7 @@ public partial class BattleView
             float2 dst = sim.Following(kv.Key) ? sim.LordPos : q.dest;
             for (int j = 1; j <= 8; j++) { var pt = Scr(lerp(q.centroid, dst, j / 8f), .5f); if (pt.x > -999) Disc(pt, 3.5f * U, new Color(1, .9f, .3f, al * .9f)); }
         }
+        if (tacK < .5f) {
         // the stick (in the demo: the bot's thumb)
         Vector2 so = new Vector2(115 * U, MenuTop - 120 * U);
         if (stickId != -99)
@@ -541,13 +558,14 @@ public partial class BattleView
         Fill(hr, canHorn ? new Color(.2f, .35f, .8f, .85f) : new Color(.25f, .25f, .25f, .6f));
         GUI.Label(hr, $"HORN\n<size={(int)(10 * U)}>{(canHorn ? "120 horse" : sim.hornCalls > 0 ? "used" : "-")}</size>", stBig2);
         if (Time.time - hornMsgT < 3f || (lordBot >= 0 && sim.hornCalls > 0 && sim.time - sim.hornT[0] < 3f)) GUI.Label(new Rect(0, H0 * .3f, W0, 40 * U), "The relief horse rides out of the gate!", stBig2);
+        }
         // squad cards along the bottom
         for (int k = 0; k < cards.Count; k++)
         {
             int s = cards[k]; var q = sim.sq[s]; var r = CardR(k); bool kn = s == sim.guardSq;
             if (cardDrag && s == cardSq) r = new Rect(cardNow.x - r.width * .5f, cardNow.y - r.height * .5f, r.width, r.height);
             float fl = ack.TryGetValue(s, out var t0) ? Mathf.Clamp01(1f - (Time.time - t0) / .8f) : 0;
-            Color bg = s == lordSel ? new Color(.25f, .4f, .75f, .95f) : new Color(0, 0, 0, .6f);
+            Color bg = s == lordSel || tsel.Contains(s) ? new Color(.25f, .4f, .75f, .95f) : new Color(0, 0, 0, .6f);
             if (fl > 0) bg = Color.Lerp(bg, new Color(1, .9f, .35f, .95f), fl * (.5f + .5f * Mathf.Sin(Time.time * 30f)));
             Fill(r, bg);
             Fill(new Rect(r.x, r.y, r.width, 5 * U), IconC(q, kn));
@@ -565,6 +583,7 @@ public partial class BattleView
             Color[] cc = { new Color(.2f, .45f, .85f, .92f), new Color(.25f, .55f, .3f, .92f), new Color(.75f, .25f, .2f, .92f) };
             for (int k = 0; k < 3; k++) { Fill(CmdR(k), cc[k]); GUI.Label(CmdR(k), nm[k], stBig2); }
         }
+        TacGui(); GeneralGui();
         // demo finger
         if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * U, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * U, new Color(1, 1, 1, .8f)); }
         if (sim.time < 8f && lordBot < 0)
@@ -572,9 +591,9 @@ public partial class BattleView
         if (sim.outcome != 0)
         {
             Fill(new Rect(0, H0 * .3f - 10 * U, W0, 90 * U), new Color(0, 0, 0, .6f));
-            string why = sim.repelledAll ? "VICTORY — ALL THREE WAVES BROKEN" : sim.outcome == 1 ? "DAWN — THE CASTLE HOLDS" : sim.LordDown ? "THE LORD HAS FALLEN" : "THE KEEP HAS FALLEN";
+            string why = sim.repelledAll ? "VICTORY — ALL THREE WAVES BROKEN" : sim.overrun ? "DAWN — BUT THE WALLS ARE THEIRS" : sim.outcome == 1 ? "DAWN — THE CASTLE HOLDS" : sim.LordDown ? "THE LORD HAS FALLEN" : "THE KEEP HAS FALLEN";
             GUI.Label(new Rect(0, H0 * .3f, W0, 40 * U), why, stBig);
-            if (lordBot < 0) GUI.Label(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), "tap to ride again", stBig2);
+            if (lordBot < 0) GUI.Label(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), camp != null && camp.mode == 1 ? "tap: the morning after" : "tap to ride again", stBig2);
         }
     }
 

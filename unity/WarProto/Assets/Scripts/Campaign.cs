@@ -34,7 +34,15 @@ public class CampaignState
     public CampaignSquad[] squads;               // the castle's garrison, in the sim's defender order (no commander, no relief horse, no tower archers)
     public List<int> results = new List<int>();  // per battle fought: 1 held, 2 fell, 0 timeout
     public List<string> log = new List<string>();
-    public bool Over => battle > Campaign.Battles || (results.Count > 0 && results[results.Count - 1] == 2);
+    // gate 2: the lord's five nights (mode 1). The fields above still hold the walls, gate, towers and garrison.
+    public int mode;                             // 0 stage-8 campaign, 1 the lord's five nights
+    public int wallStage;                        // 0 timber palisade, 1 stone wall, 2 stone wall + outer wall
+    public int barracks, smithy, infirmary;      // 0/1
+    public List<int> perks = new List<int>();    // lord perks taken (BattleSim.PerkName)
+    public int[] offer = new int[0];             // perks on offer this day (pick one)
+    public bool[] posted; public float[] postX, postZ;   // where the player set each garrison squad in the day
+    public int lastKills, lastIncome, lastFallen, lastBack, champsByLord;
+    public bool Over => battle > (mode == 1 ? LordCampaign.Nights : Campaign.Battles) || (results.Count > 0 && results[results.Count - 1] == 2);
 }
 
 // Squad and class rules in one place: the Army module (other branch) can replace this by implementing the interface.
@@ -65,12 +73,14 @@ public static class Campaign
 
     public static int Sec(int col) => min(Sections - 1, col / ColsPerSec);
     public static float AttackScale(int battle) => 1f + .2f * (battle - 1);
-    public static float ColMax(CampaignState s, int c) => W.ColHp * (1f + .5f * (s == null ? 0 : s.secLvl[Sec(c)]));
-    public static float GateMax(CampaignState s) => W.GateHp * (1f + .5f * (s == null ? 0 : s.gateLvl));
+    public static float ColMax(CampaignState s, int c) => W.ColHp * (s != null && s.mode == 1 ? LordCampaign.WallMul(s) : 1f) * (1f + .5f * (s == null ? 0 : s.secLvl[Sec(c)]));
+    public static float GateMax(CampaignState s) => W.GateHp * (s != null && s.mode == 1 ? LordCampaign.GateMul(s) : 1f) * (1f + .5f * (s == null ? 0 : s.gateLvl));
+    public static float[] TowersOf(CampaignState s) => s != null && s.mode == 1 ? LordCampaign.TowerX : TowerX;
     public static bool TowerCol(CampaignState s, int c)
     {
         if (s == null) return false;
-        for (int k = 0; k < TowerX.Length; k++) if (s.tower[k] && abs(W.ColX(c) - TowerX[k]) < TowerHW) return true;
+        var tx = TowersOf(s);
+        for (int k = 0; k < tx.Length; k++) if (s.tower[k] && abs(W.ColX(c) - tx[k]) < TowerHW) return true;
         return false;
     }
     public static bool Wallable(CampaignState s, int c) => !W.SolidCol(c) && !TowerCol(s, c);

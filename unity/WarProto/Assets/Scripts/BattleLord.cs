@@ -24,12 +24,13 @@ public partial class BattleSim
     public int chargeId, lordImpacts, lordKills, lordKnocks;
     public bool LordDown => lordDead;
     bool lordDead; float lordHpPrev = LordHp;
+    public float LordHpMax => LordHp * pHp;
     public const float LordArmor = .3f, LordRegen = 25f;
     int Near(float2 p, float r) { int n = 0; for (int i = 0; i < N; i++) { var b = u[i]; if (b.team == 0 && b.state == 0 && distancesq(b.pos.xz, p) < r * r) n++; } return n; }
     public int maxInKeep; public float GateHpFrac => gateOpen ? 0 : gateHp / gateMax;
     public float2 LordPos => u[lordU].pos.xz;
     public float2 LordFwd => float2(sin(lordYaw), cos(lordYaw));
-    public float LordHpFrac => lordU < 0 ? 0 : max(0, u[lordU].hp) / LordHp;
+    public float LordHpFrac => lordU < 0 ? 0 : max(0, u[lordU].hp) / LordHpMax;
     public readonly List<(int i, float3 dir, float t)> knocks = new List<(int, float3, float)>();   // the view throws these men
     int[] chargeHit; bool[] atGate, follow; float2[] home; Random lrng;
     public const float LordFear = 5f;
@@ -61,8 +62,11 @@ public partial class BattleSim
 
     delegate void AddFn(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false);
 
-    void LordArmy(AddFn Add, Action<int, byte, float> Mark)
+    void LordArmy(AddFn Add0, Action<int, byte, float> Mark)
     {
+        // gate 2 campaign: the foot grows night by night (engines and ladder crews stay as they are)
+        void Add(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false)
+            => Add0(t, c, n, t == 0 && (c == Cls.Sword || c == Cls.Spear || c == Cls.Archer) ? max(10, (int)round(size * EnemyScale)) : size, files, x0, x1, z, fz, wall, wave, horn);
         // GATE: the ram walks up from 105 m out and needs ~50 s on the gate; its foot waits to pour through
         Add(0, Cls.Crew, 1, 20, 4, W.GateX, W.GateX, 105, 1); Mark(1, 0, 4f);
         Add(0, Cls.Sword, 3, 50, 10, -6, 46, 90, 1); Mark(3, SpGate, 4f);
@@ -124,6 +128,7 @@ public partial class BattleSim
             int w = tun || waveT[s] >= 160f ? 2 : waveT[s] >= 60f ? 1 : 0;
             lwave[s] = (byte)w; if (Fighting(sq[s].cls)) { waveSize[w] += sq[s].size; enemyTotal += sq[s].size; }
         }
+        GeneralInit();
     }
 
     bool Pending(int s) => waveT[s] > time && !(tunnelDone && Array.IndexOf(tunnelSq, s) >= 0);
@@ -142,7 +147,7 @@ public partial class BattleSim
         enemyLeft = 0;
         for (int w = 0; w < Waves; w++)
         {
-            if (waveDoneT[w] < 0 && waveStarted[w] && !pend[w] && waveLeft[w] <= waveSize[w] * RepelFrac)
+            if (waveDoneT[w] < 0 && waveStarted[w] && !pend[w] && waveLeft[w] <= waveSize[w] * RepelOf(w))
             {
                 waveDoneT[w] = time;   // broken: whatever is left of it runs
                 for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && lwave[s] == w && q.alive > 0) { q.order = (byte)Ord.Rout; q.morale = 0; q.wall = 0; q.fire = 0; sq[s] = q; } }
@@ -170,11 +175,11 @@ public partial class BattleSim
         // mail and a big horse: he takes a third of what the blows would do, and gets his breath back out of the press
         float hp = a.hp < lordHpPrev ? lordHpPrev - (lordHpPrev - a.hp) * LordArmor : a.hp;
         int close = Near(a.pos.xz, 8f);
-        if (close == 0) hp = min(LordHp, hp + LordRegen * dt);
+        if (close == 0) hp = min(LordHpMax, hp + LordRegen * dt);
         lordHpPrev = hp; a.hp = hp;
         if (hp <= 0) { a.state = 2; a.deadT = 0; lordDead = true; u[lordU] = a; return; }
         a.state = 0; a.deadT = 0; a.stun = 0;   // a blow that would have killed a man on foot does not unhorse him
-        if (lordChargeReq) { lordChargeReq = false; if (chargeCd <= 0 && outcome == 0) { chargeT = ChargeDur; chargeCd = ChargeCd; chargeId++; lordSpeed = max(lordSpeed, 6f); GuardCharge(); } }
+        if (lordChargeReq) { lordChargeReq = false; if (chargeCd <= 0 && outcome == 0 && stam >= ChargeStam) { stam -= ChargeStam; chargeT = ChargeDur; chargeCd = ChargeCd * pChargeCd; chargeId++; lordSpeed = max(lordSpeed, 6f); GuardCharge(); } }
         float inMag = min(1f, length(lordIn));
         float target = chargeT > 0 ? LordChargeSpeed : inMag * LordMax;
         float yaw0 = lordYaw;
@@ -193,6 +198,7 @@ public partial class BattleSim
             lordYaw += clamp(dA, -rate * dt, rate * dt);
             if (abs(dA) > 1.9f && chargeT <= 0) target = min(target, 2.5f);                        // hauling round: rein in
         }
+        if (winded && chargeT <= 0) target = min(target, WindedSpeed);   // gate 2: a blown horse only trots
         float acc = target > lordSpeed ? (chargeT > 0 ? 18f : 6.5f) : (lordTank && lordThrottle < -.2f ? 14f : inMag < .15f ? 7f : 10f);   // 0 -> gallop in about 1.4 s
         lordSpeed = lordSpeed < target ? min(target, lordSpeed + acc * dt) : max(target, lordSpeed - acc * dt);
         float2 f = LordFwd, p = a.pos.xz, np = p + f * lordSpeed * dt;
@@ -239,9 +245,10 @@ public partial class BattleSim
             float2 side = dd > .1f ? d / dd : f;
             float2 dir = normalizesafe(f * .9f + side * .7f, f);
             float pw = .4f + 1.0f * saturate((lordSpeed - 6f) / (LordChargeSpeed - 6f));   // gate 1c: the faster he hits, the harder
-            bool kill = lrng.NextFloat() < (b.cls == (byte)Cls.Archer || b.cls == (byte)Cls.Crew ? .45f : .22f) * pw;
-            if (kill) b.hp = -1f; else { b.hp -= 22f * pw; b.stun = max(b.stun, (1.7f + lrng.NextFloat() * .8f) * min(1f, pw)); }
-            float2 tp = b.pos.xz + dir * (2.5f + lrng.NextFloat() * 3f) * pw;
+            bool champ = IsChamp(i);
+            bool kill = !champ && lrng.NextFloat() < (b.cls == (byte)Cls.Archer || b.cls == (byte)Cls.Crew ? .45f : .22f) * pw;
+            if (kill) b.hp = -1f; else if (champ) { b.hp -= 150f * pw; b.stun = max(b.stun, .3f); } else { b.hp -= 22f * pw; b.stun = max(b.stun, (1.7f + lrng.NextFloat() * .8f) * min(1f, pw)); }
+            float2 tp = b.pos.xz + dir * (champ ? .8f : (2.5f + lrng.NextFloat() * 3f) * pw);
             if (!W.Blocked(tp, 0, 0, lvl, gateOpen)) b.pos = float3(tp.x, W.Height(tp.x, tp.y), tp.y);
             if (b.hp <= 0) { b.state = 2; b.deadT = 0; loss[b.squad] += 1; kills[2] += 1; lordKills++; }
             flank[b.squad] += 3;
@@ -267,9 +274,9 @@ public partial class BattleSim
             best = i; bd = dd;
         }
         if (best < 0) return;
-        slashCd = 1f / lerp(1.3f, 2.2f, sp);
+        slashCd = 1f / (lerp(1.3f, 2.2f, sp) * (1f + (pSlash - 1f) * .6f));
         var e = u[best]; float2 dir = normalizesafe(e.pos.xz - p, f);
-        e.hp -= 70f + 50f * sp; e.stun = max(e.stun, .5f);
+        e.hp -= (70f + 50f * sp) * pSlash; e.stun = max(e.stun, .5f);
         float2 tp = e.pos.xz + dir * (.6f + 1.2f * sp);
         if (!W.Blocked(tp, 0, 0, lvl, gateOpen)) e.pos = float3(tp.x, W.Height(tp.x, tp.y), tp.y);
         if (e.hp <= 0) { e.state = 2; e.deadT = 0; loss[e.squad] += 1; kills[2] += 1; lordKills++; }
@@ -281,7 +288,7 @@ public partial class BattleSim
     {
         for (int i = 0; i < N; i++)
         {
-            var b = u[i]; if (b.team != 0 || b.state != 0 || b.onWall != 0 || b.stun > 0) continue;
+            var b = u[i]; if (b.team != 0 || b.state != 0 || b.onWall != 0 || b.stun > 0 || IsChamp(i)) continue;
             float2 d = b.pos.xz - p; float dd = length(d);
             if (dd > 1.9f || (dd > .3f && dot(d / dd, f) < .15f)) continue;
             float2 side = (d.x * f.y - d.y * f.x >= 0 ? 1f : -1f) * float2(f.y, -f.x);   // thrown off to whichever side he was on
@@ -523,6 +530,20 @@ public partial class BattleSim
                 goal = sq[e].centroid;
                 if (distance(p, goal) < 5f) { passTo = p + normalizesafe(goal - p, LordFwd) * 18f; passUntil = time + 2.4f; goal = passTo; }
             }
+        }
+        if (mode == 2 && !resting && LordHpFrac > .45f)
+        {   // gate 2: a champion near where he is going is worth riding at
+            for (int w = 0; w < 3; w++)
+            {
+                int c = champU[w]; if (c < 0 || champDownT[w] >= 0 || u[c].state != 0 || waveT[u[c].squad] > time) continue;
+                float2 cp = u[c].pos.xz; if (distance(cp, goal) < 30f && (cp.y > W.WallZ) == (goal.y > W.WallZ)) { goal = cp; break; }
+            }
+        }
+        if (mode == 2)
+        {   // the two calls: the war cry when men near him break or he is in a press; the banner where the fight is hottest
+            if (rallyCd <= 0) { for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 1 && q.alive >= 5 && q.horn == 0 && q.order == (byte)Ord.Rout && distance(q.centroid, p) < RallyR) { LordRally(); break; } } }
+            if (rallyCd <= 0 && Near(p, 10f) >= 25) LordRally();
+            if (flagCd <= 0 && distance(p, BotPost(botT)) < 14f && sev[botT] > .4f) LordPlant();
         }
         goalIn = goal.y > W.WallZ;
         bool lin = p.y > W.WallZ;

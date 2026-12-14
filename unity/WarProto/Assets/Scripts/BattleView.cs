@@ -72,6 +72,7 @@ public partial class BattleView : MonoBehaviour
         dot = new Texture2D(32, 32, TextureFormat.RGBA32, false);
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
         dot.Apply();
+        if (demo == "gate2" && lordMode) { StartCoroutine(Gate2Record()); return; }
         if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
         if (demo == "lordfps" && lordMode) { StartCoroutine(LordFps()); return; }
         if (lordMode) { LordStart(); return; }
@@ -83,7 +84,7 @@ public partial class BattleView : MonoBehaviour
     uint seed;
     void Begin(CampaignState c)
     {
-        sim = new BattleSim { lordMode = lordMode }; sim.Build(c == null ? scale : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
+        sim = new BattleSim { lordMode = lordMode }; sim.Build(c == null ? scale : c.mode == 1 ? 1f : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
         for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1 && !sim.IsHorn(s)) defSquads.Add(s);   // relief horse: tap its banner
 
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
@@ -181,7 +182,7 @@ public partial class BattleView : MonoBehaviour
         if (lordMode) LordFrame(); else if (demo == "") HandleInput();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (ffTo > sim.time) for (int k = 0; k < 40 && sim.time < ffTo; k++) sim.Step(.05f);
-        else sim.Step(lordMode ? LordDt(Time.deltaTime) : Time.deltaTime);
+        else if (!day) sim.Step(lordMode ? LordDt(Time.deltaTime) : Time.deltaTime);
         float ms = (float)sw.Elapsed.TotalMilliseconds;
         simMs = lerp(simMs, ms, .1f);
         frameAcc += Time.unscaledDeltaTime; frameN++; statT += Time.unscaledDeltaTime;

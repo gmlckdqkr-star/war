@@ -48,6 +48,7 @@ public partial class BattleSim : IDisposable
     public void Build(float scale = 1f, uint seed = 12345, CampaignState camp = null)
     {
         this.seed = max(1u, seed); this.camp = camp;
+        if (camp != null && camp.mode == 1) ApplyPerks(camp.perks);
         var d = new List<Def>();
         void Add(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false)
         {
@@ -88,8 +89,8 @@ public partial class BattleSim : IDisposable
         }
         // campaign towers: each holds 20 archers of its own (always full: the tower's garrison)
         if (camp != null)
-            for (int k = 0; k < Campaign.TowerX.Length; k++)
-                if (camp.tower[k]) { Add(1, Cls.Archer, 1, 20, 10, Campaign.TowerX[k], Campaign.TowerX[k], W.WallZ - .9f, -1, true); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
+            for (int k = 0; k < Campaign.TowersOf(camp).Length; k++)
+                if (camp.tower[k]) { float tx = Campaign.TowersOf(camp)[k]; Add(1, Cls.Archer, 1, camp.mode == 1 ? 25 : 20, 10, tx, tx, W.WallZ - .9f, -1, true); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
         // the garrison that carries over between battles: castle squads bar the commander, the relief horse, tower archers
         garIdx = new int[d.Count]; int gn = 0;
         for (int s = 0; s < d.Count; s++) { var x = d[s]; garIdx[s] = x.team == 1 && !x.horn && !x.tower && x.cls != (byte)Cls.Commander ? gn++ : -1; }
@@ -152,7 +153,7 @@ public partial class BattleSim : IDisposable
                     cd = rng.NextFloat(0, 3), phase = rng.NextFloat(0, 6), squad = s, slot = k, team = x.team, cls = x.cls, onWall = (byte)(x.wall ? 1 : 0), ammo = ammo
                 };
                 if (x.horn) { var h = u[ui]; h.hp = st.hp * HornHp; u[ui] = h; }   // relief knights: heavier horse
-                if (x.sp == SpLord) { var l = u[ui]; l.cls = (byte)Cls.Cavalry; l.hp = LordHp; u[ui] = l; lordU = ui; }   // the lord rides
+                if (x.sp == SpLord) { var l = u[ui]; l.cls = (byte)Cls.Cavalry; l.hp = LordHp * pHp; u[ui] = l; lordU = ui; }   // the lord rides
                 if (x.horn || k >= men || x.sp == SpTunnel) { var r = u[ui]; r.state = 2; r.deadT = -1f; u[ui] = r; continue; }   // in reserve (horn) or a gap in the ranks (campaign losses): absent from the field
                 if (x.cls == (byte)Cls.Commander) cmdr[x.team] = ui;
                 if (x.team == 0 && Storm(x.cls)) stormStart++;
@@ -183,7 +184,7 @@ public partial class BattleSim : IDisposable
         GapAdmit();
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         uint fs = frame + seed * 104729u;
-        var uj = new UnitJob { u = u, o = u2, sq = sq, cs = cs, ci = ci, lad = lad, lvl = lvl, pass = pass, gateOpen = gateOpen, adm = adm, hold = autoDefend, mem = mem, memStart = memStart, hitT = hitT, hitD = hitD, hitF = hitF, fire = fire, dt = dt, seed = fs * 2654435761u + 1 }.Schedule(N, 32, g);
+        var uj = new UnitJob { u = u, o = u2, sq = sq, cs = cs, ci = ci, lad = lad, lvl = lvl, pass = pass, gateOpen = gateOpen, adm = adm, hold = autoDefend, mem = mem, memStart = memStart, hitT = hitT, hitD = hitD, hitF = hitF, fire = fire, dt = dt, t = time, outer = OuterWall, palisade = Palisade, seed = fs * 2654435761u + 1 }.Schedule(N, 32, g);
         var aj = new ArrowJob { ar = ar, u = u, lvl = lvl, cs = cs, ci = ci, hit = arHit, dmg = arDmg, dt = dt, seed = fs * 40503u + 7 }.Schedule(A, 128, g);
         new ApplyJob { fastLad = towerUp ? TowerLad : -1, u = u2, ar = ar, hitT = hitT, hitD = hitD, hitF = hitF, arHit = arHit, arDmg = arDmg, fire = fire, loss = loss, flank = flank, cursor = cursor, kills = kills, lad = lad, ladBusy = ladBusy, time = time }
             .Schedule(JobHandle.CombineDependencies(uj, aj)).Complete();
@@ -191,6 +192,7 @@ public partial class BattleSim : IDisposable
         if (lordMode) LordStep(dt);
         Siege(dt);
         SquadUpdate(dt);
+        if (lordMode) GeneralStep(dt);
     }
 
     // ---------------- squad level (main thread, ~100 squads) ----------------
@@ -243,7 +245,7 @@ public partial class BattleSim : IDisposable
             if (q.combat != 0 && q.alive > 0) fighting[q.team] += q.alive;
             int c = cmdr[q.team];
             bool lordAura = lordMode && q.team == 1;   // gate 1: the lord's banner, 15 m, much stronger
-            q.aura = (byte)(c >= 0 && u[c].state != 2 && distance(u[c].pos.xz, q.centroid) < (lordAura ? AuraR : 35f) ? (lordAura ? 2 : 1) : 0);
+            q.aura = (byte)(c >= 0 && u[c].state != 2 && distance(u[c].pos.xz, q.centroid) < (lordAura ? AuraR * pAura : 35f) ? (lordAura ? 2 : 1) : 0);
             if (q.aura == 2 && q.order == (byte)Ord.Rout && q.alive >= 3 && q.horn == 0) { q.order = (byte)Ord.Idle; q.morale = max(q.morale, 65f); q.anchor = q.dest = q.centroid; }   // they rally to the banner
             // morale
             bool posted = q.team == 1 && (q.wall != 0 || Plugging(s));   // holding a wall or a breach: steadier
@@ -275,7 +277,15 @@ public partial class BattleSim : IDisposable
             bool spent = ladOk == 0 && spareLadders == 0 && !AnyBuilding && pass[0] == 0 && !SiegeAlive();
             bool keepLost = lordMode ? inKeep >= 20 && defAtKeep * 3 < inKeep * 2 : inKeep >= 25 && defAtKeep * 2 < inKeep;   // gate 1: a smaller keep guard
             keepT = keepLost ? keepT + dt : max(0, keepT - 2f * dt);
-            if (lordMode) { if (LordDown || keepT >= 10f) LordLost(); else if (time >= LordTime) outcome = 1; }
+            if (lordMode)
+            {
+                if (LordDown || keepT >= 10f) LordLost();
+                else if (time >= LordTime)
+                {   // gate 2 campaign: dawn only saves a castle that is still ours; 70+ of them over the wall and it is theirs
+                    if (camp != null && camp.mode == 1 && over >= OverrunAt) { overrun = true; LordLost(); }
+                    else outcome = 1;
+                }
+            }
             else if (keepT >= 10f || defOk == 0) outcome = 2;
             // the storming foot is broken (horse and archers cannot take a castle), or the assault has nothing left
             else if (attOk < start[0] * .12f || stormOk < stormStart * .12f || (spent && over == 0)) outcome = 1;
@@ -341,7 +351,7 @@ public partial class BattleSim : IDisposable
         {
             case Ord.Idle: q.engageR = q.cls == 2 ? 2.5f : q.wall != 0 ? 5f : 8f; TurnTo(ref q, q.destFwd, dt); break;
             case Ord.Move:
-                q.engageR = 2.5f;
+                q.engageR = 2.5f; q.march += dt;
                 if (StepAnchor(ref q, q.dest, dt)) { TurnTo(ref q, q.destFwd, dt); if (dot(q.fwd, q.destFwd) > .995f) q.order = (byte)Ord.Idle; }
                 break;
             case Ord.Attack:
@@ -398,6 +408,7 @@ public partial class BattleSim : IDisposable
     {
         var q = sq[s];
         if (q.alive == 0 || q.order == (byte)Ord.Rout) return;
+        if (q.order != (byte)Ord.Move) q.march = 0;
         q.order = (byte)Ord.Move; q.dest = dest; q.destFwd = normalizesafe(fwd, q.fwd); q.target = -1;
         q.files = clamp(files, 1, max(1, q.alive)); q.wall = (byte)(wall ? 1 : 0);
         if (wall) { q.dest.y = W.WallZ - .9f; q.files = max(q.files, (q.alive + 1) / 2); }
@@ -755,7 +766,7 @@ public partial class BattleSim : IDisposable
         [WriteOnly] public NativeArray<float> hitD;
         [WriteOnly] public NativeArray<byte> hitF;
         [WriteOnly] public NativeArray<float4> fire;
-        public float dt; public uint seed;
+        public float dt, t; public uint seed; public bool outer, palisade;
 
         public void Execute(int i)
         {
@@ -784,7 +795,7 @@ public partial class BattleSim : IDisposable
                             else if (b.state == 0 && b.team != a.team && b.onWall != 0) { float d = distance(b.pos.xz, land); if (d < fd) { fd = d; foe = j; } }
                         }
                     }
-                if (a.climb < lim) { a.climb = min(a.climb + 1.2f * dt, lim); a.phase += dt * 5f; }
+                if (a.climb < lim) { a.climb = min(a.climb + (palisade ? 1.9f : 1.2f) * dt, lim); a.phase += dt * 5f; }   // a timber palisade is quicker to get over
                 a.pos.y = a.climb;
                 if (a.climb >= W.WallTop - .05f)
                 {
@@ -816,6 +827,20 @@ public partial class BattleSim : IDisposable
             bool gWall = q.wall != 0;
             if (gWall) goal = float2(clamp(goal.x, -159f, 159f), clamp(goal.y, W.WallZ - 1f, W.WallZ + 1f));
             if (rout) { gWall = false; goal = q.horn != 0 ? q.dest : a.team == 0 ? float2(p.x, -240f) : float2(clamp(p.x, -60f, 60f), 200f); }   // relief horse breaks off the way it came
+            // gate 2, men not pegs: each keeps a loose place in the ranks, steps off a moment after the man in front,
+            // shuffles while he waits, and a shaken squad frays at the back
+            uint hh = (uint)i * 2654435761u ^ 0x9E3779B9u; float h1 = (hh & 0xffff) / 65535f, h2 = (hh >> 16) / 65535f;
+            float go = 1f;
+            if (!rout && !gWall && a.cls != (byte)Cls.Commander && q.engine == 0)
+            {
+                bool charging = q.cls == 3 && (q.order == (byte)Ord.Attack || q.order == (byte)Ord.Assault);
+                float loose = charging ? .55f : .2f;
+                goal += right * ((h1 - .5f) * q.spacing * loose * 2f) + q.fwd * ((h2 - .5f) * q.spacing * loose * 1.5f);
+                float shaken = saturate((45f - q.morale) / 45f);
+                goal += float2(sin(t * 1.3f + h1 * 20f), cos(t * 1.1f + h2 * 20f)) * shaken * .9f - q.fwd * (shaken * rank * .4f);
+                if (q.order == (byte)Ord.Idle) goal += float2(sin(t * .45f + h1 * 9f), cos(t * .38f + h2 * 9f)) * .2f;
+                if (q.order == (byte)Ord.Move) go = saturate((q.march - (rank * .16f + h1 * .35f)) / .6f);
+            }
 
             // neighbour scan: separation (3x3) + nearest enemy (engage radius)
             float er = rout || q.ride != 0 ? 0 : q.engageR; if (a.cls == 2) er = min(er, 2.5f);
@@ -874,10 +899,11 @@ public partial class BattleSim : IDisposable
                         m *= fl == 2 ? 1.6f : fl == 1 ? 1.25f : 1f;
                         if (erout) m *= 1.8f;
                         if (e.state == 1) m *= 3f; // climbing a ladder: defenceless
-                        if (a.team == 1 && a.onWall != 0) m *= 1.3f;   // holding the wall
-                        if (e.team == 1 && e.onWall != 0) m *= .7f;
+                        if (a.team == 1 && a.onWall != 0) m *= palisade ? 1.1f : 1.3f;   // holding the wall (a palisade walk is a poor one)
+                        if (e.team == 1 && e.onWall != 0) m *= palisade ? .88f : .7f;
                         if (q.aura != 0) m *= q.aura == 2 ? 1.6f : 1.15f;  // general nearby (the lord's banner: much more)
                         if (sq[e.squad].aura == 2) m *= .6f;             // men under the lord's banner stand firmer
+                        if (sq[e.squad].guard != 0) m *= .75f;           // inside the planted banner
                         if (rubble) m *= .6f;                            // fighting from the rubble
                         if (InRubble(e, lvl)) m *= 1.5f;                 // striking down at men in the rubble
                         hitT[i] = best; hitF[i] = (byte)(fl | knock);
@@ -894,7 +920,9 @@ public partial class BattleSim : IDisposable
                 wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, pass, lvl, q.gap != 0, !ladderBusy, out tele);
                 if (rout) spd *= 1.15f;
                 else if (q.order != (byte)Ord.Assault) spd = min(st.speed, q.speed * (distance(p, goal) > 2.5f ? 1.5f : 1f));
+                spd *= (.9f + .2f * h2) * max(go, distance(p, goal) > 30f ? 1f : 0f);   // a ripple from the front rank back; stragglers far behind just come
                 if (rubble) spd *= .28f;   // clambering over a slope of loose masonry
+                if (outer && a.team == 0 && abs(p.y - (W.WallZ - OuterGap)) < 1.4f && abs(p.x - W.GateX) > 6f && abs(p.x) < 152f) spd *= .22f;   // over the outer wall
             }
 
             if (a.cls == 2 && a.team == 0 && a.ammo < W.Quiver && distance(p, float2(W.SupplyX, W.SupplyZ)) < 45f) a.ammo = min(W.Quiver, a.ammo + 3f * dt); // arrow wagons
@@ -921,6 +949,7 @@ public partial class BattleSim : IDisposable
             {
                 float2 to = wp - p; float dw = length(to);
                 float2 des = fighting || dw < .05f ? float2(0) : to / dw * min(spd, dw * 2.5f);
+                if (fighting && best >= 0) { float2 toE = normalizesafe(u[best].pos.xz - p); des = toE * (sin(t * 2.2f + h1 * 6.3f) * .55f); }   // the press: shove in, give back
                 a.vel = lerp(a.vel, des, saturate(dt * 6f));
                 float2 mv = (a.vel + push * 4f) * dt; float ml = length(mv);
                 if (ml > 9.5f * dt) mv *= 9.5f * dt / ml;   // a crush can shove a man, never through a wall in one step

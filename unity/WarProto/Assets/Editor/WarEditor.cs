@@ -284,22 +284,64 @@ public static class WarEditor
                 string B(int k) => s.breakT[k] < 0 ? "-" : $"{s.breakT[k]:0}s";
                 if (mi == 0) for (int k = 0; k < 2; k++) if (s.breakT[k] >= 0) { sumBreak[k] += s.breakT[k]; nBreak[k]++; }
                 sumHot += s.hot2T; nHot++;
-                table.Add($"| {seed} | {names[mi]} | {res} | {s.time:0} | {s.LordHpFrac * 100:0}% | {B(0)} | {B(1)} | {B(2)}{(s.tunnelDone ? " (collapsed)" : "")} | {s.hot2T:0}s | {WB()} | {s.enemyLeft} | {s.lordSlashes} | {s.lordImpacts}/{s.lordKnocks}/{s.lordKills} | {(s.hornCalls > 0 ? $"{s.hornT[0]:0}s" : "-")} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.maxInKeep} | {s.GateHpFrac * 100:0}% |");
+                table.Add($"| {seed} | {names[mi]} | {res} | {s.time:0} | {s.LordHpFrac * 100:0}% | {B(0)} | {B(1)} | {B(2)}{(s.tunnelDone ? " (collapsed)" : "")} | {s.hot2T:0}s | {WB()} | {s.enemyLeft} | {s.lordSlashes} | {s.lordImpacts}/{s.lordKnocks}/{s.lordKills} | {s.champKills} ({(s.champByLord[0] ? 1 : 0) + (s.champByLord[1] ? 1 : 0) + (s.champByLord[2] ? 1 : 0)}) | {s.rallies}/{s.flags} | {(s.hornCalls > 0 ? $"{s.hornT[0]:0}s" : "-")} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.maxInKeep} | {s.GateHpFrac * 100:0}% |");
                 s.Dispose();
             }
         }
         var head = new List<string>
         {
-            $"# Gate 1c (lord banner) bot check  seeds={seeds}  battle={BattleSim.LordTime:0}s",
+            $"# Gate 2 (lord banner) bot check  seeds={seeds}  battle={BattleSim.LordTime:0}s",
             $"defender wins: no input {wins[0]}/{runs[0]}, stays at the gate {wins[1]}/{runs[1]}, rides to the worst threat {wins[2]}/{runs[2]}",
             $"of those, all three waves broken before dawn: no input {repel[0]}, stays at the gate {repel[1]}, rides to the worst threat {repel[2]}",
             $"unattended (no input): gate broke at avg {(nBreak[0] > 0 ? sumBreak[0] / nBreak[0] : -1):0}s (ram starts at 4 s), east broke at avg {(nBreak[1] > 0 ? sumBreak[1] / nBreak[1] : -1):0}s (ladders start ~10 s); tunnel opens at {BattleSim.TunnelStart + BattleSim.TunnelDig:0}s by design",
             $"two or more threats past half way after 2:00: avg {(nHot > 0 ? sumHot / nHot : 0):0} s per battle",
             "",
-            "| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | waves broken at (s) | enemies left | sword cuts | charges hit/knocked/killed | horn | attackers | defenders | max in keep | gate hp |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | waves broken at (s) | enemies left | sword cuts | charges hit/knocked/killed | champions down (by lord) | war cries/banners | horn | attackers | defenders | max in keep | gate hp |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         };
         head.AddRange(table);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+        File.WriteAllLines(outPath, head);
+        foreach (var l in head) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    // Gate 2 campaign check: the roaming lord through five nights, once building nothing (recruits and repairs only)
+    // and once building up the castle. Building should be what carries the late nights.
+    public static void LordCampaignTest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seeds = int.Parse(Arg("-warSeeds", "6"), inv);
+        string outPath = Arg("-warOut", "lord_campaign_test.txt");
+        var rows = new List<string>(); int[] full = new int[2]; float[] nightsSum = new float[2];
+        for (int b = 0; b < 2; b++)
+            for (uint seed = 1; seed <= seeds; seed++)
+            {
+                var c = LordCampaign.New(); var res = new List<string>(); var built = new List<string>();
+                while (!c.Over)
+                {
+                    int night = c.battle;
+                    var s = new BattleSim { lordMode = true, botHorn = false };
+                    s.Build(1f, seed * 10u + (uint)night, c);
+                    while (s.outcome == 0 && s.time < 330f) { s.LordBot(2); s.Step(.05f); }
+                    res.Add(s.outcome == 1 ? (s.repelledAll ? "W" : "D") : "L");
+                    LordCampaign.AfterNight(c, s); s.Dispose();
+                    if (!c.Over) foreach (var d in LordCampaign.BotDay(c, b == 1)) if (d.StartsWith("build")) built.Add($"n{night}:{d.Substring(6)}");
+                }
+                int survived = 0; foreach (var r in res) if (r != "L") survived++;
+                nightsSum[b] += survived; if (survived == LordCampaign.Nights) full[b]++;
+                rows.Add($"| {(b == 1 ? "builds" : "builds nothing")} | {seed} | {string.Join(" ", res)} | {survived}/{LordCampaign.Nights} | {c.gold} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} | {LordCampaign.Missing(c)} | {string.Join(", ", built)} |");
+            }
+        var head = new List<string>
+        {
+            $"# Gate 2 campaign check: roaming lord bot, {LordCampaign.Nights} nights, seeds={seeds}",
+            $"survived all five nights: builds nothing {full[0]}/{seeds} (avg {nightsSum[0] / seeds:0.0} nights), builds {full[1]}/{seeds} (avg {nightsSum[1] / seeds:0.0} nights)",
+            "nights: W all three waves broken, D held to dawn, L fell (the campaign ends)",
+            "",
+            "| policy | seed | nights | survived | gold left | walls | men missing | built |",
+            "|---|---|---|---|---|---|---|---|"
+        };
+        head.AddRange(rows);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
         File.WriteAllLines(outPath, head);
         foreach (var l in head) Debug.Log("[War] " + l);

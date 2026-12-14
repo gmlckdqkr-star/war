@@ -48,12 +48,19 @@ public partial class BattleView
             for (int r = 0; r < 5; r++) wallBlk[col, r].SetActive(r < rows);
             if (merlon[col] != null) merlon[col].SetActive(rows == 5);
         }
-        for (int k = 0; k < Campaign.TowerX.Length; k++)
+        var txs = Campaign.TowersOf(c);
+        for (int k = 0; k < txs.Length; k++)
         {
             if (!c.tower[k] || towerObj[k] != null) continue;
+            if (HasArt && Art("Tower") != null)
+            {   // the round tower model, a little smaller than the corner towers
+                var g = new GameObject("CampaignTower"); g.transform.position = new Vector3(txs[k], 0, W.WallZ); g.transform.localScale = Vector3.one * .82f;
+                g.AddComponent<MeshFilter>().sharedMesh = Art("Tower"); g.AddComponent<MeshRenderer>().sharedMaterial = ArtMat(Color.white);
+                towerObj[k] = g; continue;
+            }
             var mat = FindBlockMat();
             var t = GameObject.CreatePrimitive(PrimitiveType.Cylinder); t.name = "CampaignTower";
-            t.transform.position = new Vector3(Campaign.TowerX[k], 6.6f, W.WallZ); t.transform.localScale = new Vector3(7f, 6.6f, 7f);
+            t.transform.position = new Vector3(txs[k], 6.6f, W.WallZ); t.transform.localScale = new Vector3(7f, 6.6f, 7f);
             t.GetComponent<MeshRenderer>().sharedMaterial = mat;
             var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder); cap.transform.SetParent(t.transform, false);
             cap.transform.localPosition = new Vector3(0, 1.02f, 0); cap.transform.localScale = new Vector3(1.12f, .04f, 1.12f);

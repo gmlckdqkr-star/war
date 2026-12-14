@@ -27,3 +27,21 @@ What carries over between battles:
 The relief horse (the horn) is refilled for each battle.
 
 Squad and class rules (HP multiplier, recruit and upgrade costs, maximum levels) sit behind `ICampaignArmy` (`Campaign.Army`). The class/commander module on the other branch can replace `GreyboxArmy` without changing this format.
+
+## Gate 2: the lord's five nights (`mode = 1`)
+
+Saved in `lordcampaign.json` in the same folder (the stage-8 `campaign.json` is not touched). Same `CampaignState`, `version = 1`, with these extra fields:
+
+| field | type | meaning |
+|---|---|---|
+| `mode` | int | 0 stage-8 campaign, 1 the lord's five nights. A `lordcampaign.json` with another mode is ignored. |
+| `battle` | int 1..6 | the next night (6 = all five survived). |
+| `wallStage` | int 0..2 | 0 timber palisade (30 % wall HP, 50 % gate HP, quicker to climb, weaker to fight from), 1 stone wall, 2 stone wall + an outer curtain 14 m out that slows attackers. |
+| `tower[3]` | bool | in mode 1 the towers stand at x = 48 (gate), 92 (east ladders), −104 (west tunnel). Each adds a 25-archer squad. |
+| `barracks`, `smithy`, `infirmary` | int 0/1 | barracks: recruits cost 1 gold and 25 men join free each morning. Smithy: armour upgrades. Infirmary: half the fallen come back. |
+| `perks[]` | int | lord perks taken (`BattleSim.PerkName`). |
+| `offer[3]` | int | the perks on offer this day; empty once one is taken. |
+| `posted[]`, `postX[]`, `postZ[]` | bool, float | where the player set each garrison squad in the day (index as `squads[]`). Unposted squads muster where they always do. |
+| `lastKills`, `lastIncome`, `lastFallen`, `lastBack`, `champsByLord` | int | the last night's report; champions cut down by the lord over the campaign. |
+
+What carries over between nights in mode 1: walls mend 30 % of the missing HP for free, the gate 40 % (a broken gate comes back at 30 %). Income each morning: 260 + 40 × night + kills / 3, +150 if all three waves broke, +60 per champion the lord cut down himself.
