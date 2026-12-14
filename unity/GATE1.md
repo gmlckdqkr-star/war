@@ -81,3 +81,46 @@ Limits, stated plainly:
 - Bot check: `Unity.exe -batchmode -nographics -projectPath unity/WarProto -executeMethod WarEditor.LordTest -warSeeds 10 -warOut gate1_bottest.txt`
 - Scene: `-executeMethod WarEditor.SetupLordScene`. The Editor menu "War/Setup Lord Banner Scene" does the same.
 - Video: `WarProto.exe -screen-width 540 -screen-height 960 -warSeed 2 -warDemo record -warFF 95 -warRecord <dir>`
+
+# Gate 1b: controls and feel (after the first phone test)
+
+Player feedback: the camera and the controls felt disconnected, it needed first person, riding felt poor, and giving squad orders was awkward.
+
+## Riding
+- **Reins, not a direction:** the left stick's up/down is speed (up = ride on, down = pull up hard), sideways is turning.
+  - Turning is fast standing still (3.4 rad/s) and wide at a gallop (1.0 rad/s).
+  - A dead zone and a soft curve make small thumb moves gentle.
+- **The camera is always behind the horse's head.** The right thumb only glances (±110°). Let go and the view returns in about 0.4 s. Glancing never changes where the horse goes.
+- **Faster:** standstill to gallop in about 1.4 s (6.5 m/s²). Running into a crowd slows the horse and shakes the view.
+
+## First person (default; VIEW button switches to third)
+- From the lord's eyes you see the horse's neck and ears, and the banner lance in the right hand with its pennant at the tip. The lance is levelled during a charge.
+- The view bobs with the gallop (small) and leans into turns (up to 8°). It lurches forward on a charge.
+- FOV goes from 60° standing to 75° at a gallop.
+- Wind streaks run out from the vanishing point, and dirt flies off the hooves.
+- The phone vibrates only when a charge lands (Android/iOS).
+
+## Squad orders
+- The small banner taps are gone. There is a **card row along the bottom**, one card per squad: type, men, distance from the lord, and state (following / holding / fighting / RUNNING).
+- **Tap a card:** three big buttons appear right above it: FOLLOW, HOLD HERE (where the lord is), ATTACK (nearest enemy ahead).
+- **Move a squad to another spot** in either of two ways:
+  - with a card open, tap the minimap;
+  - drag a card onto the minimap.
+- **ALL FOLLOW:** every free squad within 70 m rides with the banner.
+- **Confirmation:** the card flashes, and an arrow over the squad plus a short dotted line to its destination show for 1.8 s.
+- **Button sizes:** buttons are at least about 9 mm (cards 10 mm, order buttons 11 mm, CHARGE 20 mm) from the phone's DPI. The stick area stops above the card row and the order buttons.
+
+## Regression check (`gate1b_bottest.txt`, 10 seeds)
+| bot | defender wins (1b) | gate 1 |
+|---|---|---|
+| no input | 0/10 | 0/10 |
+| stays at the gate | 0/10 | 1/10 |
+| rides to the worst threat | 10/10 | 10/10 |
+
+The bots still steer by direction. Only the faster acceleration reaches them.
+
+## Video
+`media/gate1b_30s.mp4`: first person, 540×960, 30 s.
+- Seed 2, from 1:33: galloping, turning and a charge at the east wall.
+- Then a squad card is tapped, FOLLOW is pressed, and ALL FOLLOW is pressed. The touches show as white dots.
+- The roaming bot drives the horse, and its stick is drawn from its turn and speed.

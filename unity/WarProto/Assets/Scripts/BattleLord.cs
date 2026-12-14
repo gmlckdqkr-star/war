@@ -16,7 +16,9 @@ public partial class BattleSim
     const byte SpGate = 1, SpTunnel = 2, SpTower = 3, SpGuard = 4, SpLord = 5, SpEast = 6;
 
     public int lordU = -1, guardSq = -1, lordSq = -1;
-    public float2 lordIn;            // stick, world space, length <= 1
+    public float2 lordIn;            // bots: where to ride, world space, length <= 1
+    public bool lordTank;            // the player: stick left/right turns the horse, up/down is the reins (gate 1b)
+    public float lordTurn, lordThrottle, lordYawRate; public int lordBump;
     public bool lordChargeReq;       // charge button
     public float lordYaw, lordSpeed, chargeT, chargeCd;
     public int chargeId, lordImpacts, lordKills, lordKnocks;
@@ -31,6 +33,7 @@ public partial class BattleSim
     public readonly List<(int i, float3 dir, float t)> knocks = new List<(int, float3, float)>();   // the view throws these men
     int[] chargeHit; bool[] atGate, follow; float2[] home; Random lrng;
     public const float LordFear = 5f;
+    public bool guardHold;
 
     // threats: 0 gate (ram), 1 east wall (siege tower + ladders), 2 west wall (tunnel, from 3:00)
     public static readonly string[] ThreatName = { "GATE", "EAST", "WEST" };
@@ -122,14 +125,23 @@ public partial class BattleSim
         if (lordChargeReq) { lordChargeReq = false; if (chargeCd <= 0 && outcome == 0) { chargeT = ChargeDur; chargeCd = ChargeCd; chargeId++; lordSpeed = max(lordSpeed, 6f); GuardCharge(); } }
         float inMag = min(1f, length(lordIn));
         float target = chargeT > 0 ? LordChargeSpeed : inMag * LordMax;
-        if (inMag > .15f)
+        float yaw0 = lordYaw;
+        if (lordTank)
+        {   // reins: up urges him on, down pulls him up; the stick sideways turns him, fast on the spot, wide at a gallop
+            inMag = max(0, lordThrottle);
+            target = chargeT > 0 ? LordChargeSpeed : inMag * LordMax;
+            float rate = chargeT > 0 ? 1.0f : lerp(3.4f, 1.0f, saturate(lordSpeed / LordMax));
+            lordYaw += clamp(lordTurn, -1f, 1f) * rate * dt;
+            if (lordThrottle < -.2f) inMag = 0;
+        }
+        else if (inMag > .15f)
         {
             float want = atan2(lordIn.x, lordIn.y), dA = Delta(lordYaw, want);
             float rate = chargeT > 0 ? 1.2f : lerp(4.5f, 1.9f, saturate(lordSpeed / LordMax));   // a galloping horse turns wide
             lordYaw += clamp(dA, -rate * dt, rate * dt);
             if (abs(dA) > 1.9f && chargeT <= 0) target = min(target, 2.5f);                        // hauling round: rein in
         }
-        float acc = target > lordSpeed ? (chargeT > 0 ? 18f : 5f) : (inMag < .15f ? 7f : 10f);
+        float acc = target > lordSpeed ? (chargeT > 0 ? 18f : 6.5f) : (lordTank && lordThrottle < -.2f ? 14f : inMag < .15f ? 7f : 10f);   // 0 -> gallop in about 1.4 s
         lordSpeed = lordSpeed < target ? min(target, lordSpeed + acc * dt) : max(target, lordSpeed - acc * dt);
         float2 f = LordFwd, p = a.pos.xz, np = p + f * lordSpeed * dt;
         if (W.Blocked(np, 1, 0, lvl, gateOpen))
@@ -140,7 +152,8 @@ public partial class BattleSim
         }
         if (chargeT > 0) ChargeHits(np, f);
         else if (lordSpeed > 5.5f) Trample(np, f);   // at a gallop he rides men down
-        else { int crowd = Ahead(np, f, 2.2f, .3f); if (crowd > 0) lordSpeed = min(lordSpeed, max(1.2f, 5.5f - crowd * 1.2f)); }   // a press of men stops a walking horse
+        else { int crowd = Ahead(np, f, 2.2f, .3f); if (crowd > 0) { float ns = min(lordSpeed, max(1.2f, 5.5f - crowd * 1.2f)); if (ns < lordSpeed - .4f) lordBump++; lordSpeed = ns; } }   // a press of men stops a walking horse
+        lordYawRate = Delta(yaw0, lordYaw) / max(dt, 1e-4f);
         chargeT = max(0, chargeT - dt);
         a.pos = float3(np.x, W.Height(np.x, np.y), np.y); a.yaw = lordYaw; a.vel = f * lordSpeed; a.onWall = 0; a.climb = 0;
         u[lordU] = a;
@@ -216,10 +229,33 @@ public partial class BattleSim
     {
         if (lordU < 0 || s < 0 || sq[s].team != 1 || sq[s].alive == 0 || sq[s].wall != 0) return;
         follow[s] = cmd == 0;
+        if (s == guardSq) guardHold = cmd == 1;
         if (cmd == 1) { OrderMove(s, LordPos, LordFwd, sq[s].files, false); home[s] = LordPos; }
         if (cmd == 2) { int t = NearestSquad(0, LordPos + LordFwd * 10f, r => r.cy < 5f && r.alive > 0, 70f); if (t >= 0) OrderAttack(s, t); }
     }
     public bool Following(int s) => follow != null && follow[s];
+    // hold at a point picked on the minimap (or where a card was dropped)
+    public void LordOrderAt(int s, float2 p)
+    {
+        if (lordU < 0 || s < 0 || sq[s].team != 1 || sq[s].alive == 0 || sq[s].wall != 0) return;
+        p = float2(clamp(p.x, -150f, 150f), clamp(p.y, W.WallZ + 4f, 236f));   // inside the walls
+        follow[s] = false; home[s] = p; if (s == guardSq) guardHold = true;
+        OrderMove(s, p, normalizesafe(p - sq[s].centroid, float2(0, -1)), sq[s].files, false);
+    }
+    // every free squad within 70 m rides with the banner
+    public int LordFollowAll()
+    {
+        int n = 0; guardHold = false;
+        for (int s = 0; s < S; s++)
+        {
+            var q = sq[s];
+            if (q.team != 1 || q.alive == 0 || q.wall != 0 || q.horn != 0 || s == lordSq || s == guardSq || q.order == (byte)Ord.Rout) continue;
+            if (distance(q.centroid, LordPos) > 70f) continue;
+            follow[s] = true; n++;
+        }
+        return n;
+    }
+    public bool OrderSquadOk(int s) => s >= 0 && sq[s].team == 1 && sq[s].alive > 0 && sq[s].wall == 0 && sq[s].horn == 0 && s != lordSq;
 
     // the relief horse, once: from the gate nearest to where the lord is looking, charging that way
     public bool LordHorn(float2 aim)
@@ -235,7 +271,7 @@ public partial class BattleSim
         if (lordU < 0) return;
         float2 lp = LordPos;
         // the knights ride with the banner and set on whatever comes near it
-        if (guardSq >= 0 && sq[guardSq].alive > 0 && sq[guardSq].order != (byte)Ord.Rout)
+        if (guardSq >= 0 && !guardHold && sq[guardSq].alive > 0 && sq[guardSq].order != (byte)Ord.Rout)
         {
             var g = sq[guardSq];
             int t = NearestSquad(0, lp, r => r.cy < 5f && r.alive > 0, 16f);
@@ -259,7 +295,7 @@ public partial class BattleSim
         for (int s = 0; s < S; s++)
         {
             var q = sq[s];
-            if (q.team != 1 || q.alive == 0 || q.wall != 0 || q.horn != 0 || s == guardSq || s == lordSq || follow[s] || q.order == (byte)Ord.Rout) continue;
+            if (q.team != 1 || q.alive == 0 || q.wall != 0 || q.horn != 0 || (s == guardSq && !guardHold) || s == lordSq || follow[s] || q.order == (byte)Ord.Rout) continue;
             float2 hp0 = home[s];
             int t = NearestSquad(0, hp0, r => r.cy < 5f && r.alive > 0 && r.centroid.y > W.WallZ - 2f, 32f);
             if (t >= 0) { if (q.order != (byte)Ord.Attack || q.target != t) OrderAttack(s, t); }
