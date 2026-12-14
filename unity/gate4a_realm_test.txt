@@ -1,0 +1,63 @@
+# Gate 3 realm check: 10 waves, seeds=10. Each wave: a real-time preparation (raiders at the works) then the wave from the lord.
+waves: W all three parts broken, D held to the end, L fell (the chapter ends: Ll the lord fell, Lk the keep was taken). On wave 10: + the dragon was brought down, - it was not.
+
+| policy | won the chapter (10/10) | waves held (avg) | produced (avg) | stolen by raiders (avg) | seconds a work was plundered (avg) | works burnt out (avg) |
+|---|---|---|---|---|---|---|
+| no input | 0/10 | 1.0 | 257 | 424 | 217 | 2.0 |
+| builds, lord idle | 0/10 | 2.9 | 1488 | 531 | 433 | 4.8 |
+| good bot | 10/10 | 10.0 | 11301 | 269 | 48 | 0.0 |
+| good bot, first troops only | 3/10 | 9.3 | 11264 | 262 | 47 | 0.0 |
+| good bot, raiders let be | 0/10 | 3.1 | 1503 | 365 | 476 | 5.2 |
+
+| policy | seed | waves | held | produced | stolen | plundered s | burnt | bands beaten | gold/food/wood/stone left | castle | squads (* knights, ^ in the yard) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| no input | 1 | W Lk | 1/10 | 257 | 423 | 217 | 2 | 0/2 | 831/76/178/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 2 | W Lk | 1/10 | 257 | 425 | 217 | 2 | 0/2 | 828/75/177/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 3 | W Lk | 1/10 | 257 | 424 | 217 | 2 | 0/2 | 828/75/178/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 4 | W Lk | 1/10 | 257 | 425 | 217 | 2 | 0/2 | 830/75/177/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 5 | W Lk | 1/10 | 257 | 425 | 217 | 2 | 0/2 | 834/75/177/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 6 | W Lk | 1/10 | 257 | 424 | 217 | 2 | 0/2 | 829/75/178/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 7 | W Lk | 1/10 | 257 | 424 | 217 | 2 | 0/2 | 830/76/177/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 8 | W Lk | 1/10 | 257 | 425 | 217 | 2 | 0/2 | 829/75/177/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 9 | W Lk | 1/10 | 257 | 424 | 217 | 2 | 0/2 | 829/75/178/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| no input | 10 | W Lk | 1/10 | 257 | 425 | 217 | 2 | 0/2 | 832/75/177/120 | palisade B0 S0 hero0 works2 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 1 | W W W Lk | 3/10 | 1514 | 562 | 446 | 5 | 0/6 | 668/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 2 | W W Ll | 2/10 | 1249 | 247 | 317 | 3 | 0/4 | 411/1/0/40 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 3 | W W W Lk | 3/10 | 1514 | 563 | 446 | 5 | 0/6 | 656/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 4 | W W W Lk | 3/10 | 1514 | 563 | 446 | 5 | 0/6 | 717/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 5 | W W W Lk | 3/10 | 1514 | 562 | 446 | 5 | 0/6 | 715/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 6 | W W W Lk | 3/10 | 1514 | 563 | 446 | 5 | 0/6 | 597/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 7 | W W W Lk | 3/10 | 1514 | 562 | 446 | 5 | 0/6 | 711/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 8 | W W W Lk | 3/10 | 1514 | 563 | 446 | 5 | 0/6 | 674/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 9 | W W W Lk | 3/10 | 1514 | 562 | 446 | 5 | 0/6 | 682/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| builds, lord idle | 10 | W W W Lk | 3/10 | 1514 | 563 | 446 | 5 | 0/6 | 606/0/0/190 | palisade B0 S0 hero0 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot | 1 | W W W W W W W W W W+ | 10/10 | 12586 | 245 | 42 | 0 | 25/25 | 584/1315/84/1244 | stone + outer B2 S2 hero3 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 2 | W W W W W W W W W W+ | 10/10 | 10201 | 291 | 53 | 0 | 25/25 | 563/616/61/416 | stone + outer B2 S2 hero2 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 3 | W W W W W W W W W W+ | 10/10 | 10201 | 294 | 53 | 0 | 25/25 | 798/412/59/415 | stone + outer B2 S2 hero2 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 4 | W W W W W W W W W W+ | 10/10 | 12449 | 249 | 43 | 0 | 25/25 | 702/1300/75/1247 | stone + outer B2 S2 hero3 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 5 | W W W W W W W W W W+ | 10/10 | 10200 | 296 | 54 | 0 | 25/25 | 641/646/58/412 | stone + outer B2 S2 hero2 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 6 | W W W W W W W W W W+ | 10/10 | 12590 | 238 | 41 | 0 | 25/25 | 683/1372/89/1252 | stone + outer B2 S2 hero4 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 7 | W W W W W W W W W W+ | 10/10 | 10203 | 288 | 52 | 0 | 25/25 | 589/616/69/413 | stone + outer B2 S2 hero2 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 8 | W W W W W W W W W W+ | 10/10 | 10988 | 287 | 52 | 0 | 25/25 | 703/586/68/568 | stone + outer B2 S2 hero2 works8 far4 watch3 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 9 | W W W W W W W W W W+ | 10/10 | 10994 | 268 | 49 | 0 | 25/25 | 708/562/83/580 | stone + outer B2 S2 hero2 works8 far4 watch3 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot | 10 | W W W W W W W W W W+ | 10/10 | 12593 | 229 | 39 | 0 | 25/25 | 790/970/98/1256 | stone + outer B2 S2 hero3 works8 far4 watch0 | Crossbow^ Longbow Crossbow Pike Sword Pike Spear Ballista Oil Ballista Crossbow Cavalry* |
+| good bot, first troops only | 1 | W W W W W W W W W Lk- | 9/10 | 12588 | 239 | 41 | 0 | 25/25 | 764/772/93/1244 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 2 | W W W W W W W W W W- | 10/10 | 10199 | 299 | 54 | 0 | 25/25 | 699/385/50/116 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 3 | W W W W W W W W W W- | 10/10 | 10977 | 331 | 60 | 0 | 25/25 | 733/577/103/657 | stone + outer B2 S2 hero4 works8 far4 watch3 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 4 | W W W W W W W W W Lk+ | 9/10 | 12454 | 238 | 41 | 0 | 25/25 | 686/817/91/1249 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 5 | W W W W W W W W W W- | 10/10 | 10200 | 296 | 54 | 0 | 25/25 | 626/679/64/106 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 6 | W W W W W W W W W Lk+ | 9/10 | 12592 | 231 | 40 | 0 | 25/25 | 512/871/98/1252 | stone + outer B2 S2 hero5 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 7 | W W W W W W W W W Lk+ | 9/10 | 10203 | 287 | 52 | 0 | 25/25 | 584/388/71/113 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 8 | W W W W W W W W W Lk+ | 9/10 | 10206 | 282 | 51 | 0 | 25/25 | 490/601/83/107 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 9 | W W W W W W W W W Lk+ | 9/10 | 10626 | 182 | 34 | 0 | 25/25 | 625/517/99/686 | stone + outer B2 S2 hero4 works8 far4 watch4 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, first troops only | 10 | W W W W W W W W W Lk+ | 9/10 | 12592 | 230 | 40 | 0 | 25/25 | 800/640/99/1253 | stone + outer B2 S2 hero4 works8 far4 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Archer Militia Archer Militia Cavalry* |
+| good bot, raiders let be | 1 | W W Ll | 2/10 | 1249 | 119 | 317 | 3 | 0/4 | 206/490/0/215 | stone B0 S0 hero2 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 2 | W W Ll | 2/10 | 1249 | 119 | 317 | 3 | 0/4 | 215/481/0/215 | stone B0 S0 hero2 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 3 | W W W W W Ll | 5/10 | 1918 | 851 | 763 | 9 | 0/11 | 388/2/0/252 | stone B0 S0 hero2 works4 far0 watch0 | Crossbow^ Archer Crossbow Spear Sword Spear Militia Cavalry* |
+| good bot, raiders let be | 4 | W W Ll | 2/10 | 1249 | 119 | 317 | 3 | 0/4 | 210/409/0/215 | stone B0 S0 hero2 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 5 | W W Lk | 2/10 | 1249 | 119 | 317 | 3 | 0/4 | 222/121/0/410 | palisade B0 S0 hero2 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 6 | W W Ll | 2/10 | 1249 | 119 | 317 | 3 | 0/4 | 214/400/0/215 | stone B0 S0 hero2 works4 far0 watch0 | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 7 | W W W W W Ll | 5/10 | 1918 | 851 | 763 | 9 | 0/11 | 406/2/0/252 | stone B0 S0 hero2 works4 far0 watch0 | Crossbow^ Archer Crossbow Spear Sword Spear Militia Cavalry* |
+| good bot, raiders let be | 8 | W W W Lk | 3/10 | 1514 | 250 | 446 | 5 | 0/6 | 264/90/0/235 | stone B0 S0 hero2 works4 far0 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 9 | W W W Ll | 3/10 | 1514 | 251 | 446 | 5 | 0/6 | 228/44/0/235 | stone B0 S0 hero2 works4 far0 watch0 | Archer^ Archer Hunter Militia Militia Militia Militia Cavalry* |
+| good bot, raiders let be | 10 | W W W W W Ll | 5/10 | 1918 | 851 | 763 | 9 | 0/11 | 273/2/0/252 | stone B0 S0 hero2 works4 far0 watch0 | Crossbow^ Archer Crossbow Spear Sword Spear Militia Cavalry* |

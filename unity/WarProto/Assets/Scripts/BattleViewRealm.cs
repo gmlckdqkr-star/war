@@ -36,7 +36,7 @@ public partial class BattleView
         Begin(camp); LordSetup();
         CastleDress(realmPrepView);
         if (!realmPrepView) { day = false; return; }
-        day = true; TacToggle(true); tacK = 1f; daySite = -1; tacNoSlow = true;
+        day = true; TacToggle(true); tacPivot = tacPv = float3(0, 0, 25f); tacDist = tacDv = 380f; tacK = 1f;   // gate 4a: back far enough to see the castle and the far plots (240-260 m out) at once daySite = -1; tacNoSlow = true;
         prepSquads = (CampaignSquad[])camp.squads.Clone(); prepSimT = 0; prepSaveT = 0;
         if (camp.prepLeft < 0) camp.prepLeft = Realm.PrepTime(camp.battle);
         dayStage = camp.Over ? 3 : realmReport && camp.results.Count > 0 ? 0 : camp.offer != null && camp.offer.Length > 0 ? 1 : 2;

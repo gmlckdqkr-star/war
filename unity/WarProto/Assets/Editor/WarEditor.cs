@@ -398,7 +398,7 @@ public static class WarEditor
                 wavesSum += held; if (held == Realm.Waves) full++;
                 prodSum += produced; stolenSum += c.stolen; burntSum += c.burnt; plunderSum += plunderSec; endRes += c.gold + c.food + c.wood + c.stone;
                 var mix = new List<string>(); foreach (var g in c.squads) mix.Add(((Tp)g.typ).ToString() + (g.guard ? "*" : g.yard ? "^" : ""));
-                rows.Add($"| {pol[b]} | {seed} | {string.Join(" ", res)} | {held}/{Realm.Waves} | {produced} | {c.stolen} | {plunderSec:0} | {c.burnt} | {c.raidsBeaten}/{c.raidsTotal} | {c.gold}/{c.food}/{c.wood}/{c.stone} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} B{c.barracks} S{c.smithy} hero{c.heroLvl} | {string.Join(" ", mix)} |");
+                rows.Add($"| {pol[b]} | {seed} | {string.Join(" ", res)} | {held}/{Realm.Waves} | {produced} | {c.stolen} | {plunderSec:0} | {c.burnt} | {c.raidsBeaten}/{c.raidsTotal} | {c.gold}/{c.food}/{c.wood}/{c.stone} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} B{c.barracks} S{c.smithy} hero{c.heroLvl} works{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => c.prod[k] > 0)} far{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => Realm.Ring(k) == 2 && c.prod[k] > 0)} watch{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => c.watch[k])} | {string.Join(" ", mix)} |");
             }
             sum.Add($"| {pol[b]} | {full}/{seeds} | {wavesSum / seeds:0.0} | {prodSum / seeds:0} | {stolenSum / seeds:0} | {plunderSum / seeds:0} | {burntSum / seeds:0.0} |");
         }
