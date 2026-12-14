@@ -1,0 +1,16 @@
+# Gate 3 counter table: seeds=5, one wave each, the good lord bot unless noted
+
+| enemy | counter | held | our fallen (avg) | per seed |
+|---|---|---|---|---|
+| orc horde (wave 2) | without | 5/5 | 7 | orcs killed 528 · orcs killed 528 · orcs killed 528 · orcs killed 528 · orcs killed 528 |
+| orc horde (wave 2) | pikemen at the gate | 5/5 | 3 | orcs killed 528 · orcs killed 528 · orcs killed 528 · orcs killed 529 · orcs killed 528 |
+| trolls (wave 8) | without | 5/5 | 112 | trolls down 9, troll dmg to gate/wall 2648 · trolls down 9, troll dmg to gate/wall 1445 · trolls down 9, troll dmg to gate/wall 2920 · trolls down 9, troll dmg to gate/wall 3115 · trolls down 9, troll dmg to gate/wall 2771 |
+| trolls (wave 8) | two ballistae | 5/5 | 104 | trolls down 9, troll dmg to gate/wall 2869 · trolls down 9, troll dmg to gate/wall 2457 · trolls down 9, troll dmg to gate/wall 2027 · trolls down 9, troll dmg to gate/wall 1101 · trolls down 9, troll dmg to gate/wall 2610 |
+| the dead (wave 6) | without | 5/5 | 34 | rose again 118, burnt for good 0 · rose again 109, burnt for good 0 · rose again 143, burnt for good 0 · rose again 152, burnt for good 0 · rose again 156, burnt for good 0 |
+| the dead (wave 6) | boiling oil | 5/5 | 43 | rose again 163, burnt for good 0 · rose again 135, burnt for good 0 · rose again 130, burnt for good 0 · rose again 132, burnt for good 0 · rose again 142, burnt for good 0 |
+| harpies (wave 9) | without | 5/5 | 170 | harpies killed 96 · harpies killed 96 · harpies killed 96 · harpies killed 96 · harpies killed 96 |
+| harpies (wave 9) | bowmen in the yard | 5/5 | 215 | harpies killed 96 · harpies killed 96 · harpies killed 96 · harpies killed 96 · harpies killed 96 |
+| goblin bombers (wave 8) | without | 4/5 | 281 | bombs at the wall 23, wall HP blown 2080 · bombs at the wall 0, wall HP blown 0 · bombs at the wall 8, wall HP blown 1300 · bombs at the wall 19, wall HP blown 1820 · bombs at the wall 0, wall HP blown 0 |
+| goblin bombers (wave 8) | the lord rides them down | 5/5 | 112 | bombs at the wall 0, wall HP blown 0 · bombs at the wall 0, wall HP blown 0 · bombs at the wall 0, wall HP blown 0 · bombs at the wall 0, wall HP blown 0 · bombs at the wall 0, wall HP blown 0 |
+| the dragon (wave 10) | without | 0/5 | 422 | dragon HP 67%  breaths 16 · dragon HP 97%  breaths 15 · dragon HP 83%  breaths 13 · dragon HP 90%  breaths 12 · dragon HP 46%  breaths 11 |
+| the dragon (wave 10) | crossbows + ballistae | 3/5 | 304 | dragon HP 0% DOWN breaths 5 · dragon HP 0% DOWN breaths 5 · dragon HP 0% DOWN breaths 5 · dragon HP 0% DOWN breaths 5 · dragon HP 0% DOWN breaths 6 |

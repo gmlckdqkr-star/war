@@ -57,7 +57,7 @@ public partial class BattleView
         yield return Wait(2.5f);
         yield return Finger(RideR.center); DayPress(RideR.center);
         lordBot = 2;
-        yield return Wait(11f);
+        yield return Wait(12f);
         // ---- back above: the timer runs out ----
         lordBot = -1; sim.lordIn = 0; TacToggle(true); tacK = 1f;
         tacPivot = float3(10, 0, 160); tacDist = 230f;
@@ -71,15 +71,15 @@ public partial class BattleView
         recPause = true;
         while (sim.outcome == 0 && sim.breaths == 0 && sim.time < 120f) { for (int k = 0; k < 10; k++) { sim.LordBot(2); sim.Step(.05f); } yield return null; }
         yield return null; recPause = false;
-        lookId = -98;
+        lookId = -98; lordBot = -1; sim.lordIn = 0;   // he reins in and looks up
         float until = Time.time + 16f;
         while (Time.time < until && (recFrame < 1800 || recDir == ""))
         {
             if (sim.dragonU >= 0)
             {
                 float2 d = sim.u[sim.dragonU].pos.xz - sim.LordPos;
-                float want = degrees(atan2(d.x, d.y)) - degrees(sim.lordYaw);
-                lookYaw = Mathf.LerpAngle(lookYaw, Mathf.DeltaAngle(0, want), .08f); lookPitch = lerp(lookPitch, -14f, .05f);
+                float want = degrees(atan2(d.x, d.y)) - camYaw, elev = degrees(atan2(sim.u[sim.dragonU].pos.y - 3f, max(1f, length(d))));
+                lookYaw = Mathf.LerpAngle(lookYaw, Mathf.DeltaAngle(0, want), .08f); lookPitch = lerp(lookPitch, max(-42f, -elev - 9f + 6f), .06f);
             }
             yield return null;
         }

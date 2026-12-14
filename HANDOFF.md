@@ -40,7 +40,7 @@
 | 단일 전투 회귀(관문 1~2) | `... -executeMethod WarEditor.LordTest -warSeeds 10 -warModes 012 -warOut unity/x.txt` |
 | 윈도우 빌드 | `$U -batchmode -projectPath unity/WarProto -executeMethod WarEditor.BuildWindows -logFile b.log` → `unity/WarProto/Build/Win/WarProto.exe` |
 | 안드로이드 빌드 | `... -executeMethod WarEditor.BuildAndroid` → `unity/WarProto/Build/Android/WarProto.apk` |
-| fps(드래곤 10웨이브) | `WarProto.exe -warDemo lordfps -warWave 10 -warFF 75 -warOut fps.txt -screen-width 1280 -screen-height 720 -screen-fullscreen 0` |
+| fps(드래곤 10웨이브) | `WarProto.exe -warDemo lordfps -warWave 10 -warFF 66 -warOut fps.txt -screen-width 1280 -screen-height 720 -screen-fullscreen 0` |
 | 60초 영상 프레임 | `WarProto.exe -warDemo gate3 -warRecord <폴더> -screen-width 1600 -screen-height 720 -screen-fullscreen 0` → `ffmpeg -framerate 30 -i <폴더>/f%04d.jpg -frames:v 1800 -c:v libx264 -crf 24 -pix_fmt yuv420p media/gate3_60s.mp4` |
 | 한글 글꼴 다시 만들기(Loc.cs 수정 뒤) | `node unity/tools/loc_chars.js` → `node unity/tools/make_font.js <NotoSansKR 원본.ttf> unity/tools/loc_chars.txt unity/WarProto/Assets/Resources/Fonts/NotoSansKR-UI.ttf` (원본: github.com/google/fonts `ofl/notosanskr`) |
 | 블렌더 모델 | `blender -b --factory-startup -P unity/blender/make_models.py -- unity/WarProto/Assets/Models/WarModels.fbx` |

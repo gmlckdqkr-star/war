@@ -511,7 +511,13 @@ public partial class BattleView
         float left = max(0, BattleSim.LordTime - sim.time);
         var tr = new Rect(W0 * .5f - 120 * U, 4, 240 * U, 28 * U);
         int wn = sim.WaveNow;
-        Fill(tr, new Color(0, 0, 0, .5f)); Lb(tr, (wn < BattleSim.Waves ? $"WAVE {wn + 1}/{BattleSim.Waves}" : "ALL WAVES BROKEN") + $"   <size={(int)(11 * U)}>dawn {(int)left / 60}:{(int)left % 60:00}</size>", stBig2);
+        string head = wn < BattleSim.Waves ? $"WAVE {wn + 1}/{BattleSim.Waves}" : "ALL WAVES BROKEN", tail = $"dawn {(int)left / 60}:{(int)left % 60:00}";
+        if (camp != null && camp.mode == 2)
+        {   // gate 3: the realm wave (or the raiders of a preparation)
+            if (realmPrepView) { head = "RAIDERS"; float pl = max(0, camp.prepLeft); tail = $"NEXT WAVE IN <b>{(int)pl / 60}:{(int)pl % 60:00}</b>"; }
+            else { head = $"WAVE {camp.battle}/{Realm.Waves}" + (wn < BattleSim.Waves ? $" · PART {wn + 1}/{BattleSim.Waves}" : "") + (camp.battle % 5 == 0 ? " BOSS" : ""); }
+        }
+        Fill(tr, new Color(0, 0, 0, .5f)); Lb(tr, head + $"   <size={(int)(11 * U)}>{tail}</size>", stBig2);
         float ef = sim.enemyTotal > 0 ? (float)sim.enemyLeft / sim.enemyTotal : 0;
         Fill(new Rect(tr.x, 33 * U, tr.width, 11 * U), new Color(0, 0, 0, .55f));
         Fill(new Rect(tr.x, 33 * U, tr.width * ef, 11 * U), new Color(.85f, .2f, .15f, .95f));

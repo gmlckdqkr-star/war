@@ -91,7 +91,7 @@ public static class W
             case 20: return new Stat { hp = 70, dmg = 12, cd = 1.2f, reach = 1.5f, speed = 3.3f, armor = .12f, radius = .36f, spacing = 1.3f };    // the risen dead
             case 21: return new Stat { hp = 80, dmg = 10, cd = 1.1f, reach = 1.4f, speed = 6.5f, armor = .1f, radius = .5f, spacing = 2.0f };      // harpy (flies)
             case 22: return new Stat { hp = 5000, dmg = 90, cd = 1.6f, reach = 3.2f, speed = 3.4f, armor = .45f, radius = 1.6f, spacing = 3f };    // troll chief (wave 5)
-            case 23: return new Stat { hp = 9000, dmg = 0, cd = 9f, reach = 0f, speed = 9f, armor = .3f, radius = 3f, spacing = 3f };              // the dragon (wave 10; the sim moves it)
+            case 23: return new Stat { hp = 6000, dmg = 0, cd = 9f, reach = 0f, speed = 9f, armor = .3f, radius = 3f, spacing = 3f };              // the dragon (wave 10; the sim moves it)
             case 0: return new Stat { hp = 100, dmg = 13, cd = 1.3f, reach = 2.3f, speed = 3.2f, armor = .25f, radius = .38f, spacing = 1.3f };
             case 1: return new Stat { hp = 110, dmg = 17, cd = 1.1f, reach = 1.4f, speed = 3.4f, armor = .35f, radius = .38f, spacing = 1.3f };
             case 2: return new Stat { hp = 70, dmg = 6, cd = 1.4f, reach = 1.2f, speed = 3.6f, armor = .1f, radius = .36f, spacing = 1.6f };

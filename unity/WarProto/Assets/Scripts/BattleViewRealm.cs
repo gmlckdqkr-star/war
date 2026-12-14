@@ -94,7 +94,7 @@ public partial class BattleView
             if (DayCenterBtn.Contains(gp)) { var n = Realm.New(); SaveRealm(n); SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
             return true;
         }
-        if (RideR.Contains(gp)) { TacToggle(false); return true; }
+        if (RideR.Contains(gp)) { sim.RideOut(); TacToggle(false); return true; }
         if (dayForm && RealmFormPress(gp)) return true;
         if (daySite >= 0 && SiteBuildR.Contains(gp))
         {

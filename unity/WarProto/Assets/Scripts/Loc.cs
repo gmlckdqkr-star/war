@@ -18,6 +18,7 @@ public static class Loc
         { "3 food + {0} gold each", "1명당 식량 3 + 골드 {0}" },
         { "THE CASTLE FELL IN WAVE {0}", "{0}차 웨이브에서 성이 함락되었다" },
         { "WAVE {0}:", "{0}차 웨이브:" },
+        { "PART {0}", "{0}단계" },
         { "lord Lv{0}", "영주 Lv{0}" },
         { "LORD Lv{0}", "영주 Lv{0}" },
         { "the lord: level {0}", "영주: {0}레벨" },
@@ -272,6 +273,7 @@ public static class Loc
         { "built", "건설됨" }, { "men", "명" },
         // ---------- gate 3: the realm ----------
         { "NEXT WAVE IN", "다음 웨이브까지" },
+        { "RAIDERS", "약탈대" },
         { "BOSS", "보스" },
         { "THE WAVE IS HELD", "웨이브를 막아냈다" },
         { "The lord learns from the wave — choose one", "영주가 웨이브에서 배운다 — 하나를 고르세요" },

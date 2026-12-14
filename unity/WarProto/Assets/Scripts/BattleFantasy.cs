@@ -215,10 +215,10 @@ public partial class BattleSim
                 dps += a.typ == (byte)Tp.Crossbow ? .34f : a.typ == (byte)Tp.Longbow ? .22f : a.typ == (byte)Tp.Archer ? .12f : a.typ == (byte)Tp.Hunter ? .07f : 0f;
         }
         for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 1 && q.typ == (byte)Tp.Ballista && q.alive >= 4 && distance(q.centroid, dp) < BoltRange * 1.2f) dps += 42f; }
-        if (d.state == 2 && d.deadT >= 0) dragonHp = 0;   // the men around it finished it
+        if (d.state == 2 && d.deadT >= 0) { if (landed) dragonHp = 0; else { d.state = 0; d.deadT = -1f; } }   // the men around it finished it (in the air only the bows above count)
         float hp0 = dragonHp;
         dragonHp -= dps * dt * (landed ? 1.4f : 1f);
-        if (d.hp < hp0 && d.state == 0) dragonHp = min(dragonHp, d.hp);   // blows landed by the men around it when it is down
+        if (landed && d.hp < hp0 && d.state == 0) dragonHp = min(dragonHp, d.hp);   // blows landed by the men around it when it is down
         fantasyHpLost[(int)Tp.Dragon - (int)Tp.Orc] += max(0, hp0 - dragonHp);
         if (dragonHp <= 0)
         {
@@ -280,6 +280,21 @@ public partial class BattleSim
     float[] fantasyHp;
 
     // ---- the preparation bot: the lord rides at the nearest raiding band at a work, the knights with him ----
+    // RIDE OUT: the lord and his knights come out of the castle, 45 m short of the work being plundered (else at the gate)
+    public void RideOut()
+    {
+        if (!realmPrep || lordU < 0 || LordDown) return;
+        float2 at = float2(W.GateX, W.WallZ - 12f), lp = u[lordU].pos.xz;
+        int pk = -1; for (int k = 0; k < 4; k++) if (plundered[k] && (pk < 0 || distance(Realm.ProdPos[k], at) < distance(Realm.ProdPos[pk], at))) pk = k;
+        if (pk >= 0) at = Realm.ProdPos[pk] + normalizesafe(at - Realm.ProdPos[pk]) * 45f;   // they sally by the postern nearest the trouble
+        for (int i = 0; i < N; i++)
+        {
+            var a = u[i]; if (a.state == 2 || (i != lordU && (guardSq < 0 || a.squad != guardSq))) continue;
+            float2 p = i == lordU ? at : at + clamp(a.pos.xz - lp, -9f, 9f) + float2(0, -3f);
+            a.pos = float3(p.x, W.Height(p.x, p.y), p.y); u[i] = a;
+        }
+    }
+
     public void PrepBot(int policy)
     {
         if (lordU < 0 || LordDown) { lordIn = 0; return; }

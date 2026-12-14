@@ -13,7 +13,7 @@ public static class Realm
 {
     public const int Waves = 10, MaxHero = 5;
     public static float PrepTime(int wave) => wave <= 1 ? 180f : 150f;
-    public static float Scale(int wave) => .9f + .3f * (clamp(wave, 1, Waves) - 1);   // their foot grows wave by wave (x0.9 .. x3.6)
+    public static float Scale(int wave) => .9f + .2f * (clamp(wave, 1, Waves) - 1);   // their foot grows wave by wave (x0.9 .. x2.7)
 
     // ---- the works ----
     public const int Farm = 0, Lumber = 1, Quarry = 2, Mine = 3;
@@ -198,6 +198,7 @@ public static class Realm
         bool Spare(Price p) => policy < 2 || p.stone == 0 || s.stone - p.stone >= reserve;
         foreach (int k in site) { if (built >= 2) break; var p = SiteCost(s, k); if (k != (int)LordCampaign.Site.Wall && !Spare(p)) continue; if (BuildSite(s, k)) { did.Add("build " + LordCampaign.SiteName[k]); built++; if (k == (int)LordCampaign.Site.Wall) { wallP = SiteCost(s, k); reserve = wallP.gold >= 0 ? wallP.stone : 0; } } }
         for (int k = 0; k < 4; k++) if (s.prod[k] < MaxProd(s) && s.prod[k] > 0 && (k != Farm || s.food < 400) && (k == Quarry || Spare(ProdCost(s, k))) && BuildProd(s, k)) did.Add($"{ProdName[k]} Lv{s.prod[k]}");
+        if (policy >= 2 && s.heroLvl <= s.wallStage + 1 && Hero(s)) did.Add("hero Lv" + s.heroLvl);   // the lord early (one level per castle rank): if he falls the chapter ends
         if (Recruit(s)) did.Add("recruit");
         if (NewTroops(policy)) Reform(s, did);
         while (LordCampaign.Squads(s) < LordCampaign.Slots(s) && Form(s, LordCampaign.Squads(s) % 2 == 0 ? (byte)Tp.Militia : (byte)Tp.Archer)) did.Add("form first troops");
