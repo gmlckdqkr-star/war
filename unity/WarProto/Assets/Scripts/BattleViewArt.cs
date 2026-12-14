@@ -21,21 +21,27 @@ public partial class BattleView
     Mesh Art(string n) { if (artBy == null) { artBy = new Dictionary<string, Mesh>(); foreach (var m in art) if (m != null) artBy[m.name] = m; } return artBy.TryGetValue(n, out var r) ? r : null; }
 
     // kinds: 0..6 by unit class, 7 the lord, 8 ram shed, 9 catapult frame
-    static readonly string[] KindMesh = { "Spear", "Sword", "Archer", "Knight", "Ladder", "Commander", "Crew", "Lord", "Ram", "Catapult", "Champion" };
+    // gate 2b: 11..20 the new troop types (Tp 7..16), 21 the ballista engine on the wall
+    static readonly string[] KindMesh = { "Spear", "Sword", "Archer", "Knight", "Ladder", "Commander", "Crew", "Lord", "Ram", "Catapult", "Champion",
+        "Militia", "Hunter", "Crossbow", "Pike", "Longbow", "HeavyHorse", "OilCrew", "Engineer", "BallistaCrew", "Heavy", "Ballista" };
     static readonly Vector4[] KindArm =
     {   // x idle angle, y strike angle, z thrust, w walking sway (radians, metres)
         new Vector4(-.12f, -.12f, .9f, .08f), new Vector4(-1f, .8f, 0, .25f), new Vector4(0, -.5f, 0, .2f), new Vector4(-.06f, .16f, .45f, 0),
         new Vector4(0, 0, 0, 0), new Vector4(-1f, .8f, 0, .25f), new Vector4(-1.2f, .6f, 0, .2f), new Vector4(-.06f, .16f, .45f, 0), Vector4.zero, Vector4.zero,
         new Vector4(-1.3f, 1.0f, 0, .2f),
+        new Vector4(-.12f, -.12f, .8f, .08f), new Vector4(-1.1f, 1.0f, 0, .2f), new Vector4(0, -.25f, 0, .15f), new Vector4(-.08f, -.08f, .7f, .05f),
+        new Vector4(0, -.5f, 0, .2f), new Vector4(-.06f, .16f, .45f, 0), new Vector4(-1.0f, .5f, 0, .2f), new Vector4(-1.2f, .9f, 0, .2f),
+        new Vector4(-1.0f, .5f, 0, .2f), new Vector4(-1f, .9f, 0, .25f), Vector4.zero,
     };
-    const int Kinds = 11;
+    const int Kinds = 22;
+    int[] ballSq, ballSlot;
     int[] kindBase = new int[Kinds + 1], kindCount = new int[Kinds];
     NativeArray<int> unitSlot; int[] engSlot;
     NativeArray<float4x4> artM; NativeArray<float4> artC, artD; NativeArray<float> lastHp, hitT;
     GraphicsBuffer artMB, artCB, artDB; MaterialPropertyBlock[] artP; Material modelMat;
     int artN;
 
-    int KindOf(int i) => i == sim.lordU ? 7 : sim.IsChamp(i) ? 10 : sim.u[i].cls;
+    int KindOf(int i) { if (i == sim.lordU) return 7; if (sim.IsChamp(i)) return 10; int t = sim.u[i].typ; return t < 7 ? t : 11 + t - 7; }
 
     void ArtBegin()
     {
@@ -43,6 +49,8 @@ public partial class BattleView
         for (int k = 0; k < Kinds; k++) kindCount[k] = 0;
         for (int i = 0; i < sim.N; i++) kindCount[KindOf(i)]++;
         for (int e = 0; e < sim.eng.Length; e++) kindCount[sim.eng[e].kind == 1 ? 9 : 8]++;
+        var bl = new List<int>(); for (int s = 0; s < sim.S; s++) if (sim.sq[s].typ == (byte)Tp.Ballista && sim.sq[s].team == 1) bl.Add(s);
+        ballSq = bl.ToArray(); kindCount[21] = ballSq.Length;
         kindBase[0] = 0; for (int k = 0; k < Kinds; k++) kindBase[k + 1] = kindBase[k] + kindCount[k];
         artN = max(1, kindBase[Kinds]);
         var fill = new int[Kinds];
@@ -50,6 +58,7 @@ public partial class BattleView
         for (int i = 0; i < sim.N; i++) { int k = KindOf(i); unitSlot[i] = kindBase[k] + fill[k]++; }
         engSlot = new int[sim.eng.Length];
         for (int e = 0; e < sim.eng.Length; e++) { int k = sim.eng[e].kind == 1 ? 9 : 8; engSlot[e] = kindBase[k] + fill[k]++; }
+        ballSlot = new int[ballSq.Length]; for (int b = 0; b < ballSq.Length; b++) ballSlot[b] = kindBase[21] + fill[21]++;
         artM = new NativeArray<float4x4>(artN, Allocator.Persistent); artC = new NativeArray<float4>(artN, Allocator.Persistent); artD = new NativeArray<float4>(artN, Allocator.Persistent);
         lastHp = new NativeArray<float>(sim.N, Allocator.Persistent); hitT = new NativeArray<float>(sim.N, Allocator.Persistent);
         for (int i = 0; i < sim.N; i++) { lastHp[i] = sim.u[i].hp; hitT[i] = -9f; }
@@ -60,7 +69,7 @@ public partial class BattleView
         {
             var p = new MaterialPropertyBlock(); p.SetBuffer("_M", artMB); p.SetBuffer("_C", artCB); p.SetBuffer("_D", artDB);
             p.SetInt("_Base", kindBase[k]); p.SetVector("_Arm", KindArm[k]);
-            p.SetVector("_ArmPivot", k == 3 || k == 7 ? new Vector4(.35f, 2.2f, .2f, 0) : new Vector4(.3f, 1.42f, 0, 0));
+            p.SetVector("_ArmPivot", k == 3 || k == 7 || k == 16 ? new Vector4(.35f, 2.2f, .2f, 0) : new Vector4(.3f, 1.42f, 0, 0));
             artP[k] = p;
         }
     }
@@ -71,7 +80,16 @@ public partial class BattleView
         artMB?.Release(); artCB?.Release(); artDB?.Release();
     }
 
-    void ArtUnits() => new UnitArtJob { u = sim.u, sq = sim.sq, slot = unitSlot, m = artM, c = artC, d = artD, lastHp = lastHp, hitT = hitT, time = Time.time, champBase = kindBase[10] }.Schedule(sim.N, 64).Complete();
+    void ArtUnits()
+    {
+        new UnitArtJob { u = sim.u, sq = sim.sq, slot = unitSlot, m = artM, c = artC, d = artD, lastHp = lastHp, hitT = hitT, time = Time.time, champBase = kindBase[10], champEnd = kindBase[11] }.Schedule(sim.N, 64).Complete();
+        for (int b = 0; b < ballSq.Length; b++)
+        {   // the ballista stands where its crew was posted on the wall, aimed out over the field
+            var q = sim.sq[ballSq[b]]; int s = ballSlot[b];
+            float x = q.cy > 5f ? q.centroid.x : q.anchor.x;
+            artM[s] = F4.TRS(float3(x + 2.5f, W.WallTop, W.WallZ - .2f), Q.identity, 1.2f); artC[s] = float4(.2f, .42f, .95f, q.alive == 0 ? -.5f : 0); artD[s] = 0;
+        }
+    }
 
     void ArtEngine(int e, float3 p, bool dead)
     {
@@ -97,7 +115,7 @@ public partial class BattleView
         [NativeDisableParallelForRestriction] public NativeArray<float4x4> m;
         [NativeDisableParallelForRestriction] public NativeArray<float4> c, d;
         public NativeArray<float> lastHp, hitT;
-        public float time; public int champBase;
+        public float time; public int champBase, champEnd;
         public void Execute(int i)
         {
             var a = u[i]; var q = sq[a.squad]; int s = slot[i];
@@ -107,7 +125,7 @@ public partial class BattleView
             if (dead && (a.hp > 0 || a.deadT > 10f)) { m[s] = F4.zero; return; }   // off the field (reserve), or a body long gone
             float fall = dead ? min(1f, a.deadT * 2.2f) * 1.45f : a.stun > 0 ? 1.4f * saturate(a.stun * 2.5f) : 0;
             float sink = dead ? saturate((a.deadT - 8f) * .5f) * 1.3f : 0;   // the dead lie 10 s, sinking into the grass for the last two
-            float sc = s >= champBase ? 1.3f : a.cls == 5 ? 1.25f : 1f;   // the champion stands a head taller
+            float sc = s >= champBase && s < champEnd ? 1.3f : a.cls == 5 ? 1.25f : a.typ == (byte)Tp.Heavy ? 1.08f : 1f;   // the champion stands a head taller
             m[s] = mul(F4.TRS(a.pos - float3(0, sink, 0), Q.RotateY(a.yaw), sc), F4.RotateX(-fall));
             float mv = dead ? 0 : saturate(length(a.vel) / 2f);
             if (a.state == 1) mv = 1;

@@ -66,22 +66,27 @@ public partial class BattleSim
     {
         // gate 2 campaign: the foot grows night by night (engines and ladder crews stay as they are)
         void Add(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false)
-            => Add0(t, c, n, t == 0 && (c == Cls.Sword || c == Cls.Spear || c == Cls.Archer) ? max(10, (int)round(size * EnemyScale)) : size, files, x0, x1, z, fz, wall, wave, horn);
+            => Add0(t, c, n, t == 0 && (W.Base((byte)c) <= 2) ? max(10, (int)round(size * EnemyScale)) : size, files, x0, x1, z, fz, wall, wave, horn);
+        // gate 2b campaign: from the third night some of their foot come in plate, from the fourth their horse waits for the gate
+        int night = camp != null && camp.mode == 1 ? camp.battle : 0;
+        Cls Hv(int from) => night >= from ? (Cls)Tp.Heavy : Cls.Sword;
         // GATE: the ram walks up from 105 m out and needs ~50 s on the gate; its foot waits to pour through
         Add(0, Cls.Crew, 1, 20, 4, W.GateX, W.GateX, 105, 1); Mark(1, 0, 4f);
-        Add(0, Cls.Sword, 3, 50, 10, -6, 46, 90, 1); Mark(3, SpGate, 4f);
+        Add(0, Cls.Sword, 2, 50, 10, -6, 30, 90, 1); Add(0, Hv(5), 1, 50, 10, 46, 46, 90, 1); Mark(3, SpGate, 4f);
         Add(0, Cls.Archer, 2, 40, 20, -10, 50, 112, 1);
-        Add(0, Cls.Sword, 2, 50, 10, 0, 40, 30, 1); Mark(2, SpGate, 110f);
+        Add(0, Hv(3), 2, 50, 10, 0, 40, 30, 1); Mark(2, SpGate, 110f);
         Add(0, Cls.Spear, 2, 50, 10, 0, 40, 0, 1); Mark(2, SpGate, 215f);
         // EAST: four ladders at once, a siege tower creeping up behind them (up at ~2:45), waves to climb
         Add(0, Cls.Ladder, 4, 20, 10, 100, 148, 72, 1);
         Add(0, Cls.Crew, 1, 24, 6, TowerX, TowerX, 26, 1); Mark(1, SpTower, 30f);
         Add(0, Cls.Sword, 3, 50, 10, 100, 148, 60, 1); Mark(3, SpEast, 18f);
         Add(0, Cls.Archer, 2, 40, 20, 100, 150, 112, 1);
-        Add(0, Cls.Sword, 2, 50, 10, 105, 145, 20, 1); Mark(2, SpEast, 125f);
+        Add(0, Hv(4), 2, 50, 10, 105, 145, 20, 1); Mark(2, SpEast, 125f);
         Add(0, Cls.Spear, 2, 50, 10, 105, 145, -10, 1); Mark(2, SpEast, 200f);
         // WEST: sappers tunnel under the west wall from 3:00 and come up in the courtyard, a squad every 14 s
         Add(0, Cls.Sword, 4, 30, 10, -110, -90, 40, 1); Mark(4, SpTunnel, 1e9f);
+        if (night >= 4) { Add(0, Cls.Cavalry, night >= 5 ? 3 : 2, 24, 8, -20, 60, 20, 1); Mark(night >= 5 ? 3 : 2, SpGate, 75f); }
+        if (night > 0) { LordGarrison(Add, Mark); return; }
         // DEFENDERS: thin garrisons at each threat, a keep guard, the lord and his 30 knights, the relief horse in reserve
         Add(1, Cls.Archer, 1, 40, 20, 30, 30, W.WallZ - .9f, -1, true);
         Add(1, Cls.Archer, 1, 40, 20, 124, 124, W.WallZ - .9f, -1, true);
@@ -91,6 +96,28 @@ public partial class BattleSim
         Add(1, Cls.Sword, 1, 30, 10, -100, -100, 200, -1);
         Add(1, Cls.Spear, 1, 25, 10, 0, 0, 212, -1);   // keep guard
         Add(1, Cls.Cavalry, 1, 30, 10, 6, 6, 198, -1); Mark(1, SpGuard, 0);
+        Add(1, Cls.Commander, 1, 1, 1, 0, 0, 202, -1); Mark(1, SpLord, 0);
+        Add(1, Cls.Cavalry, HornSquads, LordHornSize, 9, 30, 60, 236, -1, false, 0, true);
+    }
+
+    // gate 2b: the campaign's own garrison, squad by squad as the player formed it: wall troops to the wall posts, the rest
+    // to their ground posts (the day's placement moves them later), then the lord, his knights and the relief horse.
+    public static readonly float[] WallPostX = { 30f, 124f, -100f, -40f, 70f, -140f, 146f };
+    // crews keep their own posts: the oil over the east ladders (then the gate), the ballistae where the siege tower and the ram come, engineers by the gate
+    static readonly float[] OilPostX = { 114f, 12f, 140f }, BallPostX = { 88f, 52f, 150f }, EngPostX = { 26f, 120f, -96f };
+    public static readonly float2[] GroundPost = { float2(W.GateX, 194f), float2(120f, 194f), float2(-100f, 200f), float2(0f, 212f), float2(60f, 200f), float2(-50f, 205f), float2(90f, 205f), float2(-130f, 200f), float2(140f, 200f), float2(30f, 215f), float2(-20f, 200f) };
+    void LordGarrison(AddFn Add, Action<int, byte, float> Mark)
+    {
+        int wk = 0, gk = 0, ok = 0, bk = 0, ek = 0;
+        foreach (var g in camp.squads)
+        {
+            byte t = g.typ;
+            float cx = t == (byte)Tp.Oil && ok < OilPostX.Length ? OilPostX[ok++] : t == (byte)Tp.Ballista && bk < BallPostX.Length ? BallPostX[bk++] : t == (byte)Tp.Engineer && ek < EngPostX.Length ? EngPostX[ek++] : float.NaN;
+            if (!float.IsNaN(cx)) { Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), cx, cx, W.WallZ - .9f, -1, true); continue; }
+            if (g.guard) { Add(1, Cls.Cavalry, 1, g.size, 10, 6, 6, 198, -1); Mark(1, SpGuard, 0); }
+            else if (W.WallTroop(t) && wk < WallPostX.Length) { float x = WallPostX[wk++]; Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), x, x, W.WallZ - .9f, -1, true); }
+            else { var p = GroundPost[gk++ % GroundPost.Length]; Add(1, (Cls)t, 1, g.size, W.Base(t) == 3 ? 8 : 10, p.x, p.x, p.y, -1); }
+        }
         Add(1, Cls.Commander, 1, 1, 1, 0, 0, 202, -1); Mark(1, SpLord, 0);
         Add(1, Cls.Cavalry, HornSquads, LordHornSize, 9, 30, 60, 236, -1, false, 0, true);
     }

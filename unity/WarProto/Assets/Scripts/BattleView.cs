@@ -73,6 +73,7 @@ public partial class BattleView : MonoBehaviour
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
         dot.Apply();
         if (demo == "gate2" && lordMode) { StartCoroutine(Gate2Record()); return; }
+        if (demo == "gate2b" && lordMode) { StartCoroutine(Gate2bRecord()); return; }
         if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
         if (demo == "lordfps" && lordMode) { StartCoroutine(LordFps()); return; }
         if (lordMode) { LordStart(); return; }
@@ -575,20 +576,20 @@ public partial class BattleView : MonoBehaviour
     {
         var hb = G(HornBtn());
         GUI.color = !sim.CanHorn ? new Color(.25f, .25f, .25f, .7f) : hornPick ? new Color(1f, .78f, .2f, .95f) : new Color(.55f, .36f, .1f, .9f);
-        GUI.DrawTexture(hb, white); GUI.color = hornPick ? Color.black : Color.white; GUI.Label(hb, $"HORN  x{sim.HornLeft}", stBig2); GUI.color = Color.white;
+        GUI.DrawTexture(hb, white); GUI.color = hornPick ? Color.black : Color.white; Lb(hb, $"HORN  x{sim.HornLeft}", stBig2); GUI.color = Color.white;
         if (hornPick)
         {
             string[] t = { "<<\nHORN", "HORN\n>>", "HORN  vv" };
-            for (int k = 0; k < 3; k++) { var r = G(HornArrow(k)); GUI.color = new Color(1f, .78f, .2f, .85f); GUI.DrawTexture(r, white); GUI.color = Color.black; GUI.Label(r, t[k], stBig2); }
+            for (int k = 0; k < 3; k++) { var r = G(HornArrow(k)); GUI.color = new Color(1f, .78f, .2f, .85f); GUI.DrawTexture(r, white); GUI.color = Color.black; Lb(r, t[k], stBig2); }
             GUI.color = Color.white;
-            GUI.Label(new Rect(0, Screen.height * .5f + 44 * Ui, Screen.width, 24 * Ui), "relief horse: pick the edge they ride in from", stBig2);
+            Lb(new Rect(0, Screen.height * .5f + 44 * Ui, Screen.width, 24 * Ui), "relief horse: pick the edge they ride in from", stBig2);
         }
         if (sim.hornCalls == 0) return;
         float age = sim.time - sim.hornT[sim.hornCalls - 1];
         if (age < 4f)
         {
             GUI.color = new Color(1f, .85f, .3f, Mathf.Clamp01(4f - age));
-            GUI.Label(new Rect(0, Screen.height * .2f, Screen.width, 50 * Ui), "HORN!  The relief horse rides in", stBig);
+            Lb(new Rect(0, Screen.height * .2f, Screen.width, 50 * Ui), "HORN!  The relief horse rides in", stBig);
             GUI.color = Color.white;
         }
         if (age < 25f)
@@ -600,7 +601,7 @@ public partial class BattleView : MonoBehaviour
             float x = Mathf.Clamp(p.x, m, Screen.width - m), y = Mathf.Clamp(p.y, BarH + m, Screen.height - m);
             var r = new Rect(x - 34 * Ui, Screen.height - y - 11 * Ui, 68 * Ui, 22 * Ui);
             GUI.color = new Color(1f, .78f, .2f, .9f); GUI.DrawTexture(r, white); GUI.color = Color.black;
-            GUI.Label(r, off ? $"HORN {n} >" : $"HORN {n}", stTag); GUI.color = Color.white;
+            Lb(r, off ? $"HORN {n} >" : $"HORN {n}", stTag); GUI.color = Color.white;
         }
     }
 
@@ -614,12 +615,12 @@ public partial class BattleView : MonoBehaviour
         var white = Texture2D.whiteTexture;
         // HUD
         GUI.color = new Color(0, 0, 0, .45f); GUI.DrawTexture(new Rect(4, 4, 330 * Ui, 72 * Ui), white); GUI.color = Color.white;
-        GUI.Label(new Rect(10, 6, 340 * Ui, 80 * Ui), $"FPS {fps:0}   sim {simMs:0.0} ms   units {sim.alive[0] + sim.alive[1]}\n" +
+        Lb(new Rect(10, 6, 340 * Ui, 80 * Ui), $"FPS {fps:0}   sim {simMs:0.0} ms   units {sim.alive[0] + sim.alive[1]}\n" +
             $"<color=#ff8a7a>ATT {sim.alive[0]}/{sim.start[0]}</color>   <color=#8ab4ff>DEF {sim.alive[1]}/{sim.start[1]}</color>   t {sim.time:0}s   keep {sim.inKeep}/25\n" + SiegeHud(), st);
-        if (sim.outcome != 0) GUI.Label(new Rect(0, Screen.height * .3f, Screen.width, 60 * Ui), sim.outcome == 1 ? "VICTORY — the siege is broken" : "DEFEAT — the keep has fallen", stBig);
+        if (sim.outcome != 0) Lb(new Rect(0, Screen.height * .3f, Screen.width, 60 * Ui), sim.outcome == 1 ? "VICTORY — the siege is broken" : "DEFEAT — the keep has fallen", stBig);
         HornGui(white);
         CampaignGui(white);
-        if (boxMode) GUI.Label(new Rect(10, 80 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
+        if (boxMode) Lb(new Rect(10, 80 * Ui, 300 * Ui, 24 * Ui), "BOX SELECT: drag over your squads", st);
         // banner icons: selected first, then own squads, then nearest; a label that would overlap is stacked once, else hidden
         labelOrder.Clear(); placed.Clear();
         for (int s = 0; s < sim.S; s++)
@@ -642,7 +643,7 @@ public partial class BattleView : MonoBehaviour
             GUI.color = big ? new Color(1, .9f, .2f, .9f) : q.team == 0 ? new Color(.7f, .15f, .1f, .7f) : new Color(.15f, .3f, .8f, .75f);
             GUI.DrawTexture(r, white); GUI.color = big ? Color.black : Color.white;
             string nm = sim.IsHorn(s) ? "HRN" : ShortQ(q);
-            GUI.Label(r, big ? $"{nm} {q.alive}" : nm, big ? stBig2 : stTag);
+            Lb(r, big ? $"{nm} {q.alive}" : nm, big ? stBig2 : stTag);
             GUI.color = Color.white;
         }
         // ladder push progress (spearmen toppling a ladder)
@@ -661,7 +662,7 @@ public partial class BattleView : MonoBehaviour
         // squad bar
         GUI.color = new Color(0, 0, 0, .55f); GUI.DrawTexture(new Rect(0, Screen.height - BarH, Screen.width, BarH), white); GUI.color = Color.white;
         string[] ctl = { boxMode ? "[BOX]" : "BOX", "ALL", "CLEAR" };
-        for (int k = 0; k < 3; k++) { var r = G(CtrlRect(k)); GUI.color = new Color(.3f, .3f, .3f, .8f); GUI.DrawTexture(Shrink(r), white); GUI.color = Color.white; GUI.Label(r, ctl[k], stBtn); }
+        for (int k = 0; k < 3; k++) { var r = G(CtrlRect(k)); GUI.color = new Color(.3f, .3f, .3f, .8f); GUI.DrawTexture(Shrink(r), white); GUI.color = Color.white; Lb(r, ctl[k], stBtn); }
         for (int k = 0; k < defSquads.Count; k++)
         {
             var q = sim.sq[defSquads[k]]; var r = Shrink(G(SquadRect(k)));
@@ -671,16 +672,24 @@ public partial class BattleView : MonoBehaviour
             GUI.DrawTexture(new Rect(r.x + 2, r.yMax - 6 * Ui, (r.width - 4) * q.morale / 100f, 4 * Ui), white);
             GUI.color = Color.white;
             string state = q.order == (byte)Ord.Rout ? "ROUT" : q.cy > 5 ? "wall" : ((Ord)q.order).ToString().ToLower();
-            GUI.Label(r, $"{ShortQ(q)} {q.alive}\n<size={(int)(10 * Ui)}>{state}</size>", stBtn);
+            Lb(r, $"{ShortQ(q)} {q.alive}\n<size={(int)(10 * Ui)}>{state}</size>", stBtn);
         }
         // demo finger
         foreach (var p in demoPtr) { GUI.color = new Color(1, 1, 1, .8f); GUI.DrawTexture(new Rect(p.x - 14 * Ui, Screen.height - p.y - 14 * Ui, 28 * Ui, 28 * Ui), dot); }
         GUI.color = Color.white;
     }
 
+    // gate 2b: every label goes to the screen through the language table (Loc.cs) and in the Korean UI font
+    static Font uiFont;
+    static void Lb(Rect r, string s, GUIStyle g) => GUI.Label(r, Loc.T(s), g);
+    static void Lb(Rect r, string s) => GUI.Label(r, Loc.T(s));
+
     void Styles()
     {
-        st = new GUIStyle(GUI.skin.label) { fontSize = (int)(13 * Ui), richText = true }; st.normal.textColor = Color.white;
+        Loc.Ko = Arg("-warLang", "ko") != "en";
+        if (uiFont == null) uiFont = Resources.Load<Font>("Fonts/NotoSansKR-UI");
+        st = new GUIStyle(GUI.skin.label) { fontSize = (int)(13 * Ui), richText = true, wordWrap = true }; st.normal.textColor = Color.white;
+        if (uiFont != null && Loc.Ko) st.font = uiFont;
         stBig = new GUIStyle(st) { fontSize = (int)(26 * Ui), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         stBtn = new GUIStyle(st) { alignment = TextAnchor.UpperCenter, fontSize = (int)(12 * Ui) };
         stTag = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(10 * Ui) };

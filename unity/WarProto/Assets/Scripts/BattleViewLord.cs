@@ -450,8 +450,21 @@ public partial class BattleView
     }
     Vector2 Scr(float2 w, float h) { var s = cam.WorldToScreenPoint(new Vector3(w.x, W.Height(w.x, w.y) + h, w.y)); return s.z > 0 ? G(s) : new Vector2(-9999, -9999); }
 
-    static string Icon(Squad q, bool knights) => knights ? "KNIGHTS" : q.cls == (byte)Cls.Spear ? "SPEARS" : q.cls == (byte)Cls.Sword ? "SWORDS" : q.cls == (byte)Cls.Archer ? "ARCHERS" : q.cls == (byte)Cls.Cavalry ? "HORSE" : "MEN";
-    static Color IconC(Squad q, bool knights) => knights ? new Color(1f, .8f, .25f) : q.cls == (byte)Cls.Spear ? new Color(.55f, .75f, 1f) : q.cls == (byte)Cls.Sword ? new Color(.7f, .9f, .7f) : new Color(.85f, .85f, .85f);
+    static readonly string[] IconName = { "SPEARS", "SWORDS", "ARCHERS", "HORSE", "LADDERS", "LORD", "CREW", "MILITIA", "HUNTERS", "XBOWS", "PIKES", "LONGBOWS", "H.HORSE", "OIL", "ENGINEERS", "BALLISTA", "PLATE" };
+    static string Icon(Squad q, bool knights) => knights ? "KNIGHTS" : q.typ < IconName.Length ? IconName[q.typ] : "MEN";
+    static Color TypeC(byte t)
+    {
+        switch (t)
+        {
+            case (byte)Tp.Spear: case (byte)Tp.Militia: case (byte)Tp.Pike: return new Color(.55f, .75f, 1f);
+            case (byte)Tp.Sword: return new Color(.7f, .9f, .7f);
+            case (byte)Tp.Archer: case (byte)Tp.Hunter: case (byte)Tp.Crossbow: case (byte)Tp.Longbow: return new Color(.95f, .85f, .5f);
+            case (byte)Tp.Cavalry: case (byte)Tp.HeavyCav: return new Color(1f, .6f, .3f);
+            case (byte)Tp.Oil: case (byte)Tp.Engineer: case (byte)Tp.Ballista: return new Color(.85f, .55f, .85f);
+            default: return new Color(.85f, .85f, .85f);
+        }
+    }
+    static Color IconC(Squad q, bool knights) => knights ? new Color(1f, .8f, .25f) : TypeC(q.typ);
 
     void LordGui()
     {
@@ -472,12 +485,12 @@ public partial class BattleView
         float left = max(0, BattleSim.LordTime - sim.time);
         var tr = new Rect(W0 * .5f - 120 * U, 4, 240 * U, 28 * U);
         int wn = sim.WaveNow;
-        Fill(tr, new Color(0, 0, 0, .5f)); GUI.Label(tr, (wn < BattleSim.Waves ? $"WAVE {wn + 1}/{BattleSim.Waves}" : "ALL WAVES BROKEN") + $"   <size={(int)(11 * U)}>dawn {(int)left / 60}:{(int)left % 60:00}</size>", stBig2);
+        Fill(tr, new Color(0, 0, 0, .5f)); Lb(tr, (wn < BattleSim.Waves ? $"WAVE {wn + 1}/{BattleSim.Waves}" : "ALL WAVES BROKEN") + $"   <size={(int)(11 * U)}>dawn {(int)left / 60}:{(int)left % 60:00}</size>", stBig2);
         float ef = sim.enemyTotal > 0 ? (float)sim.enemyLeft / sim.enemyTotal : 0;
         Fill(new Rect(tr.x, 33 * U, tr.width, 11 * U), new Color(0, 0, 0, .55f));
         Fill(new Rect(tr.x, 33 * U, tr.width * ef, 11 * U), new Color(.85f, .2f, .15f, .95f));
         for (int w = 1; w < BattleSim.Waves; w++) { float x = 0; for (int k = 0; k < w; k++) x += sim.waveSize[k]; Fill(new Rect(tr.x + tr.width * x / max(1, sim.enemyTotal), 33 * U, 2, 11 * U), new Color(0, 0, 0, .8f)); }
-        GUI.Label(new Rect(tr.x, 31 * U, tr.width, 14 * U), $"<size={(int)(9 * U)}>ENEMIES LEFT {sim.enemyLeft}</size>", stTag);
+        Lb(new Rect(tr.x, 31 * U, tr.width, 14 * U), $"<size={(int)(9 * U)}>ENEMIES LEFT {sim.enemyLeft}</size>", stTag);
         Fill(new Rect(tr.x, 46 * U, tr.width, 7 * U), new Color(0, 0, 0, .5f));
         Fill(new Rect(tr.x, 46 * U, tr.width * sim.LordHpFrac, 7 * U), Color.Lerp(new Color(1, .2f, .2f), new Color(1, .85f, .25f), sim.LordHpFrac));
         for (int w = 0; w < BattleSim.Waves; w++) if (sim.waveDoneT[w] >= 0 && w >= lastWaveSeen) { lastWaveSeen = w + 1; waveMsg = w; waveMsgT = Time.time; }
@@ -486,7 +499,7 @@ public partial class BattleView
             float k = Time.time - waveMsgT, sc = k < .25f ? 1.6f - 2.4f * k : 1f;
             var mr = new Rect(0, H0 * .24f, W0, 70 * U);
             Fill(new Rect(0, mr.y, W0, mr.height), new Color(0, 0, 0, .45f));
-            GUI.Label(mr, $"<size={(int)(26 * U * sc)}><b>WAVE {waveMsg + 1} BROKEN</b></size>\n<size={(int)(13 * U)}>they run for their camp</size>", stBig2);
+            Lb(mr, $"<size={(int)(26 * U * sc)}><b>WAVE {waveMsg + 1} BROKEN</b></size>\n<size={(int)(13 * U)}>they run for their camp</size>", stBig2);
         }
         // threat cards
         float cw = (W0 - 16) / 3f;
@@ -497,11 +510,11 @@ public partial class BattleView
             float pulse = sv > .6f ? .55f + .45f * Mathf.Sin(Time.time * 10f) : 1f;
             Fill(new Rect(r.x, r.yMax - 7 * U, r.width * max(.04f, sv), 7 * U), Sev(sv) * new Color(1, 1, 1, pulse));
             float eta = distance(sim.LordPos, BattleSim.ThreatAt[k]) / BattleSim.LordMax;
-            GUI.Label(new Rect(r.x + 4, r.y + 1, r.width - 8, r.height), $"<b>{BattleSim.ThreatName[k]}</b>  <size={(int)(10 * U)}>{eta:0}s ride</size>\n<size={(int)(11 * U)}>{ThreatInfo(k)}</size>", st);
+            Lb(new Rect(r.x + 4, r.y + 1, r.width - 8, r.height), $"<b>{BattleSim.ThreatName[k]}</b>  <size={(int)(10 * U)}>{eta:0}s ride</size>\n<size={(int)(11 * U)}>{ThreatInfo(k)}</size>", st);
         }
         LordMinimap(MapR);
         // view switch
-        Fill(ViewR, new Color(0, 0, 0, .55f)); GUI.Label(ViewR, fp ? "VIEW\n<size=" + (int)(10 * U) + ">1st person</size>" : "VIEW\n<size=" + (int)(10 * U) + ">3rd person</size>", stBig2);
+        Fill(ViewR, new Color(0, 0, 0, .55f)); Lb(ViewR, fp ? "VIEW\n<size=" + (int)(10 * U) + ">1st person</size>" : "VIEW\n<size=" + (int)(10 * U) + ">3rd person</size>", stBig2);
         // edge markers
         var ctr = new Vector2(W0 * .5f, H0 * .5f);
         var inner = new Rect(36 * U, 215 * U, W0 - 72 * U, MenuTop - 215 * U - 40 * U);
@@ -520,7 +533,7 @@ public partial class BattleView
             }
             float rad = (10 + 14 * sv) * U * (sv > .6f ? 1f + .2f * Mathf.Sin(Time.time * 12f) : 1f);
             Disc(g, rad + 3 * U, new Color(0, 0, 0, .6f)); Disc(g, rad, Sev(sv));
-            GUI.Label(new Rect(g.x - 60 * U, g.y + rad, 120 * U, 30 * U), $"<b>{BattleSim.ThreatName[k]}</b> {sv * 100:0}%", stTag);
+            Lb(new Rect(g.x - 60 * U, g.y + rad, 120 * U, 30 * U), $"<b>{BattleSim.ThreatName[k]}</b> {sv * 100:0}%", stTag);
         }
         // order confirmations: an arrow over the squad and a short line to where it is going
         foreach (var kv in ack)
@@ -548,16 +561,16 @@ public partial class BattleView
             Vector2 kn = so + new Vector2(clamp(sim.lordYawRate / rate, -1f, 1f), -sp01) * 60 * U;
             Disc(so, 66 * U, new Color(1, 1, 1, .14f)); Disc(kn, 28 * U, new Color(1, 1, 1, .5f));
         }
-        else { Disc(so, 66 * U, new Color(1, 1, 1, .07f)); if (sim.time < 12f) GUI.Label(new Rect(so.x - 80 * U, so.y - 16 * U, 160 * U, 32 * U), "up: ride on\nside: turn", stTag); }
+        else { Disc(so, 66 * U, new Color(1, 1, 1, .07f)); if (sim.time < 12f) Lb(new Rect(so.x - 80 * U, so.y - 16 * U, 160 * U, 32 * U), "up: ride on\nside: turn", stTag); }
         // charge, horn
         var cr = ChargeR; float cd = sim.chargeCd / BattleSim.ChargeCd;
         Disc(cr.center, cr.width * .5f, sim.chargeT > 0 ? new Color(1, .85f, .3f, .95f) : cd <= 0 ? new Color(.85f, .25f, .15f, .9f) : new Color(.3f, .3f, .3f, .7f));
         if (cd > 0) Disc(cr.center, cr.width * .5f * cd, new Color(0, 0, 0, .35f));
-        GUI.Label(cr, cd > 0 ? $"{sim.chargeCd:0.0}" : "CHARGE", stBig2);
+        Lb(cr, cd > 0 ? $"{sim.chargeCd:0.0}" : "CHARGE", stBig2);
         var hr = HornR; bool canHorn = sim.CanHorn;
         Fill(hr, canHorn ? new Color(.2f, .35f, .8f, .85f) : new Color(.25f, .25f, .25f, .6f));
-        GUI.Label(hr, $"HORN\n<size={(int)(10 * U)}>{(canHorn ? "120 horse" : sim.hornCalls > 0 ? "used" : "-")}</size>", stBig2);
-        if (Time.time - hornMsgT < 3f || (lordBot >= 0 && sim.hornCalls > 0 && sim.time - sim.hornT[0] < 3f)) GUI.Label(new Rect(0, H0 * .3f, W0, 40 * U), "The relief horse rides out of the gate!", stBig2);
+        Lb(hr, $"HORN\n<size={(int)(10 * U)}>{(canHorn ? "120 horse" : sim.hornCalls > 0 ? "used" : "-")}</size>", stBig2);
+        if (Time.time - hornMsgT < 3f || (lordBot >= 0 && sim.hornCalls > 0 && sim.time - sim.hornT[0] < 3f)) Lb(new Rect(0, H0 * .3f, W0, 40 * U), "The relief horse rides out of the gate!", stBig2);
         }
         // squad cards along the bottom
         for (int k = 0; k < cards.Count; k++)
@@ -572,28 +585,28 @@ public partial class BattleView
             ClassIcon(new Rect(r.x + 3 * U, r.y + 7 * U, 18 * U, 18 * U), q, kn);
             string state = sim.Following(s) || (kn && !sim.guardHold) ? "following" : q.order == (byte)Ord.Attack ? "fighting" : q.order == (byte)Ord.Rout ? "RUNNING" : "holding";
             float dm = distance(q.centroid, sim.LordPos);
-            GUI.Label(new Rect(r.x, r.y + 4 * U, r.width, r.height), $"<b><size={(int)(11 * U)}>{Icon(q, kn)}</size></b>\n{q.alive}  <size={(int)(10 * U)}>{dm:0}m</size>\n<size={(int)(9 * U)}>{state}</size>", stTag);
+            Lb(new Rect(r.x, r.y + 4 * U, r.width, r.height), $"<b><size={(int)(11 * U)}>{Icon(q, kn)}</size></b>\n{q.alive}  <size={(int)(10 * U)}>{dm:0}m</size>\n<size={(int)(9 * U)}>{state}</size>", stTag);
         }
         Fill(AllR, new Color(.15f, .3f, .55f, .85f));
-        GUI.Label(AllR, $"<b>ALL</b>\nFOLLOW\n<size={(int)(9 * U)}>within 70m</size>", stTag);
-        if (cardDrag) GUI.Label(new Rect(MapR.x, MapR.yMax + 2, MapR.width, 20 * U), "drop on the map to send them there", stTag);
+        Lb(AllR, $"<b>ALL</b>\nFOLLOW\n<size={(int)(9 * U)}>within 70m</size>", stTag);
+        if (cardDrag) Lb(new Rect(MapR.x, MapR.yMax + 2, MapR.width, 20 * U), "drop on the map to send them there", stTag);
         if (lordSel >= 0)
         {
             string[] nm = { "FOLLOW\n<size=" + (int)(10 * U) + ">ride with me</size>", "HOLD HERE\n<size=" + (int)(10 * U) + ">or tap the map</size>", "ATTACK\n<size=" + (int)(10 * U) + ">nearest ahead</size>" };
             Color[] cc = { new Color(.2f, .45f, .85f, .92f), new Color(.25f, .55f, .3f, .92f), new Color(.75f, .25f, .2f, .92f) };
-            for (int k = 0; k < 3; k++) { Fill(CmdR(k), cc[k]); GUI.Label(CmdR(k), nm[k], stBig2); }
+            for (int k = 0; k < 3; k++) { Fill(CmdR(k), cc[k]); Lb(CmdR(k), nm[k], stBig2); }
         }
         TacGui(); GeneralGui();
         // demo finger
         if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * U, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * U, new Color(1, 1, 1, .8f)); }
         if (sim.time < 8f && lordBot < 0 && tacK < .5f)
-            GUI.Label(new Rect(0, H0 * .30f, W0, 80 * U), "LEFT thumb holds the reins: up rides on, sideways turns\nRIGHT thumb glances around\nCHARGE into them — ride to the RED markers", stBig2);
+            Lb(new Rect(0, H0 * .30f, W0, 80 * U), "LEFT thumb holds the reins: up rides on, sideways turns\nRIGHT thumb glances around\nCHARGE into them — ride to the RED markers", stBig2);
         if (sim.outcome != 0)
         {
             Fill(new Rect(0, H0 * .3f - 10 * U, W0, 90 * U), new Color(0, 0, 0, .6f));
             string why = sim.repelledAll ? "VICTORY — ALL THREE WAVES BROKEN" : sim.overrun ? "DAWN — BUT THE WALLS ARE THEIRS" : sim.outcome == 1 ? "DAWN — THE CASTLE HOLDS" : sim.LordDown ? "THE LORD HAS FALLEN" : "THE KEEP HAS FALLEN";
-            GUI.Label(new Rect(0, H0 * .3f, W0, 40 * U), why, stBig);
-            if (lordBot < 0) GUI.Label(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), camp != null && camp.mode == 1 ? "tap: the morning after" : "tap to ride again", stBig2);
+            Lb(new Rect(0, H0 * .3f, W0, 40 * U), why, stBig);
+            if (lordBot < 0) Lb(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), camp != null && camp.mode == 1 ? "tap: the morning after" : "tap to ride again", stBig2);
         }
     }
 
@@ -615,13 +628,22 @@ public partial class BattleView
         }
         for (int k = 0; k < 3; k++) if (sim.sev[k] > .12f) { var c = Sev(sim.sev[k]); c.a = .5f + .5f * Mathf.Sin(Time.time * 8f); Disc(P(BattleSim.ThreatAt[k]), 7, c); }
         if (!sim.LordDown) { Disc(P(sim.LordPos), 5, new Color(1, .85f, .2f)); Disc(P(sim.LordPos + sim.LordFwd * 10f), 2.5f, new Color(1, .85f, .2f)); }
-        if (lordSel >= 0) GUI.Label(new Rect(r.x, r.yMax + 2, r.width, 20 * Ui), "tap the map: hold there", stTag);
+        if (lordSel >= 0) Lb(new Rect(r.x, r.yMax + 2, r.width, 20 * Ui), "tap the map: hold there", stTag);
     }
 
     // ---------------- frame-rate check: -warDemo lordfps (bot rides, uncapped, 15 s measured after 90 s of battle) ----------------
     IEnumerator LordFps()
     {
-        Begin(null); lordBot = 2; LordSetup();
+        int fpsNight = int.Parse(Arg("-warNight", "0"));
+        if (fpsNight > 0)
+        {   // gate 2b: a late campaign night: stone and outer wall, a full garrison of every troop kind, the enemy at that night's size
+            var c = LordCampaign.New(); c.battle = fpsNight; c.wallStage = 2; c.barracks = 2; c.smithy = 2;
+            CampaignSquad Q(Tp t, int n) => new CampaignSquad { cls = W.Base((byte)t), typ = (byte)t, size = n, men = n };
+            c.squads = new[] { Q(Tp.Crossbow, 50), Q(Tp.Longbow, 50), Q(Tp.Crossbow, 50), Q(Tp.Pike, 50), Q(Tp.Sword, 50), Q(Tp.Pike, 50), Q(Tp.Spear, 50),
+                Q(Tp.Ballista, 30), Q(Tp.Oil, 30), Q(Tp.Engineer, 30), Q(Tp.HeavyCav, 40), new CampaignSquad { cls = (byte)Cls.Cavalry, typ = (byte)Cls.Cavalry, size = 30, men = 30, guard = true } };
+            Campaign.Derive(c); camp = c; Begin(c); lordBot = 2; LordSetup(); CastleDress(false);
+        }
+        else { Begin(null); lordBot = 2; LordSetup(); }
         float ff = float.Parse(Arg("-warFF", "90"), System.Globalization.CultureInfo.InvariantCulture);
         while (sim.time < ff && sim.outcome == 0) { sim.LordBot(2); sim.Step(.05f); }
         Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0;
@@ -637,7 +659,7 @@ public partial class BattleView
         long unitTris = HasArt ? ArtTris() : 0;
         var lines = new[]
         {
-            $"lord-mode fps check  screen {Screen.width}x{Screen.height}  battle time {ff:0}-{sim.time:0} s  {SystemInfo.graphicsDeviceName}",
+            $"lord-mode fps check  night {fpsNight}  screen {Screen.width}x{Screen.height}  battle time {ff:0}-{sim.time:0} s  {SystemInfo.graphicsDeviceName}",
             $"avg fps {frames / secs:0.0}   worst frame {worst * 1000:0} ms   units alive avg {aliveSum / max(1, frames)} of {sim.N}",
             $"model instances {artN}  unit+engine triangles submitted {unitTris}  scenery triangles {sceneryTris}",
         };

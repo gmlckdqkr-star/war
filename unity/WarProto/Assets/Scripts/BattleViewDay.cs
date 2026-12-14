@@ -15,6 +15,8 @@ public partial class BattleView
     int dayStage;             // 0 the night's report, 1 the perk, 2 building and placing, 3 the end
     int daySite = -1; string dayNote = ""; float dayNoteT = -10;
     static bool nightNext;    // survives the scene reload: the next load is the night
+    static bool dayAgain; static string dayAgainNote;   // gate 2b: the garrison was re-formed; reload straight back into the day
+    bool dayForm;             // the troop panel is open
     readonly List<GameObject> dressed = new List<GameObject>();
     readonly Rect[] siteR = new Rect[LordCampaign.SiteCount];
 
@@ -22,7 +24,7 @@ public partial class BattleView
     static void SaveLord(CampaignState c) { try { File.WriteAllText(LordSavePath, JsonUtility.ToJson(c, true)); } catch (Exception e) { Debug.LogWarning(e.Message); } }
     static CampaignState LoadLord()
     {
-        try { if (File.Exists(LordSavePath)) { var c = JsonUtility.FromJson<CampaignState>(File.ReadAllText(LordSavePath)); if (c != null && c.version == 1 && c.mode == 1) return c; } }
+        try { if (File.Exists(LordSavePath)) { var c = JsonUtility.FromJson<CampaignState>(File.ReadAllText(LordSavePath)); if (c != null && c.version == 1 && c.mode == 1) { LordCampaign.Normalize(c); return c; } } }
         catch (Exception e) { Debug.LogWarning(e.Message); }
         return null;
     }
@@ -36,6 +38,14 @@ public partial class BattleView
         if (isNight) { day = false; return; }
         day = true; TacToggle(true); tacK = 1f; daySite = -1;
         dayStage = camp.Over ? 3 : camp.results.Count > 0 ? 0 : camp.offer.Length > 0 ? 1 : 2;
+        if (dayAgain) { dayAgain = false; dayStage = 2; dayForm = true; if (dayAgainNote != null) Note(dayAgainNote); dayAgainNote = null; }
+    }
+
+    // the garrison changed (a squad formed, retrained or sent home): save and rebuild the castle's men for the day
+    void DayReform(string note)
+    {
+        if (demo != "") { Rebegin(camp); CastleDress(true); TacToggle(true); tacK = 1f; tsel.Clear(); RefreshCards(); dayForm = true; Note(note); return; }   // the video: no reload
+        SaveLord(camp); dayAgain = true; dayAgainNote = note; nightNext = false; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     void Note(string s) { dayNote = s; dayNoteT = Time.time; }
@@ -111,7 +121,41 @@ public partial class BattleView
     Rect SiteBuildR { get { var p = SitePanel; return new Rect(p.x + 8 * Ui, p.yMax - DayBtnH - 8 * Ui, p.width - 16 * Ui, DayBtnH); } }
     Rect PerkR(int k) { float gap = 10 * Ui, w = (Screen.width - 24 * Ui - 2 * gap) / 3f; return new Rect(12 * Ui + k * (w + gap), Screen.height * .26f, w, Screen.height * .34f); }
     Rect DayCenterBtn => new Rect(Screen.width * .5f - 120 * Ui, Screen.height * .66f, 240 * Ui, DayBtnH);
-    byte ArmCls => tsel.Count > 0 ? sim.sq[tsel[0]].cls : (byte)Cls.Spear;
+    byte ArmCls => tsel.Count > 0 ? sim.sq[tsel[0]].typ : (byte)Tp.Militia;
+    // the troop panel: every kind of troop, the ones the walls have unlocked first
+    Rect FormPanel { get { float w = min(360 * Ui, Screen.width * .55f), h = min(Screen.height - 150 * Ui, 7 * (DayBtnH * .8f + 4 * Ui) + 64 * Ui); return new Rect(6 * Ui, 62 * Ui, w, h); } }
+    Rect FormR(int k) { var p = FormPanel; float bh = DayBtnH * .8f, w = (p.width - 24 * Ui) / 2f; return new Rect(p.x + 8 * Ui + (k % 2) * (w + 8 * Ui), p.y + 40 * Ui + (k / 2) * (bh + 4 * Ui), w, bh); }
+    int SelGarrison() { if (tsel.Count != 1) return -1; int g = sim.GarrisonIndex(tsel[0]); return g >= 0 && g < camp.squads.Length && !camp.squads[g].guard ? g : -1; }
+    bool FormPress(Vector2 gp)
+    {
+        int g = SelGarrison();
+        for (int k = 0; k < LordCampaign.Roster.Length; k++)
+        {
+            if (!FormR(k).Contains(gp)) continue;
+            byte t = LordCampaign.Roster[k];
+            if (!LordCampaign.Unlocked(camp, t)) { Note(LordCampaign.Tier(t) == 1 ? "needs the stone wall" : "needs the outer wall"); return true; }
+            if (g >= 0)
+            {
+                if (camp.squads[g].typ == t) { Note("they are that already"); return true; }
+                int c = LordCampaign.RetrainCost(camp, g, t);
+                if (LordCampaign.Retrain(camp, g, t)) DayReform($"retrained as {LordCampaign.TypeName[t]}"); else Note($"not enough gold ({c})");
+            }
+            else
+            {
+                if (LordCampaign.Squads(camp) >= LordCampaign.Slots(camp)) { Note("no room: build the barracks, or send a squad home"); return true; }
+                int c = LordCampaign.FormCost(camp, t);
+                if (LordCampaign.Form(camp, t)) DayReform($"{LordCampaign.TypeName[t]} formed"); else Note($"not enough gold ({c})");
+            }
+            return true;
+        }
+        if (DisbandR.Contains(gp))
+        {
+            if (g < 0) Note("pick one squad to send home"); else if (LordCampaign.Disband(camp, g)) DayReform("squad sent home"); 
+            return true;
+        }
+        return FormPanel.Contains(gp);
+    }
+    Rect DisbandR { get { var p = FormPanel; return new Rect(p.x + 8 * Ui, p.yMax - DayBtnH * .8f - 8 * Ui, p.width - 16 * Ui, DayBtnH * .8f); } }
 
     bool DayPress(Vector2 gp)
     {
@@ -122,6 +166,7 @@ public partial class BattleView
             if (DayCenterBtn.Contains(gp)) { var c = LordCampaign.New(); SaveLord(c); nightNext = false; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
             return true;
         }
+        if (dayForm && FormPress(gp)) return true;
         // build site panel
         if (daySite >= 0 && SiteBuildR.Contains(gp))
         {
@@ -133,20 +178,21 @@ public partial class BattleView
         }
         if (daySite >= 0 && SitePanel.Contains(gp)) return true;
         // actions
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < 5; k++)
         {
             if (!DayBtnR(k).Contains(gp)) continue;
+            if (k == 4) { dayForm = !dayForm; if (dayForm) daySite = -1; return true; }
             switch (k)
             {
                 case 0: { int c = LordCampaign.RepairCost(camp); if (c <= 0) Note("the walls are whole"); else if (LordCampaign.Repair(camp)) { Note("mended"); DayRefresh(); } else Note("no gold to mend"); break; }
                 case 1: { int m = LordCampaign.Missing(camp); if (m <= 0) Note("every squad is full"); else if (LordCampaign.Recruit(camp)) Note("recruits arrive at nightfall"); else Note("no gold for recruits"); break; }
-                case 2: { int c = LordCampaign.ArmourCost(camp, ArmCls); if (camp.smithy == 0) Note("build the smithy first"); else if (c < 0) Note("best armour already"); else if (LordCampaign.Armour(camp, ArmCls)) Note($"{(Cls)ArmCls} armour improved"); else Note("not enough gold"); break; }
+                case 2: { int c = LordCampaign.ArmourCost(camp, ArmCls); if (camp.smithy == 0) Note("build the smithy first"); else if (c < 0) Note("best armour already"); else if (LordCampaign.Armour(camp, ArmCls)) Note($"{LordCampaign.TypeName[ArmCls]} armour improved"); else Note("not enough gold"); break; }
                 case 3: SaveLord(camp); nightNext = true; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); break;
             }
             SaveLord(camp);
             return true;
         }
-        for (int k = 0; k < LordCampaign.SiteCount; k++) if (siteR[k].Contains(gp)) { daySite = daySite == k ? -1 : k; return true; }
+        for (int k = 0; k < LordCampaign.SiteCount; k++) if (siteR[k].Contains(gp)) { daySite = daySite == k ? -1 : k; dayForm = false; return true; }
         return false;
     }
 
@@ -158,26 +204,26 @@ public partial class BattleView
         // header
         Fill(new Rect(0, 0, W0, 54 * U), new Color(.05f, .04f, .02f, .7f));
         string head = dayStage == 3 ? "THE CHRONICLE ENDS" : $"DAY — before night {c.battle} of {LordCampaign.Nights}";
-        GUI.Label(new Rect(0, 2, W0, 28 * U), $"<b>{head}</b>", stBig2);
-        GUI.Label(new Rect(0, 28 * U, W0, 24 * U), $"<size={(int)(12 * U)}><color=#ffd34a>GOLD {c.gold}</color>    walls: {new[] { "timber palisade", "stone", "stone + outer wall" }[c.wallStage]}    enemy x{LordCampaign.NightScale(c.battle):0.00}    perks {c.perks.Count}</size>", stBig2);
+        Lb(new Rect(0, 2, W0, 28 * U), $"<b>{head}</b>", stBig2);
+        Lb(new Rect(0, 28 * U, W0, 24 * U), $"<size={(int)(12 * U)}><color=#ffd34a>GOLD {c.gold}</color>    walls: {new[] { "timber palisade", "stone", "stone + outer wall" }[c.wallStage]}    enemy x{LordCampaign.NightScale(c.battle):0.00}    perks {c.perks.Count}</size>", stBig2);
         if (dayStage == 0)
         {
             var r = new Rect(W0 * .08f, H0 * .2f, W0 * .84f, H0 * .42f); Fill(r, new Color(0, 0, 0, .72f));
             int last = c.results.Count > 0 ? c.results[c.results.Count - 1] : 0;
             string res = last == 2 ? "<color=#ff6050>THE CASTLE FELL</color>" : "<color=#9fe08a>THE CASTLE HELD</color>";
-            GUI.Label(new Rect(r.x, r.y + 10 * U, r.width, r.height), $"<b><size={(int)(22 * U)}>NIGHT {c.battle - 1}: {res}</size></b>\n\n" +
+            Lb(new Rect(r.x, r.y + 10 * U, r.width, r.height), $"<b><size={(int)(22 * U)}>NIGHT {c.battle - 1}: {res}</size></b>\n\n" +
                 $"<size={(int)(13 * U)}>enemies killed {c.lastKills}\nour fallen {c.lastFallen}" + (c.infirmary > 0 ? $"  (back from the infirmary {c.lastBack})" : "") +
                 $"\nchampions you cut down {c.champsByLord}\n\n<color=#ffd34a>+{c.lastIncome} gold</color></size>", stBig2);
-            Fill(DayCenterBtn, new Color(.25f, .45f, .25f, .95f)); GUI.Label(DayCenterBtn, "<b>CONTINUE</b>", stBig2);
+            Fill(DayCenterBtn, new Color(.25f, .45f, .25f, .95f)); Lb(DayCenterBtn, "<b>CONTINUE</b>", stBig2);
             return;
         }
         if (dayStage == 1)
         {
-            GUI.Label(new Rect(0, H0 * .18f, W0, 30 * U), "<b>The lord learns from the night — choose one</b>", stBig2);
+            Lb(new Rect(0, H0 * .18f, W0, 30 * U), "<b>The lord learns from the night — choose one</b>", stBig2);
             for (int k = 0; k < c.offer.Length; k++)
             {
                 var r = PerkR(k); Fill(r, new Color(.12f, .1f, .06f, .9f)); Fill(new Rect(r.x, r.y, r.width, 6 * U), new Color(1f, .8f, .25f));
-                GUI.Label(new Rect(r.x + 6, r.y + 16 * U, r.width - 12, r.height), $"<b><size={(int)(16 * U)}>{BattleSim.PerkName[c.offer[k]]}</size></b>\n\n<size={(int)(12 * U)}>{BattleSim.PerkInfo[c.offer[k]]}</size>", stBig2);
+                Lb(new Rect(r.x + 6, r.y + 16 * U, r.width - 12, r.height), $"<b><size={(int)(16 * U)}>{BattleSim.PerkName[c.offer[k]]}</size></b>\n\n<size={(int)(12 * U)}>{BattleSim.PerkInfo[c.offer[k]]}</size>", stBig2);
             }
             return;
         }
@@ -185,9 +231,9 @@ public partial class BattleView
         {
             bool won = c.results.Count >= LordCampaign.Nights && c.results[c.results.Count - 1] != 2;
             var r = new Rect(0, H0 * .3f, W0, 90 * U); Fill(r, new Color(0, 0, 0, .7f));
-            GUI.Label(r, won ? $"<b><size={(int)(24 * U)}>THE CASTLE STOOD FIVE NIGHTS</size></b>\n<size={(int)(13 * U)}>champions cut down by your hand: {c.champsByLord}</size>"
+            Lb(r, won ? $"<b><size={(int)(24 * U)}>THE CASTLE STOOD FIVE NIGHTS</size></b>\n<size={(int)(13 * U)}>champions cut down by your hand: {c.champsByLord}</size>"
                              : $"<b><size={(int)(24 * U)}>THE CASTLE FELL ON NIGHT {c.results.Count}</size></b>\n<size={(int)(13 * U)}>build stronger walls sooner</size>", stBig2);
-            Fill(DayCenterBtn, new Color(.6f, .45f, .15f, .95f)); GUI.Label(DayCenterBtn, "<b>NEW CAMPAIGN</b>", stBig2);
+            Fill(DayCenterBtn, new Color(.6f, .45f, .15f, .95f)); Lb(DayCenterBtn, "<b>NEW CAMPAIGN</b>", stBig2);
             return;
         }
         // build sites
@@ -199,26 +245,28 @@ public partial class BattleView
             var r = new Rect(p.x - 58 * U, p.y - 22 * U, 116 * U, 36 * U); siteR[k] = r;
             bool can = cost >= 0 && cost <= c.gold;
             Fill(r, k == daySite ? new Color(1f, .8f, .25f, .95f) : cost < 0 ? new Color(.15f, .3f, .15f, .75f) : can ? new Color(.12f, .1f, .06f, .85f) : new Color(.25f, .1f, .08f, .8f));
-            GUI.Label(r, $"<b><size={(int)(10 * U)}>{LordCampaign.SiteName[k]}</size></b>\n<size={(int)(10 * U)}>{(cost < 0 ? "done" : cost + " gold")}</size>", stTag);
+            Lb(r, $"<b><size={(int)(10 * U)}>{LordCampaign.SiteName[k]}</size></b>\n<size={(int)(10 * U)}>{(cost < 0 ? "done" : cost + " gold")}</size>", stTag);
         }
         if (daySite >= 0)
         {
             var pr = SitePanel; Fill(pr, new Color(0, 0, 0, .78f));
             int cost = LordCampaign.Cost(c, daySite);
-            GUI.Label(new Rect(pr.x + 8, pr.y + 4, pr.width - 16, pr.height), $"<b>{LordCampaign.SiteName[daySite]}</b>\n<size={(int)(11 * U)}>{LordCampaign.Next(c, daySite)}</size>", st);
+            Lb(new Rect(pr.x + 8, pr.y + 4, pr.width - 16, pr.height), $"<b>{LordCampaign.SiteName[daySite]}</b>\n<size={(int)(11 * U)}>{LordCampaign.Next(c, daySite)}</size>", st);
             var br = SiteBuildR; Fill(br, cost < 0 ? new Color(.3f, .3f, .3f, .8f) : cost <= c.gold ? new Color(.7f, .5f, .12f, .95f) : new Color(.4f, .15f, .1f, .9f));
-            GUI.Label(br, cost < 0 ? "BUILT" : $"<b>BUILD</b>  {cost} gold", stBig2);
+            Lb(br, cost < 0 ? "BUILT" : $"<b>BUILD</b>  {cost} gold", stBig2);
         }
         // actions
         int rc = LordCampaign.RepairCost(c), miss = LordCampaign.Missing(c), ac = LordCampaign.ArmourCost(c, ArmCls);
         string[] lab =
         {
             rc > 0 ? $"<b>REPAIR</b>  {rc}" : "walls whole",
-            miss > 0 ? $"<b>RECRUIT</b> {miss} men\n<size={(int)(9 * U)}>{LordCampaign.RecruitPrice(c)} gold each</size>" : "squads full",
-            c.smithy == 0 ? "ARMOUR\n<size=" + (int)(9 * U) + ">needs smithy</size>" : ac < 0 ? "best armour" : $"<b>ARMOUR</b> {(Cls)ArmCls}\n<size={(int)(9 * U)}>{ac} gold</size>",
+            miss > 0 ? $"<b>RECRUIT</b> {miss} men\n<size={(int)(9 * U)}>{LordCampaign.RecruitPrice(c, ArmCls)} gold each</size>" : "squads full",
+            c.smithy == 0 ? "ARMOUR\n<size=" + (int)(9 * U) + ">needs smithy</size>" : ac < 0 ? "best armour" : $"<b>ARMOUR</b> {LordCampaign.TypeName[ArmCls]}\n<size={(int)(9 * U)}>{ac} gold</size>",
             $"<b>NIGHT FALLS ▶</b>\n<size={(int)(9 * U)}>night {c.battle}</size>",
+            $"<b>TROOPS</b> {LordCampaign.Squads(c)}/{LordCampaign.Slots(c)}\n<size={(int)(9 * U)}>form · retrain · send home</size>",
         };
-        for (int k = 0; k < 4; k++) { var r = DayBtnR(k); Fill(r, k == 3 ? new Color(.55f, .15f, .12f, .95f) : new Color(.12f, .1f, .06f, .88f)); GUI.Label(r, lab[k], stTag); }
+        if (dayForm) FormGui(c, U);
+        for (int k = 0; k < 5; k++) { var r = DayBtnR(k); Fill(r, k == 3 ? new Color(.55f, .15f, .12f, .95f) : k == 4 && dayForm ? new Color(.85f, .62f, .15f, .95f) : new Color(.12f, .1f, .06f, .88f)); Lb(r, lab[k], stTag); }
         // cards for picking squads
         for (int k = 0; k < cards.Count; k++)
         {
@@ -226,9 +274,29 @@ public partial class BattleView
             Fill(r, tsel.Contains(s) ? new Color(.85f, .62f, .15f, .95f) : new Color(0, 0, 0, .6f));
             Fill(new Rect(r.x, r.y, r.width, 5 * U), IconC(q, kn));
             int g = sim.GarrisonIndex(s); bool posted = g >= 0 && c.posted != null && g < c.posted.Length && c.posted[g];
-            GUI.Label(new Rect(r.x, r.y + 4 * U, r.width, r.height), $"<b><size={(int)(11 * U)}>{Icon(q, kn)}</size></b>\n{q.alive}\n<size={(int)(9 * U)}>{(posted ? "posted" : "at muster")}</size>", stTag);
+            Lb(new Rect(r.x, r.y + 4 * U, r.width, r.height), $"<b><size={(int)(11 * U)}>{Icon(q, kn)}</size></b>\n{q.alive}\n<size={(int)(9 * U)}>{(posted ? "posted" : "at muster")}</size>", stTag);
         }
-        Fill(AllR, new Color(.15f, .3f, .55f, .85f)); GUI.Label(AllR, "<b>ALL</b>\npick", stTag);
-        if (Time.time - dayNoteT < 2.5f) GUI.Label(new Rect(0, H0 * .4f, W0, 30 * U), $"<b>{dayNote}</b>", stBig2);
+        Fill(AllR, new Color(.15f, .3f, .55f, .85f)); Lb(AllR, "<b>ALL</b>\npick", stTag);
+        if (Time.time - dayNoteT < 2.5f) Lb(new Rect(0, H0 * .4f, W0, 30 * U), $"<b>{dayNote}</b>", stBig2);
+    }
+
+    void FormGui(CampaignState c, float U)
+    {
+        var p = FormPanel; Fill(p, new Color(0, 0, 0, .82f));
+        int g = SelGarrison();
+        string head = g >= 0 ? $"<b>RETRAIN</b> {LordCampaign.TypeName[c.squads[g].typ]} ({c.squads[g].men} men) as:" : $"<b>FORM A SQUAD</b> of {LordCampaign.Cap(c)} men  ({LordCampaign.Squads(c)}/{LordCampaign.Slots(c)} squads)";
+        Lb(new Rect(p.x + 8 * U, p.y + 6 * U, p.width - 16 * U, 30 * U), $"<size={(int)(12 * U)}>{head}</size>", st);
+        for (int k = 0; k < LordCampaign.Roster.Length; k++)
+        {
+            byte t = LordCampaign.Roster[k]; var r = FormR(k); bool open = LordCampaign.Unlocked(c, t);
+            int cost = g >= 0 ? LordCampaign.RetrainCost(c, g, t) : LordCampaign.FormCost(c, t);
+            bool same = g >= 0 && c.squads[g].typ == t;
+            Fill(r, !open ? new Color(.18f, .18f, .18f, .85f) : same ? new Color(.15f, .3f, .15f, .9f) : cost <= c.gold ? new Color(.12f, .1f, .06f, .95f) : new Color(.3f, .1f, .08f, .9f));
+            Fill(new Rect(r.x, r.y, 4 * U, r.height), TypeC(t) * (open ? 1f : .5f));
+            string sub = !open ? (LordCampaign.Tier(t) == 1 ? "stone wall" : "outer wall") : same ? "now" : $"{cost} gold";
+            Lb(new Rect(r.x + 4 * U, r.y, r.width - 4 * U, r.height), $"<b><size={(int)(11 * U)}>{LordCampaign.TypeName[t]}</size></b>  <size={(int)(9 * U)}>{sub}</size>\n<size={(int)(8 * U)}>{LordCampaign.TypeInfo[t]}</size>", stTag);
+        }
+        var d = DisbandR; Fill(d, g >= 0 ? new Color(.45f, .2f, .1f, .95f) : new Color(.2f, .2f, .2f, .8f));
+        Lb(d, g >= 0 ? "<b>SEND HOME</b> the picked squad" : "pick a squad to retrain it or send it home", stTag);
     }
 }

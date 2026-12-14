@@ -78,19 +78,19 @@ public partial class BattleView
             var cr = ChargeR; var sr = new Rect(cr.x, cr.yMax + 2 * U, cr.width, 7 * U);
             Fill(sr, new Color(0, 0, 0, .6f));
             Fill(new Rect(sr.x, sr.y, sr.width * saturate(sim.StamFrac), sr.height), sim.winded ? new Color(.9f, .3f, .2f) : sim.stam < BattleSim.ChargeStam ? new Color(1f, .7f, .2f) : new Color(.55f, .85f, 1f));
-            if (sim.winded) GUI.Label(new Rect(cr.x - 40 * U, cr.y - 22 * U, cr.width + 80 * U, 20 * U), "<b>HORSE WINDED — walk to rest it</b>", stTag);
+            if (sim.winded) Lb(new Rect(cr.x - 40 * U, cr.y - 22 * U, cr.width + 80 * U, 20 * U), "<b>HORSE WINDED — walk to rest it</b>", stTag);
             // war cry and banner
             void Ab(Rect r, string name, string sub, float cd, float cdMax, Color on)
             {
                 Fill(r, cd <= 0 ? on : new Color(.25f, .25f, .25f, .7f));
                 if (cd > 0) Fill(new Rect(r.x, r.y, r.width * saturate(cd / cdMax), r.height), new Color(0, 0, 0, .35f));
-                GUI.Label(r, cd > 0 ? $"{name}\n<size={(int)(10 * U)}>{cd:0}s</size>" : $"<b>{name}</b>\n<size={(int)(9 * U)}>{sub}</size>", stTag);
+                Lb(r, cd > 0 ? $"{name}\n<size={(int)(10 * U)}>{cd:0}s</size>" : $"<b>{name}</b>\n<size={(int)(9 * U)}>{sub}</size>", stTag);
             }
             Ab(RallyR, "WAR CRY", "rally, +morale", sim.rallyCd, sim.RallyCdMax, new Color(.25f, .45f, .8f, .9f));
             Ab(FlagR, sim.FlagUp ? $"BANNER {sim.flagT:0}s" : "BANNER", "plant: a post", sim.FlagUp ? 0 : sim.flagCd, BattleSim.FlagCdBase, new Color(.75f, .55f, .12f, .9f));
         }
-        if (Time.time - rallyMsgT < 1.6f) GUI.Label(new Rect(0, H0 * .36f, W0, 40 * U), $"<b><size={(int)(24 * U)}>FOR THE CASTLE!</size></b>", stBig2);
-        if (Time.time - flagMsgT < 2f) GUI.Label(new Rect(0, H0 * .36f, W0, 40 * U), $"<b>BANNER PLANTED</b> — hold this ground {sim.FlagDur:0}s", stBig2);
+        if (Time.time - rallyMsgT < 1.6f) Lb(new Rect(0, H0 * .36f, W0, 40 * U), $"<b><size={(int)(24 * U)}>FOR THE CASTLE!</size></b>", stBig2);
+        if (Time.time - flagMsgT < 2f) Lb(new Rect(0, H0 * .36f, W0, 40 * U), $"<b>BANNER PLANTED</b> — hold this ground {sim.FlagDur:0}s", stBig2);
         // champions: a name over each one near, and his strength at the top when the lord is close
         int near = -1; float nd = 60f;
         for (int w = 0; w < 3; w++)
@@ -100,22 +100,22 @@ public partial class BattleView
             if (d > 110f && tacK < .5f) continue;
             var p = Scr(a.pos.xz, 4.2f); if (p.x < -999) continue;
             var r = new Rect(p.x - 70 * U, p.y - 18 * U, 140 * U, 18 * U); Fill(r, new Color(.45f, .05f, .03f, .8f));
-            GUI.Label(r, $"<size={(int)(9 * U)}><b>{BattleSim.ChampName[w]}</b></size>", stTag);
+            Lb(r, $"<size={(int)(9 * U)}><b>{BattleSim.ChampName[w]}</b></size>", stTag);
         }
         if (near >= 0 && tacK < .5f)
         {
             var a = sim.u[sim.champU[near]]; float mx = BattleSim.ChampHpBase * sim.EnemyScale;
             var r = new Rect(W0 * .5f - 140 * U, 112 * U, 280 * U, 30 * U); Fill(r, new Color(0, 0, 0, .6f));
             Fill(new Rect(r.x + 4, r.yMax - 9 * U, (r.width - 8) * saturate(a.hp / mx), 6 * U), new Color(.9f, .15f, .1f));
-            GUI.Label(new Rect(r.x, r.y, r.width, 20 * U), $"<size={(int)(11 * U)}><b>{BattleSim.ChampName[near]}</b> — cut him down and wave {near + 1} breaks</size>", stTag);
+            Lb(new Rect(r.x, r.y, r.width, 20 * U), $"<size={(int)(11 * U)}><b>{BattleSim.ChampName[near]}</b> — cut him down and wave {near + 1} breaks</size>", stTag);
         }
         if (Time.time - duelMsgT < 2.2f && duelName >= 0)
         {
             var mr = new Rect(0, H0 * .22f, W0, 64 * U); Fill(mr, new Color(.3f, 0, 0, .5f));
-            GUI.Label(mr, $"<b><size={(int)(26 * U)}>DUEL</size></b>\n<size={(int)(13 * U)}>{BattleSim.ChampName[duelName]}</size>", stBig2);
+            Lb(mr, $"<b><size={(int)(26 * U)}>DUEL</size></b>\n<size={(int)(13 * U)}>{BattleSim.ChampName[duelName]}</size>", stBig2);
         }
         for (int w = 0; w < 3; w++)
             if (sim.champDownT[w] >= 0 && sim.time - sim.champDownT[w] < 3f)
-                GUI.Label(new Rect(0, H0 * .3f, W0, 40 * U), $"<b>{BattleSim.ChampName[w]} IS DOWN</b>" + (sim.champByLord[w] ? " — by your hand! his wave wavers" : ""), stBig2);
+                Lb(new Rect(0, H0 * .3f, W0, 40 * U), $"<b>{BattleSim.ChampName[w]} IS DOWN</b>" + (sim.champByLord[w] ? " — by your hand! his wave wavers" : ""), stBig2);
     }
 }

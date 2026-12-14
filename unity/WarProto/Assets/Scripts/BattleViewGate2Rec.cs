@@ -109,4 +109,79 @@ public partial class BattleView
     }
 
     void TacMove(float2 at) { TacSend(at, float2(0, -1)); }
+
+    // Gate 2b video (-warDemo gate2b -warRecord dir), 30 s in Korean. Off camera: night 1 by the bot, then (demo money)
+    // the stone wall and the barracks. On camera: the day's report, the outer wall going up (the last troops unlock), the
+    // troops panel, the hunters retrained as crossbows, boiling oil and a ballista formed; then the night from the wall:
+    // oil on the ladders at the gate, bolts at the siege tower; the lord's view to close.
+    IEnumerator Gate2bRecord()
+    {
+        var c = LordCampaign.New();
+        var b1 = new BattleSim { lordMode = true }; b1.Build(1f, seed * 10u + 1u, c);
+        while (b1.outcome == 0 && b1.time < 330f) { b1.LordBot(2); b1.Step(.05f); }
+        LordCampaign.AfterNight(c, b1); b1.Dispose();
+        c.gold += 2600;                                                       // demo money, so one day shows every step
+        LordCampaign.Build(c, (int)LordCampaign.Site.Wall); LordCampaign.Build(c, (int)LordCampaign.Site.Barracks);
+        if (c.offer.Length > 0) LordCampaign.Take(c, c.offer[0]);
+        c.results.Clear();                                                    // open on the building, not the report
+        LordCampaignOpen(c, false);
+        tacPivot = tacPv = float3(0, 0, 192); tacDist = tacDv = 215f;
+        Time.captureFramerate = 30;
+        if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
+        yield return Wait(1.2f);
+        // ---- the outer wall: the last troops unlock ----
+        int wk = (int)LordCampaign.Site.Wall;
+        tacPivot = float3(-20f, 0, 182f); tacDist = 90f;
+        if (siteR[wk].width > 0) { yield return Finger(siteR[wk].center); DayPress(siteR[wk].center); }
+        yield return Wait(1.2f);
+        yield return Finger(SiteBuildR.center); DayPress(SiteBuildR.center);
+        yield return Wait(1.6f);
+        daySite = -1; tacPivot = float3(20f, 0, 196f); tacDist = 175f;
+        // ---- the troops panel ----
+        yield return Finger(DayBtnR(4).center); DayPress(DayBtnR(4).center);
+        yield return Wait(2.2f);
+        RefreshCards();
+        int hk = -1; for (int k = 0; k < cards.Count; k++) if (sim.sq[cards[k]].typ == (byte)Tp.Hunter) hk = k;
+        if (hk >= 0)
+        {
+            yield return Finger(CardR(hk).center); tsel.Clear(); tsel.Add(cards[hk]);
+            yield return Wait(1.0f);
+            int xb = System.Array.IndexOf(LordCampaign.Roster, (byte)Tp.Crossbow);
+            yield return Finger(FormR(xb).center); DayPress(FormR(xb).center);
+            yield return Wait(1.6f);
+        }
+        foreach (var t in new[] { Tp.Oil, Tp.Ballista })
+        {
+            tsel.Clear();
+            int k = System.Array.IndexOf(LordCampaign.Roster, (byte)t);
+            yield return Finger(FormR(k).center); DayPress(FormR(k).center);
+            tacPivot = float3(40f, 0, 190f); tacDist = 150f;
+            yield return Wait(1.5f);
+        }
+        dayForm = false;
+        yield return Wait(.8f);
+        yield return Finger(DayBtnR(3).center);
+        yield return Wait(.3f);
+        // ---- the night: fast-forward (not recorded) until the oil is poured at the gate ----
+        day = false; Rebegin(camp); CastleDress(false);
+        TacToggle(true); tacK = 1f; tacNoSlow = true; lordBot = 2;
+        recPause = true;
+        while (sim.outcome == 0 && sim.time < 200f && sim.oilPours == 0) { for (int k = 0; k < 20; k++) { sim.LordBot(2); sim.Step(.05f); } yield return null; }
+        tacPivot = tacPv = float3(W.GateX, 0, W.WallZ - 6f); tacDist = tacDv = 62f;
+        yield return null; recPause = false;
+        yield return Wait(6f);
+        // ---- the ballista at the siege tower ----
+        recPause = true;
+        int shot = sim.boltsShot;
+        while (sim.outcome == 0 && sim.time < 260f && sim.boltsShot == shot) { for (int k = 0; k < 10; k++) { sim.LordBot(2); sim.Step(.05f); } yield return null; }
+        tacPivot = tacPv = float3(LordBattleTowerX, 0, W.WallZ - 30f); tacDist = tacDv = 95f;
+        yield return null; recPause = false;
+        yield return Wait(5f);
+        // ---- the lord's view ----
+        TacToggle(false); lordBot = 2; camYaw = degrees(sim.lordYaw);
+        while (recFrame < 900 && recDir != "") yield return null;
+        if (recDir == "") yield return Wait(4f);
+        Quit();
+    }
+    static float LordBattleTowerX => BattleSim.TowerX;
 }

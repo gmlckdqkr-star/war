@@ -28,7 +28,8 @@ public partial class BattleView
     // stones and dust
     const int StoneMax = 12, Ring = 12, PuffMax = 10, PuffBits = 8, EngBoxes = 8;
     readonly List<(float3 p, float t)> puffs = new List<(float3, float)>();
-    int offWreck, offEngine, offStone, offPuff;
+    int offWreck, offEngine, offStone, offPuff, offCrew;
+    const int BoltFx = 12, PourFx = 8, PourBits = 7;   // gate 2b: ballista bolts in flight, boiling oil pouring down
 
     int SiegeLayout(int off)
     {
@@ -36,7 +37,8 @@ public partial class BattleView
         offPuff = offStone + StoneMax * (1 + Ring);
         int L = sim.lad.Length; ladPrevY = new float[L]; ladFallT = new float[L]; ladWreckX = new float[L];
         for (int k = 0; k < L; k++) { ladPrevY[k] = sim.lad[k].y; ladFallT[k] = -99f; ladWreckX[k] = sim.lad[k].x; }
-        return offPuff + PuffMax * PuffBits;
+        offCrew = offPuff + PuffMax * PuffBits;
+        return offCrew + BoltFx + PourFx * PourBits;
     }
 
     // ---------------- per frame: drain the sim's events into the scene ----------------
@@ -44,6 +46,13 @@ public partial class BattleView
     {
         foreach (var cr in sim.fallen) DropBlock(cr.x, cr.y);
         sim.fallen.Clear();
+        foreach (var cr in sim.rebuilt)
+        {   // engineers put the stones back
+            if (cr.x < 0 || cr.x >= W.Cols || cr.y < 0 || cr.y > 4) continue;
+            var g = wallBlk[cr.x, cr.y]; if (g != null) g.SetActive(true);
+            if (cr.y == 4 && merlon[cr.x] != null) merlon[cr.x].SetActive(true);
+        }
+        sim.rebuilt.Clear();
         foreach (var p in sim.impacts) { puffs.Add((p, Time.time)); if (puffs.Count > PuffMax) puffs.RemoveAt(0); }
         sim.impacts.Clear();
 
@@ -240,6 +249,40 @@ public partial class BattleView
                 float a = j * PI / 4f + i, k = age / 1.2f;
                 float3 dp = float3(cos(a), .55f + .1f * (j % 3), sin(a)) * (1.5f + 4f * k);
                 Put(o + j, F4.TRS(puffs[i].p + dp, Q.EulerXYZ(a, k * 2f, 0), float3(1.6f * (1f - .7f * k))), Dust);
+            }
+        }
+        CrewFx();
+    }
+
+    // gate 2b: a bolt is a long dark shaft that crosses the field in a third of a second and stays where it struck;
+    // boiling oil is an amber fall from the wall-walk that splashes at the foot and smokes
+    void CrewFx()
+    {
+        float now = sim.time;
+        for (int i = 0; i < BoltFx; i++)
+        {
+            int bi = sim.bolts.Count - 1 - i; int o = offCrew + i;
+            if (bi < 0) { boxM[o] = F4.zero; continue; }
+            var b = sim.bolts[bi]; float age = now - b.t0;
+            if (age > 4f || age < 0) { boxM[o] = F4.zero; continue; }
+            float k = saturate(age / .3f); float3 dir = normalizesafe(b.to - b.from); float3 p = lerp(b.from, b.to, k);
+            Put(o, F4.TRS(p - dir * 1.1f, Q.LookRotationSafe(dir, float3(0, 1, 0)), float3(.12f, .12f, 2.4f)), DarkWood);
+        }
+        var oil = float4(.95f, .6f, .15f, 1); var smoke = float4(.2f, .18f, .16f, 1);
+        for (int i = 0; i < PourFx; i++)
+        {
+            int pi = sim.pours.Count - 1 - i; int o = offCrew + BoltFx + i * PourBits;
+            float age = pi < 0 ? 99f : now - sim.pours[pi].t;
+            if (age > 1.8f || age < 0) { for (int j = 0; j < PourBits; j++) boxM[o + j] = F4.zero; continue; }
+            float2 at = sim.pours[pi].at; float top = W.WallTop + .6f, foot = W.Height(at.x, at.y);
+            float fall = saturate(age / .35f), h = (top - foot) * fall, fade = 1f - saturate((age - 1.1f) / .7f);
+            Put(o, F4.TRS(float3(at.x, top - h * .5f, at.y + .6f), Q.identity, float3(1.3f * fade + .05f, h, .5f)), oil);   // the fall
+            for (int j = 1; j < PourBits; j++)
+            {   // the splash spreading at the foot, then smoke
+                float a = j * 2f * PI / (PourBits - 1) + pi, r = (.5f + 3.5f * saturate((age - .3f) / .8f)) * fall;
+                bool sm = age > .9f;
+                Put(o + j, F4.TRS(float3(at.x + cos(a) * r, foot + .2f + (sm ? (age - .9f) * 3f : 0), at.y + sin(a) * r * .6f), Q.RotateY(a),
+                    sm ? float3(1.4f * fade + .05f) : float3(1.1f, .25f, .7f)), sm ? smoke : oil);
             }
         }
     }

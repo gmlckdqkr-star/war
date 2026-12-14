@@ -374,7 +374,7 @@ public partial class BattleSim
         int ram = -1; for (int e = 0; e < eng.Length; e++) if (eng[e].kind == 2 && EngineWorks(e)) ram = e;
         bool need = !gateOpen && ram >= 0 && distance(sq[eng[ram].squad].centroid, float2(W.GateX, W.WallZ)) < 45f;
         if (gateDef >= 0 && (!need || sq[gateDef].alive < 6 || sq[gateDef].order == (byte)Ord.Rout || sq[gateDef].sel != 0)) gateDef = -1;
-        if (need && gateDef < 0) gateDef = NearestSquad(1, float2(W.GateX, W.WallZ), r => r.cls == (byte)Cls.Archer && r.cy > 5f && r.alive >= 6 && r.order != (byte)Ord.Rout && r.sel == 0, 60f);
+        if (need && gateDef < 0) gateDef = NearestSquad(1, float2(W.GateX, W.WallZ), r => r.cls == (byte)Cls.Archer && W.Shoots(r.typ) && r.cy > 5f && r.alive >= 6 && r.order != (byte)Ord.Rout && r.sel == 0, 60f);
         if (gateDef >= 0)
         {
             var q = sq[gateDef]; float2 post = float2(W.GateX, W.WallZ - .9f);
@@ -390,7 +390,7 @@ public partial class BattleSim
             for (int s = 0; s < S; s++)
             {
                 var r = sq[s];
-                if (r.team != 1 || r.cls != (byte)Cls.Archer || r.alive == 0 || r.cy < 5f || r.sel != 0 || r.order == (byte)Ord.Rout || archOn[s] >= 0) continue;
+                if (r.team != 1 || r.cls != (byte)Cls.Archer || !W.Shoots(r.typ) || r.alive == 0 || r.cy < 5f || r.sel != 0 || r.order == (byte)Ord.Rout || archOn[s] >= 0) continue;
                 float d = distance(r.centroid, c); if (d < bd) { bd = d; b = s; }
             }
             if (b >= 0) archOn[b] = eng[e].squad;

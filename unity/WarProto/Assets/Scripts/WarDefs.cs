@@ -4,6 +4,9 @@ using static Unity.Mathematics.math;
 
 // Grey-box war prototype: shared data types and world geometry (Burst-safe, no managed state).
 public enum Cls : byte { Spear, Sword, Archer, Cavalry, Ladder, Commander, Crew }  // Crew: siege engine crews
+// gate 2b: troop types. 0..6 are the classes above; the others fight with one of those behaviours (W.Base) and their own stats.
+// Oil, Engineer and Ballista are wall crews: archer-like on the wall walk but with no bow; BattleCrews.cs gives them their work.
+public enum Tp : byte { Spear, Sword, Archer, Cavalry, Ladder, Commander, Crew, Militia, Hunter, Crossbow, Pike, Longbow, HeavyCav, Oil, Engineer, Ballista, Heavy }
 public enum Ord : byte { Idle, Move, Attack, Assault, Rout }
 
 public struct Stat { public float hp, dmg, cd, reach, speed, armor, radius, spacing; }
@@ -14,6 +17,7 @@ public struct Unit
     public float yaw, hp, cd, phase, swing, deadT, climb, ammo, stun;   // stun: knocked down by a charge (seconds left)
     public int squad, slot;
     public byte team, cls, state, onWall; // state: 0 alive, 1 climbing ladder, 2 dead
+    public byte typ;                      // gate 2b: troop type (Tp); cls is its behaviour (W.Base)
 }
 
 public struct Squad
@@ -21,10 +25,11 @@ public struct Squad
     public float2 anchor, fwd, dest, destFwd, centroid, braceDir;
     public float cy, morale, speed, spacing, engageR, ammo, braceT, march;   // march: seconds since the squad set off (gate 2: the ranks step off one after another)
     public int files, alive, size, target, ladder, wave;
+    public byte typ;   // gate 2b: troop type (Tp)
     public byte team, cls, order, wall, fire, sel, aura, combat, engine, gap, horn, brace, ride, guard;   // guard: inside the lord's planted banner (takes less) // ride: horse riding through (wheeling off, going home), not stopping to fight; brace: spear block halted with spears grounded against horse; engine: 0 none, 1 catapult, 2 ram; gap: storm openings first; horn: relief horse (routs off the map)
 }
 
-public struct Arrow { public float3 pos, vel; public float life, mul; public byte team, state; } // state 0 free, 1 flying, 2 stuck
+public struct Arrow { public float3 pos, vel; public float life, mul; public byte team, state, typ; }   // typ: the shooter's troop type (crossbow bolts pierce) // state 0 free, 1 flying, 2 stuck
 
 public static class W
 {
@@ -49,10 +54,33 @@ public static class W
         return false;
     }
 
+    // ---- gate 2b troop types ----
+    public const int Types = 17;
+    static readonly byte[] BaseT = { 0, 2, 2, 0, 2, 3, 2, 2, 2, 1 };   // Militia..Heavy -> spear, archer, archer, spear, archer, cavalry, (oil, engineer, ballista: archer-like), sword
+    public static byte Base(byte t) => t < 7 ? t : BaseT[t - 7];
+    public static bool Crew(byte t) => t == (byte)Tp.Oil || t == (byte)Tp.Engineer || t == (byte)Tp.Ballista;
+    public static bool Shoots(byte t) => t == (byte)Tp.Archer || t == (byte)Tp.Hunter || t == (byte)Tp.Crossbow || t == (byte)Tp.Longbow;
+    public static bool WallTroop(byte t) => Shoots(t) || Crew(t);   // stands on the wall walk in the campaign
+    public static float RangeOf(byte t) => t == (byte)Tp.Hunter ? 42f : t == (byte)Tp.Crossbow ? 100f : t == (byte)Tp.Longbow ? 150f : Crew(t) ? 0f : Range;
+    public static float ShotMul(byte t) => t == (byte)Tp.Hunter ? 2.3f : t == (byte)Tp.Crossbow ? 1.9f : t == (byte)Tp.Longbow ? 1.15f : 1f;
+    public static float ShotCd(byte t) => t == (byte)Tp.Hunter ? 2.4f : t == (byte)Tp.Crossbow ? 5.6f : t == (byte)Tp.Longbow ? 3.0f : 3.4f;
+    public static float Pierce(byte t) => t == (byte)Tp.Crossbow ? .8f : t == (byte)Tp.Hunter ? .4f : t == (byte)Tp.Longbow ? .3f : 0f;   // share of the target's armour a missile ignores
+    public static bool Shield(byte t) => t == (byte)Tp.Sword || t == (byte)Tp.Commander || t == (byte)Tp.Heavy;
+
     public static Stat S(byte c)
     {
         switch (c)
         {
+            case 7: return new Stat { hp = 92, dmg = 11, cd = 1.35f, reach = 2.2f, speed = 3.2f, armor = .18f, radius = .38f, spacing = 1.3f };    // militia: a spear and a padded coat
+            case 8: return new Stat { hp = 75, dmg = 8, cd = 1.3f, reach = 1.3f, speed = 3.8f, armor = .1f, radius = .36f, spacing = 1.5f };      // hunter (javelins)
+            case 9: return new Stat { hp = 85, dmg = 8, cd = 1.4f, reach = 1.2f, speed = 3.3f, armor = .3f, radius = .37f, spacing = 1.5f };      // crossbow
+            case 10: return new Stat { hp = 105, dmg = 14, cd = 1.4f, reach = 3.4f, speed = 3.0f, armor = .32f, radius = .38f, spacing = 1.2f };  // pike
+            case 11: return new Stat { hp = 75, dmg = 7, cd = 1.4f, reach = 1.2f, speed = 3.6f, armor = .12f, radius = .36f, spacing = 1.6f };    // longbow
+            case 12: return new Stat { hp = 260, dmg = 24, cd = 1.2f, reach = 1.9f, speed = 7.6f, armor = .5f, radius = .85f, spacing = 2.6f };   // heavy horse
+            case 13: return new Stat { hp = 80, dmg = 7, cd = 1.4f, reach = 1.2f, speed = 3.0f, armor = .15f, radius = .4f, spacing = 1.5f };     // boiling oil crew
+            case 14: return new Stat { hp = 90, dmg = 9, cd = 1.4f, reach = 1.3f, speed = 3.0f, armor = .2f, radius = .4f, spacing = 1.5f };      // engineers (mallets)
+            case 15: return new Stat { hp = 80, dmg = 7, cd = 1.4f, reach = 1.2f, speed = 3.0f, armor = .15f, radius = .4f, spacing = 1.6f };     // ballista crew
+            case 16: return new Stat { hp = 150, dmg = 18, cd = 1.2f, reach = 1.5f, speed = 2.9f, armor = .58f, radius = .42f, spacing = 1.35f }; // enemy heavy foot in plate
             case 0: return new Stat { hp = 100, dmg = 13, cd = 1.3f, reach = 2.3f, speed = 3.2f, armor = .25f, radius = .38f, spacing = 1.3f };
             case 1: return new Stat { hp = 110, dmg = 17, cd = 1.1f, reach = 1.4f, speed = 3.4f, armor = .35f, radius = .38f, spacing = 1.3f };
             case 2: return new Stat { hp = 70, dmg = 6, cd = 1.4f, reach = 1.2f, speed = 3.6f, armor = .1f, radius = .36f, spacing = 1.6f };
@@ -66,6 +94,16 @@ public static class W
     // Counter system: spear > cavalry > archer, sword > spear in melee, archers out-range everyone.
     public static float Mult(byte a, byte d)
     {
+        if (a >= 7 || d >= 7)
+        {   // gate 2b: the types fight as their base classes, plus their own edges
+            float m = Mult(Base(a), Base(d));
+            if (a == (byte)Tp.Pike && Base(d) == 3) m *= 1.6f;                 // pikes: horse dies on the points
+            if (a == (byte)Tp.Militia && Base(d) == 3) m *= .7f;                // militia: brave but not drilled for it
+            if (a == (byte)Tp.HeavyCav && d != (byte)Tp.Pike && Base(d) != 3) m *= 1.25f;
+            if (d == (byte)Tp.HeavyCav && Base(a) == 0) m *= .8f;               // barded horse: spears glance
+            if (a == (byte)Tp.Heavy && Base(d) == 0) m *= 1.2f;                  // plate walks through a thin spear line
+            return m;
+        }
         if (a == 0 && d == 3) return 3f;
         if (a == 3 && d == 2) return 2.5f;
         if (a == 3 && d == 4) return 1.6f;

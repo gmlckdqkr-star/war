@@ -313,33 +313,37 @@ public static class WarEditor
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         int seeds = int.Parse(Arg("-warSeeds", "6"), inv);
         string outPath = Arg("-warOut", "lord_campaign_test.txt");
-        var rows = new List<string>(); int[] full = new int[2]; float[] nightsSum = new float[2];
-        for (int b = 0; b < 2; b++)
+        var rows = new List<string>(); int[] full = new int[3]; float[] nightsSum = new float[3], fallenSum = new float[3], killSum = new float[3];
+        string[] pol = { "builds nothing", "builds, first troops only", "builds, new troops" };
+        string pols = Arg("-warPolicies", "012");
+        foreach (char pc in pols)
             for (uint seed = 1; seed <= seeds; seed++)
             {
-                var c = LordCampaign.New(); var res = new List<string>(); var built = new List<string>();
+                int b = pc - '0';
+                var c = LordCampaign.New(); var res = new List<string>(); var built = new List<string>(); int fallen = 0, killed = 0, oil = 0, bolts = 0, mended = 0;
                 while (!c.Over)
                 {
                     int night = c.battle;
                     var s = new BattleSim { lordMode = true, botHorn = false };
                     s.Build(1f, seed * 10u + (uint)night, c);
                     while (s.outcome == 0 && s.time < 330f) { s.LordBot(2); s.Step(.05f); }
-                    res.Add(s.outcome == 1 ? (s.repelledAll ? "W" : "D") : "L");
-                    LordCampaign.AfterNight(c, s); s.Dispose();
-                    if (!c.Over) foreach (var d in LordCampaign.BotDay(c, b == 1)) if (d.StartsWith("build")) built.Add($"n{night}:{d.Substring(6)}");
+                    res.Add(s.outcome == 1 ? (s.repelledAll ? "W" : "D") : s.LordDown ? "Ll" : s.time >= 329f ? "Lt" : "Lk");
+                    LordCampaign.AfterNight(c, s); fallen += c.lastFallen; killed += c.lastKills; oil += s.oilKills; bolts += s.boltKills; mended += (int)s.wallMended; s.Dispose();
+                    if (!c.Over) foreach (var d in LordCampaign.BotDay(c, b)) if (d.StartsWith("build") || d.StartsWith("form") || d.StartsWith("retrain")) built.Add($"n{night}:{d}");
                 }
-                int survived = 0; foreach (var r in res) if (r != "L") survived++;
-                nightsSum[b] += survived; if (survived == LordCampaign.Nights) full[b]++;
-                rows.Add($"| {(b == 1 ? "builds" : "builds nothing")} | {seed} | {string.Join(" ", res)} | {survived}/{LordCampaign.Nights} | {c.gold} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} | {LordCampaign.Missing(c)} | {string.Join(", ", built)} |");
+                int survived = 0; foreach (var r in res) if (r[0] != 'L') survived++;
+                nightsSum[b] += survived; fallenSum[b] += fallen; killSum[b] += killed; if (survived == LordCampaign.Nights) full[b]++;
+                var mix = new List<string>(); foreach (var g in c.squads) mix.Add(((Tp)g.typ).ToString() + (g.guard ? "*" : ""));
+                rows.Add($"| {pol[b]} | {seed} | {string.Join(" ", res)} | {survived}/{LordCampaign.Nights} | {killed} | {fallen} | {oil}/{bolts}/{mended} | {c.gold} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} | {string.Join(" ", mix)} | {string.Join(", ", built)} |");
             }
         var head = new List<string>
         {
             $"# Gate 2 campaign check: roaming lord bot, {LordCampaign.Nights} nights, seeds={seeds}",
-            $"survived all five nights: builds nothing {full[0]}/{seeds} (avg {nightsSum[0] / seeds:0.0} nights), builds {full[1]}/{seeds} (avg {nightsSum[1] / seeds:0.0} nights)",
-            "nights: W all three waves broken, D held to dawn, L fell (the campaign ends)",
+            $"survived all five nights: {pol[0]} {full[0]}/{seeds} (avg {nightsSum[0] / seeds:0.0} nights), {pol[1]} {full[1]}/{seeds} (avg {nightsSum[1] / seeds:0.0} nights, {killSum[1] / seeds:0} killed, {fallenSum[1] / seeds:0} fallen), {pol[2]} {full[2]}/{seeds} (avg {nightsSum[2] / seeds:0.0} nights, {killSum[2] / seeds:0} killed, {fallenSum[2] / seeds:0} fallen)",
+            "nights: W all three waves broken, D held to dawn, L fell (the campaign ends). oil/bolts/mended: men killed by boiling oil, by ballista bolts, wall HP mended by engineers (whole campaign). squads: last garrison, * = the lord's knights",
             "",
-            "| policy | seed | nights | survived | gold left | walls | men missing | built |",
-            "|---|---|---|---|---|---|---|---|"
+            "| policy | seed | nights | survived | enemies killed | our fallen | oil/bolts/mended | gold left | walls | squads | built, formed, retrained |",
+            "|---|---|---|---|---|---|---|---|---|---|---|"
         };
         head.AddRange(rows);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
@@ -347,4 +351,62 @@ public static class WarEditor
         foreach (var l in head) Debug.Log("[War] " + l);
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
+    // Gate 2b counter check: one night (default the 4th: men in plate at the gate, their horse waiting for it to break)
+    // fought again and again with one thing changed. Does the counter do what its card says?
+    public static void CounterTest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seeds = int.Parse(Arg("-warSeeds", "5"), inv), night = int.Parse(Arg("-warNight", "4"), inv);
+        string outPath = Arg("-warOut", "counter_test.txt");
+        CampaignSquad Sq(Tp t, int n) => new CampaignSquad { cls = W.Base((byte)t), typ = (byte)t, size = n, men = n };
+        var variants = new List<(string name, System.Action<CampaignState> mod)>
+        {
+            ("gate wall: archers (base)", c => { }),
+            ("gate wall: crossbows", c => { c.squads[0] = Sq(Tp.Crossbow, 40); }),
+            ("gate wall: longbows", c => { c.squads[0] = Sq(Tp.Longbow, 40); }),
+            ("gate ground: spearmen", c => { c.squads[3] = Sq(Tp.Spear, 40); }),
+            ("gate ground: pikemen", c => { c.squads[3] = Sq(Tp.Pike, 40); }),
+            ("gate ground: swords", c => { c.squads[3] = Sq(Tp.Sword, 40); }),
+            ("+ boiling oil over the gate", c => { Add(c, Sq(Tp.Oil, 30)); }),
+            ("+ ballista", c => { Add(c, Sq(Tp.Ballista, 30)); }),
+            ("+ engineers", c => { Add(c, Sq(Tp.Engineer, 30)); }),
+        };
+        var rows = new List<string>();
+        foreach (var (name, mod) in variants)
+        {
+            float won = 0, heavyK = 0, horseK = 0, gateLost = 0, oilK = 0, ladT = 0, boltK = 0, towerT = 0, towerN = 0, gateHp = 0, mended = 0, killed = 0, fallen = 0;
+            for (uint seed = 1; seed <= seeds; seed++)
+            {
+                var c = LordCampaign.New(); c.battle = night; c.wallStage = 1; Campaign.Derive(c); mod(c);
+                var s = new BattleSim { lordMode = true, botHorn = false };
+                s.Build(1f, seed * 10u + (uint)night, c);
+                int gateSq = -1; for (int q = 0; q < s.S; q++) if (s.GarrisonIndex(q) == 3) gateSq = q;
+                int gate0 = gateSq >= 0 ? s.sq[gateSq].alive : 0; float tUp = -1;
+                while (s.outcome == 0 && s.time < 330f) { s.LordBot(2); s.Step(.05f); if (tUp < 0 && s.towerUp) tUp = s.time; }
+                if (s.outcome == 1) won++;
+                for (int i = 0; i < s.N; i++) { var u = s.u[i]; if (u.team != 0 || u.state != 2 || u.hp > 0) continue; if (u.typ == (byte)Tp.Heavy) heavyK++; if (u.cls == (byte)Cls.Cavalry) horseK++; }
+                if (gateSq >= 0) gateLost += gate0 - s.sq[gateSq].alive;
+                oilK += s.oilKills; ladT += s.ladBurnt; boltK += s.boltKills; mended += s.wallMended; gateHp += s.GateHpFrac;
+                if (tUp >= 0) { towerT += tUp; towerN++; }
+                killed += s.start[0] - s.alive[0]; fallen += s.start[1] - s.alive[1];
+                s.Dispose();
+            }
+            float n = seeds;
+            rows.Add($"| {name} | {won}/{seeds} | {killed / n:0} | {fallen / n:0} | {heavyK / n:0.0} | {horseK / n:0.0} | {gateLost / n:0.0} | {gateHp / n * 100:0}% | {oilK / n:0.0} / {ladT / n:0.0} | {boltK / n:0.0} | {(towerN > 0 ? $"{towerT / towerN:0}s ({towerN}/{seeds})" : "never")} | {mended / n:0} |");
+        }
+        var head = new List<string>
+        {
+            $"# Gate 2b counter check: night {night}, stone wall, roaming lord bot, seeds={seeds} (averages per night)",
+            "Each row changes one thing from the first. gate ground = the squad posted inside the gate (militia in the base).",
+            "",
+            "| variant | held | enemies killed | our fallen | men in plate killed | their horse killed | gate squad lost | gate HP left | oil kills / ladders toppled | bolt kills | siege tower up at | wall HP mended |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|"
+        };
+        head.AddRange(rows);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+        File.WriteAllLines(outPath, head);
+        foreach (var l in head) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+    static void Add(CampaignState c, CampaignSquad g) { var l = new List<CampaignSquad>(c.squads); int at = l.FindIndex(x => x.guard); l.Insert(at < 0 ? l.Count : at, g); c.squads = l.ToArray(); }
 }

@@ -12,6 +12,8 @@ using static Unity.Mathematics.math;
 public class CampaignSquad
 {
     public byte cls;     // Cls: 0 spear, 1 sword, 2 archer, 3 cavalry
+    public byte typ;     // gate 2b: troop type (Tp); old saves have 0 here and are read as typ = cls
+    public bool guard;   // gate 2b: the lord's own knights (fixed, not in the squad slots)
     public int size;     // full strength
     public int men;      // standing now (losses carry over until recruits fill them)
     public int vet;      // battles survived, 0..3
@@ -30,7 +32,7 @@ public class CampaignState
     public bool[] tower = new bool[Campaign.TowerX.Length];
     public int gateLvl;                          // 0..2
     public float gateHp = -1f;                   // -1: full
-    public int[] classLvl = new int[8];          // armour upgrades per class, 0..2
+    public int[] classLvl = new int[W.Types];    // armour upgrades per troop type (gate 2b; was per class, 8 long), 0..2
     public CampaignSquad[] squads;               // the castle's garrison, in the sim's defender order (no commander, no relief horse, no tower archers)
     public List<int> results = new List<int>();  // per battle fought: 1 held, 2 fell, 0 timeout
     public List<string> log = new List<string>();
@@ -207,6 +209,7 @@ public static class Campaign
         return any;
     }
 
+    public static int ClassLvl(CampaignState s, byte t) => s.classLvl != null && t < s.classLvl.Length ? s.classLvl[t] : 0;
     public static int UpgradeCost(CampaignState s, byte cls) => Army.UpgradeCost(cls, s.classLvl[cls] + 1);
     public static bool Upgrade(CampaignState s, byte cls)
     {

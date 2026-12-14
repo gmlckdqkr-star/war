@@ -40,7 +40,7 @@ public partial class BattleSim : IDisposable
     public static readonly float[] LadderX = { -140, -104, -56, -24, 8, 64, 104, 140 };
     static readonly float[] BaseLadderX = { -140, -104, -56, -24, 8, 64, 104, 140 };
 
-    struct Def { public byte team, cls, sp; public int size, files, wave, ladder; public float2 pos, fwd; public bool wall, horn, tower; public float t0; }   // sp: lord-mode role (Lord.cs)
+    struct Def { public byte team, cls, sp, typ; public int size, files, wave, ladder; public float2 pos, fwd; public bool wall, horn, tower; public float t0; }   // sp: lord-mode role (Lord.cs)
     public CampaignState camp;   // null: a single battle; otherwise the campaign's castle and garrison
     int[] garIdx;
     public int GarrisonIndex(int s) => garIdx == null ? -1 : garIdx[s];
@@ -55,7 +55,7 @@ public partial class BattleSim : IDisposable
             for (int k = 0; k < n; k++)
             {
                 float x = n == 1 ? (x0 + x1) * .5f : lerp(x0, x1, k / (float)(n - 1));
-                d.Add(new Def { team = t, cls = (byte)c, size = size, files = files, pos = float2(x, z), fwd = float2(0, fz), wall = wall, wave = wave, ladder = -1, horn = horn });
+                d.Add(new Def { team = t, cls = W.Base((byte)c), typ = (byte)c, size = size, files = files, pos = float2(x, z), fwd = float2(0, fz), wall = wall, wave = wave, ladder = -1, horn = horn });
             }
         }
         int R(int n) => max(1, (int)round(n * scale));
@@ -97,7 +97,7 @@ public partial class BattleSim : IDisposable
         if (camp != null && (camp.squads == null || camp.squads.Length != gn))
         {
             camp.squads = new CampaignSquad[gn];
-            for (int s = 0; s < d.Count; s++) if (garIdx[s] >= 0) camp.squads[garIdx[s]] = new CampaignSquad { cls = d[s].cls, size = d[s].size, men = d[s].size };
+            for (int s = 0; s < d.Count; s++) if (garIdx[s] >= 0) camp.squads[garIdx[s]] = new CampaignSquad { cls = d[s].cls, typ = d[s].typ, size = d[s].size, men = d[s].size };
         }
 
         S = d.Count; N = 0; foreach (var x in d) N += x.size;
@@ -123,10 +123,10 @@ public partial class BattleSim : IDisposable
         int ui = 0, ladderK = 0, infK = 0;
         for (int s = 0; s < S; s++)
         {
-            var x = d[s]; var st = W.S(x.cls);
+            var x = d[s]; var st = W.S(x.typ);
             var q = new Squad
             {
-                anchor = x.pos, fwd = x.fwd, dest = x.pos, destFwd = x.fwd, centroid = x.pos, team = x.team, cls = x.cls,
+                anchor = x.pos, fwd = x.fwd, dest = x.pos, destFwd = x.fwd, centroid = x.pos, team = x.team, cls = x.cls, typ = x.typ,
                 files = x.files, size = x.size, alive = x.size, morale = 75, speed = st.speed * .9f, spacing = x.wall ? 1.3f : st.spacing,
                 target = -1, wall = (byte)(x.wall ? 1 : 0), wave = x.wave, engageR = 4, ladder = -1
             };
@@ -141,7 +141,7 @@ public partial class BattleSim : IDisposable
             sq[s] = q;
             float2 right = float2(x.fwd.y, -x.fwd.x);
             int gk = garIdx[s], men = camp != null && gk >= 0 ? camp.squads[gk].men : x.size;
-            float hpMul = camp != null && gk >= 0 ? Campaign.Army.HpMult(x.cls, camp.classLvl[x.cls], camp.squads[gk].vet) : 1f;
+            float hpMul = camp != null && gk >= 0 ? Campaign.Army.HpMult(x.typ, Campaign.ClassLvl(camp, x.typ), camp.squads[gk].vet) : 1f;
             for (int k = 0; k < x.size; k++, ui++)
             {
                 int rank = k / x.files, file = k % x.files;
@@ -150,10 +150,10 @@ public partial class BattleSim : IDisposable
                 u[ui] = new Unit
                 {
                     pos = float3(p.x, x.wall ? W.WallTop : W.Height(p.x, p.y), p.y), yaw = atan2(x.fwd.x, x.fwd.y), hp = st.hp * hpMul,
-                    cd = rng.NextFloat(0, 3), phase = rng.NextFloat(0, 6), squad = s, slot = k, team = x.team, cls = x.cls, onWall = (byte)(x.wall ? 1 : 0), ammo = ammo
+                    cd = rng.NextFloat(0, 3), phase = rng.NextFloat(0, 6), squad = s, slot = k, team = x.team, cls = x.cls, typ = x.typ, onWall = (byte)(x.wall ? 1 : 0), ammo = ammo
                 };
                 if (x.horn) { var h = u[ui]; h.hp = st.hp * HornHp; u[ui] = h; }   // relief knights: heavier horse
-                if (x.sp == SpLord) { var l = u[ui]; l.cls = (byte)Cls.Cavalry; l.hp = LordHp * pHp; u[ui] = l; lordU = ui; }   // the lord rides
+                if (x.sp == SpLord) { var l = u[ui]; l.cls = l.typ = (byte)Cls.Cavalry; l.hp = LordHp * pHp; u[ui] = l; lordU = ui; }   // the lord rides
                 if (x.horn || k >= men || x.sp == SpTunnel) { var r = u[ui]; r.state = 2; r.deadT = -1f; u[ui] = r; continue; }   // in reserve (horn) or a gap in the ranks (campaign losses): absent from the field
                 if (x.cls == (byte)Cls.Commander) cmdr[x.team] = ui;
                 if (x.team == 0 && Storm(x.cls)) stormStart++;
@@ -180,7 +180,7 @@ public partial class BattleSim : IDisposable
         if (dt <= 0) return;
         time += dt; frame++;
         thinkT -= dt;
-        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (lordMode) LordThink(); else if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
+        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (lordMode) { LordThink(); WallFire(); } else if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
         GapAdmit();
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         uint fs = frame + seed * 104729u;
@@ -193,6 +193,7 @@ public partial class BattleSim : IDisposable
         Siege(dt);
         SquadUpdate(dt);
         if (lordMode) GeneralStep(dt);
+        CrewStep(dt);
     }
 
     // ---------------- squad level (main thread, ~100 squads) ----------------
@@ -345,7 +346,6 @@ public partial class BattleSim : IDisposable
 
     void Orders(ref Squad q, float dt)
     {
-        var st = W.S(q.cls);
         q.fire = 0;
         switch ((Ord)q.order)
         {
@@ -363,8 +363,9 @@ public partial class BattleSim : IDisposable
                 if (q.cls == 2)
                 {
                     q.engageR = 2.5f;   // archers posted on the wall stay there (even while still climbing the stairs)
-                    if (q.wall == 0 && d > W.Range * .9f) StepAnchor(ref q, t.centroid, dt);
-                    q.fire = (byte)(d <= W.Range * (q.wall != 0 ? 1.3f : 1f) ? 1 : 0);
+                    float rg = W.RangeOf(q.typ);
+                    if (q.wall == 0 && rg > 0 && d > rg * .9f) StepAnchor(ref q, t.centroid, dt);
+                    q.fire = (byte)(rg > 0 && d <= rg * (q.wall != 0 ? 1.3f : 1f) ? 1 : 0);
                 }
                 else if (autoDefend && q.team == 1 && q.sel == 0 && q.cls != 3 && t.centroid.y < W.WallZ - 2f && t.cy < 5f && q.centroid.y > W.WallZ)
                 {   // autopilot foot never chase out of the castle (the player still can)
@@ -542,6 +543,7 @@ public partial class BattleSim : IDisposable
                 }
                 case Cls.Cavalry:
                 {
+                    if (lordMode && atGate[s]) { LordGateFoot(s, q); break; }   // gate 2b: their horse waits for the gate
                     if (time < 6f) break;
                     int t = NearestSquad(1, q.centroid, r => Outside(r) && r.cls == (byte)Cls.Archer, 160f);
                     if (t < 0) t = NearestSquad(1, q.centroid, r => Outside(r), 120f);
@@ -665,7 +667,7 @@ public partial class BattleSim : IDisposable
             if (q.cls == (byte)Cls.Archer)
             {
                 if (s == gateDef && distance(q.anchor, float2(W.GateX, W.WallZ - .9f)) > 3f) continue;  // still walking to the gatehouse
-                float rng = W.Range * (q.wall != 0 ? 1.3f : 1f); float2 qc = q.centroid;
+                float rng = W.RangeOf(q.typ) * (q.wall != 0 ? 1.3f : 1f); float2 qc = q.centroid;
                 int mass = NearestSquad(0, float2(lad[hot].x, W.WallZ - 10f), r => r.cls != (byte)Cls.Archer && r.cy < 5f && r.centroid.y > W.WallZ - 45f && distance(r.centroid, qc) < rng, 35f);
                 int arch = NearestSquad(0, qc, r => r.cls == (byte)Cls.Archer && r.ammo >= 1f, rng);
                 t = ArcherPriority == 0 ? (mass >= 0 ? mass : arch) : (arch >= 0 ? arch : mass);
@@ -773,7 +775,7 @@ public partial class BattleSim : IDisposable
             var a = u[i];
             hitT[i] = -1; hitD[i] = 0; hitF[i] = 0; fire[i] = 0;
             if (a.state == 2) { a.deadT += dt; o[i] = a; return; }
-            var q = sq[a.squad]; var st = W.S(a.cls);
+            var q = sq[a.squad]; var st = W.S(a.typ);
             var rng = Random.CreateFromIndex(seed + (uint)i * 7919u);
             a.cd -= dt; a.swing = max(0, a.swing - dt);
             if (a.state == 1)
@@ -806,7 +808,7 @@ public partial class BattleSim : IDisposable
                         if (a.cd <= 0)
                         {   // swinging from the top rung: off balance
                             hitT[i] = foe; hitF[i] = 0;
-                            hitD[i] = st.dmg * .5f * W.Mult(a.cls, e.cls) * (1 - W.S(e.cls).armor) * (.7f + .6f * rng.NextFloat());
+                            hitD[i] = st.dmg * .5f * W.Mult(a.typ, e.typ) * (1 - W.S(e.typ).armor) * (.7f + .6f * rng.NextFloat());
                             a.cd = st.cd * (.85f + .3f * rng.NextFloat()); a.swing = .45f;
                         }
                     }
@@ -861,7 +863,7 @@ public partial class BattleSim : IDisposable
                         float2 dv = p - b.pos.xz; float dsq = lengthsq(dv);
                         if (near && dy < 1.5f && b.state == 0)
                         {
-                            float r = st.radius + W.S(b.cls).radius;
+                            float r = st.radius + W.S(b.typ).radius;
                             if (dsq < r * r && dsq > 1e-6f) { float dl = sqrt(dsq); push += dv / dl * (r - dl) * (b.team == a.team ? 1f : 1.5f); }
                         }
                         if (near && b.state == 1 && abs(b.pos.x - p.x) < 1.2f && b.pos.y < a.pos.y + 3f) ladderBusy = true;
@@ -874,12 +876,12 @@ public partial class BattleSim : IDisposable
             if (best >= 0)
             {
                 var e = u[best]; float2 toE = e.pos.xz - p;
-                if (bd <= st.reach + W.S(e.cls).radius)
+                if (bd <= st.reach + W.S(e.typ).radius)
                 {
                     fighting = true; wp = p; a.yaw = atan2(toE.x, toE.y);
                     if (a.cd <= 0)
                     {
-                        float m = W.Mult(a.cls, e.cls);
+                        float m = W.Mult(a.typ, e.typ);
                         float fd = dot(float2(sin(e.yaw), cos(e.yaw)), -toE / max(bd, 1e-3f));
                         byte fl = (byte)(fd < -.2f ? 2 : fd < .35f ? 1 : 0);
                         bool erout = sq[e.squad].order == (byte)Ord.Rout;
@@ -907,7 +909,7 @@ public partial class BattleSim : IDisposable
                         if (rubble) m *= .6f;                            // fighting from the rubble
                         if (InRubble(e, lvl)) m *= 1.5f;                 // striking down at men in the rubble
                         hitT[i] = best; hitF[i] = (byte)(fl | knock);
-                        hitD[i] = st.dmg * m * (1 - W.S(e.cls).armor) * (.7f + .6f * rng.NextFloat());
+                        hitD[i] = st.dmg * m * (1 - W.S(e.typ).armor) * (.7f + .6f * rng.NextFloat());
                         a.cd = st.cd * (.85f + .3f * rng.NextFloat()); a.swing = .45f;
                         if (knock != 0 && sp0 > 5.5f) { fighting = false; wp = p + a.vel / sp0 * 4f; }   // rides on through the man he bowled over
                     }
@@ -926,7 +928,7 @@ public partial class BattleSim : IDisposable
             }
 
             if (a.cls == 2 && a.team == 0 && a.ammo < W.Quiver && distance(p, float2(W.SupplyX, W.SupplyZ)) < 45f) a.ammo = min(W.Quiver, a.ammo + 3f * dt); // arrow wagons
-            if (a.cls == 2 && q.fire != 0 && q.target >= 0 && !fighting && !rout && a.cd <= 0 && a.ammo >= 1f)
+            if (a.cls == 2 && q.fire != 0 && q.target >= 0 && !fighting && !rout && a.cd <= 0 && a.ammo >= 1f && W.Shoots(a.typ))
             {
                 // aim at one soldier of the target squad; error grows with range
                 int m0 = memStart[q.target], mc = memStart[q.target + 1] - m0;
@@ -934,13 +936,13 @@ public partial class BattleSim : IDisposable
                 {
                     var e = u[mem[m0 + rng.NextInt(mc)]];
                     float d = distance(p, e.pos.xz);
-                    if (d < W.Range * (a.onWall != 0 ? 1.3f : 1f))
+                    if (d < W.RangeOf(a.typ) * (a.onWall != 0 ? 1.3f : 1f))
                     {
                         float spread = .6f + d * .022f;
                         float2 tp = e.pos.xz + (rng.NextFloat2() - .5f) * 2f * spread;
-                        fire[i] = float4(tp.x, e.pos.y, tp.y, a.onWall != 0 ? 1.25f : 1f);
+                        fire[i] = float4(tp.x, e.pos.y, tp.y, (a.onWall != 0 ? 1.25f : 1f) * W.ShotMul(a.typ));
                         a.ammo -= 1f;
-                        a.cd = 3.4f + rng.NextFloat() * 1.4f; a.swing = .6f; a.yaw = atan2(tp.x - p.x, tp.y - p.y);
+                        a.cd = W.ShotCd(a.typ) + rng.NextFloat() * 1.4f; a.swing = .6f; a.yaw = atan2(tp.x - p.x, tp.y - p.y);
                     }
                 }
             }
@@ -1027,9 +1029,9 @@ public partial class BattleSim : IDisposable
                     if (j >= 0)
                     {
                         var b = u[j]; var rng = Random.CreateFromIndex(seed + (uint)k * 31u);
-                        float d = W.ArrowDmg * r.mul * (1 - W.S(b.cls).armor) * (.75f + .5f * rng.NextFloat());
+                        float d = W.ArrowDmg * r.mul * (1 - W.S(b.typ).armor * (1 - W.Pierce(r.typ))) * (.75f + .5f * rng.NextFloat());
                         float2 from = -normalizesafe(r.vel.xz);
-                        if ((b.cls == 1 || b.cls == 5) && dot(float2(sin(b.yaw), cos(b.yaw)), from) > .3f && rng.NextFloat() < .55f) d = 0; // shield
+                        if (W.Shield(b.typ) && dot(float2(sin(b.yaw), cos(b.yaw)), from) > .3f && rng.NextFloat() < (r.typ == (byte)Tp.Crossbow ? .2f : .55f)) d = 0; // shield (a bolt goes through more often)
                         if (b.onWall != 0 && r.vel.z > 0 && rng.NextFloat() < .8f) d = 0;                                                  // merlon cover
                         if (b.cls == 6) d *= b.pos.z > W.WallZ - 12f ? .3f : .45f;                                                          // ram shed roof / catapult pavises
                         hit[k] = j; dmg[k] = d; r.state = 2; r.life = 3.5f;
@@ -1105,7 +1107,7 @@ public partial class BattleSim : IDisposable
                 float3 t = float3(f.x, f.y + .9f, f.z);
                 float T = clamp(distance(o.xz, t.xz) / 38f, .6f, 3.2f);
                 float2 vxz = (t.xz - o.xz) / T;
-                ar[c] = new Arrow { mul = f.w, pos = o, vel = float3(vxz.x, (t.y - o.y + .5f * 9.81f * T * T) / T, vxz.y), team = u[i].team, state = 1 };
+                ar[c] = new Arrow { mul = f.w, pos = o, vel = float3(vxz.x, (t.y - o.y + .5f * 9.81f * T * T) / T, vxz.y), team = u[i].team, typ = u[i].typ, state = 1 };
                 c = (c + 1) % ar.Length;
             }
             cursor[0] = c;

@@ -13,8 +13,8 @@ The game saves one file, `Application.persistentDataPath/campaign.json`. It is w
 | `tower[3]` | bool | campaign towers at x = −60, −20, 60. A tower makes its columns solid and adds a 20-archer squad on top. |
 | `gateLvl` | int 0..2 | gate reinforcement, +50 % gate HP each. |
 | `gateHp` | float | gate HP now. −1 means full. |
-| `classLvl[8]` | int 0..2 | armour level per class index (0 spear, 1 sword, 2 archer, 3 cavalry): +25 % HP each. |
-| `squads[]` | `{cls, size, men, vet}` | the garrison in sim order: castle squads without the commander, relief horse and tower archers. `men` is the number standing now and `size` is full strength. Missing men stay empty until recruited. `vet` (0..3) counts battles survived, worth +5 % HP each. |
+| `classLvl[17]` | int 0..2 | armour level per troop type (`Tp`: 0 spear, 1 sword, 2 archer, 3 knight, 7 militia, 8 hunter, 9 crossbow, 10 pike, 11 longbow, 12 heavy horse, 13 oil, 14 engineer, 15 ballista): +25 % HP each. Gate 2b: saves with the old 8-long array are padded on load (`LordCampaign.Normalize`). |
+| `squads[]` | `{cls, typ, size, men, vet, guard}` | the garrison in sim order: castle squads without the commander, relief horse and tower archers. `men` is the number standing now and `size` is full strength. Missing men stay empty until recruited. `vet` (0..3) counts battles survived, worth +5 % HP each. Gate 2b: `typ` is the troop type (`Tp`, stats and model; `cls` is its base class) and `guard` marks the lord's knights. In the lord campaign this list *is* the garrison: wall types (bows, oil, engineers, ballista) go to wall posts in order, the rest to ground posts. Old saves: `typ` 0 with `cls` set is read as `typ = cls`, and the last cavalry squad becomes the guard. |
 | `results[]` | int | per battle fought: 1 held, 2 fell, 0 timeout. |
 | `log[]` | string | one line per battle, shown on the upkeep screen. |
 
@@ -38,7 +38,7 @@ Saved in `lordcampaign.json` in the same folder (the stage-8 `campaign.json` is 
 | `battle` | int 1..6 | the next night (6 = all five survived). |
 | `wallStage` | int 0..2 | 0 timber palisade (30 % wall HP, 50 % gate HP, quicker to climb, weaker to fight from), 1 stone wall, 2 stone wall + an outer curtain 14 m out that slows attackers. |
 | `tower[3]` | bool | in mode 1 the towers stand at x = 48 (gate), 92 (east ladders), −104 (west tunnel). Each adds a 25-archer squad. |
-| `barracks`, `smithy`, `infirmary` | int 0/1 | barracks: recruits cost 1 gold and 25 men join free each morning. Smithy: armour upgrades. Infirmary: half the fallen come back. |
+| `barracks`, `smithy`, `infirmary` | int 0/1 (barracks, smithy 0..2 in the lord campaign) | barracks: recruits cost 1 gold and 25 men join free each morning. Smithy: armour upgrades. Infirmary: half the fallen come back. Gate 2b lord campaign: barracks levels give 7/9/11 squads, 25/40 free recruits and men 25/40 % cheaper; smithy levels give 40/45/50 men a squad and the armour level cap. Level 2 needs the stone wall. |
 | `perks[]` | int | lord perks taken (`BattleSim.PerkName`). |
 | `offer[3]` | int | the perks on offer this day; empty once one is taken. |
 | `posted[]`, `postX[]`, `postZ[]` | bool, float | where the player set each garrison squad in the day (index as `squads[]`). Unposted squads muster where they always do. |

@@ -504,10 +504,127 @@ def build_stake():
     m.cyl((0, 0, 0), (0, 3.0, 0), .05, .04, 4, DWOOD); m.box((0, 2.7, -.35), (.03, .5, .7), GOLD)
     return m
 
+# ---------------- gate 2b: the new troop kinds (each with its own outline from far off) ----------------
+def militia():
+    m = Mesh("Militia"); infantry(m, tunic=(.82, .8, .72))
+    m.cyl((0, 1.0, 0), (0, 1.5, 0), .27, .23, 6, (.72, .64, .5))            # quilted coat (no team cloth but the sash)
+    m.box((0, 1.25, 0), (.56, .1, .4), CLOTH, team=1, r=(0, 0, 28))          # team sash
+    m.cyl((0, 1.74, 0), (0, 1.86, -.04), .15, .1, 6, (.5, .4, .28))          # felt cap, no helmet
+    m.cyl((.3, 1.03, -.6), (.3, 1.15, 1.6), .028, .028, 4, WOOD, part=3)     # a shorter spear, no shield
+    m.cyl((.3, 1.15, 1.6), (.3, 1.17, 1.85), .045, 0, 4, IRON, part=3)
+    return m
+
+def hunter():
+    m = Mesh("Hunter"); infantry(m, tunic=(.45, .55, .32))
+    m.sphere((0, 1.5, -.05), .26, (.5, .4, .28), seg=6, rings=3, scale=(1.3, .5, 1.0), jitter=.2, seed=9)   # fur cape
+    m.cyl((0, 1.6, 0), (0, 1.9, -.08), .17, 0, 6, CLOTH, team=1)            # hood
+    for k in range(4):                                                       # javelins on the back, points up
+        x = .02 + k * .07; m.cyl((x, .7, -.26), (x + .1, 2.3, -.34), .018, .018, 3, WOOD); m.cyl((x + .1, 2.3, -.34), (x + .11, 2.45, -.35), .03, 0, 3, IRON)
+    m.cyl((.3, 1.1, -.4), (.32, 1.75, .9), .022, .022, 3, WOOD, part=3)    # one ready to throw, held high
+    m.cyl((.32, 1.75, .9), (.32, 1.82, 1.08), .035, 0, 3, IRON, part=3)
+    return m
+
+def crossbowman():
+    m = Mesh("Crossbow"); infantry(m); helmets(m)
+    m.box((0, 1.15, -.32), (.7, 1.1, .08), CLOTH, team=1)                    # the big pavise on his back
+    m.box((0, 1.15, -.37), (.08, 1.0, .03), IRON)
+    m.box((.05, 1.08, .32), (.07, .08, .62), DWOOD, part=3)                 # stock forward
+    m.box((.05, 1.1, .62), (.75, .05, .06), DARK, part=3)                    # the steel prod across
+    m.box((.05, 1.1, .4), (.7, .01, .01), WHITE, part=3)
+    return m
+
+def pikeman():
+    m = Mesh("Pike"); infantry(m); helmets(m)
+    m.box((0, 1.25, 0), (.56, .5, .4), IRON)                                 # breastplate
+    m.cyl((.3, .9, -1.4), (.3, 1.6, 4.2), .028, .025, 4, WOOD, part=3)      # a 5.6 m pike, levelled
+    m.cyl((.3, 1.6, 4.2), (.3, 1.63, 4.5), .045, 0, 4, IRON, part=3)
+    return m
+
+def longbowman():
+    m = Mesh("Longbow"); infantry(m, tunic=(.35, .55, .3))
+    m.cyl((0, 1.6, 0), (0, 1.97, -.06), .175, 0, 6, (.3, .45, .25))         # green hood (team on the tunic)
+    m.box((-.33, 1.15, .3), (.035, .9, .045), DWOOD, part=4)                 # a bow as tall as he is
+    m.box((-.33, 1.86, .2), (.03, .6, .035), DWOOD, r=(-12, 0, 0), part=4)
+    m.box((-.33, .44, .2), (.03, .6, .035), DWOOD, r=(12, 0, 0), part=4)
+    m.box((-.33, 1.15, .08), (.01, 2.0, .01), WHITE, part=4)
+    m.cyl((.25, .6, .05), (.28, 1.05, .0), .07, .07, 6, LEATHER)            # quiver at the hip
+    m.box((.28, 1.12, 0), (.12, .1, .1), WHITE)
+    return m
+
+def heavy_horse():
+    m = Mesh("HeavyHorse"); horse(m, coat=(.25, .2, .17), mane=(.1, .08, .06))
+    m.box((0, 1.3, .05), (.74, .7, 1.96), IRON)                              # barding over the body
+    m.box((0, 2.0, 1.43), (.25, .3, .5), IRON, r=(28, 0, 0))                 # chanfron
+    m.box((0, 1.05, 0), (.76, .3, 1.98), CLOTH, team=1)
+    rider(m, helm=False)
+    m.cyl((0, 2.36, 0), (0, 2.68, 0), .17, .17, 8, IRON)                     # great helm, flat top
+    m.box((0, 2.5, .16), (.2, .025, .03), (.05, .05, .05))
+    m.box((0, 2.8, -.02), (.06, .26, .3), CLOTH, team=1)                     # crest
+    m.cyl((.35, 2.2, -.6), (.35, 2.25, 2.9), .05, .035, 5, WOOD, part=3)
+    m.cyl((.35, 2.25, 2.9), (.35, 2.26, 3.25), .06, 0, 4, IRON, part=3)
+    m.box((.35, 2.42, 2.5), (.02, .25, .5), CLOTH, team=1, part=3)
+    m.box((-.4, 1.98, .15), (.06, .66, .5), CLOTH, team=1, part=4)
+    return m
+
+def oil_crew():
+    m = Mesh("OilCrew"); infantry(m, tunic=(.55, .5, .42), skirt=False)
+    m.box((0, .95, .2), (.44, .6, .05), LEATHER)                             # thick apron
+    m.cyl((0, 1.74, 0), (0, 1.84, 0), .17, .15, 6, LEATHER)
+    m.box((0, 1.1, 0), (.5, .08, .3), CLOTH, team=1)
+    m.cyl((.05, .95, .55), (.05, 1.35, .55), .24, .28, 8, DARK, part=3)     # the cauldron he carries
+    m.cyl((.05, 1.3, .55), (.05, 1.33, .55), .26, .26, 8, (.9, .55, .15), part=3)   # hot oil
+    m.cyl((.05, 1.4, .3), (.05, 1.4, .8), .02, .02, 3, DARK, part=3)
+    return m
+
+def engineer():
+    m = Mesh("Engineer"); infantry(m, tunic=(.6, .55, .4), skirt=False)
+    m.box((0, 1.1, 0), (.5, .08, .3), CLOTH, team=1)
+    m.cyl((0, 1.74, 0), (0, 1.84, 0), .16, .14, 6, (.4, .3, .2))
+    m.box((-.05, 1.6, -.1), (.22, .12, 2.6), (.62, .5, .32), r=(0, 30, 0))   # a beam on his shoulder
+    m.cyl((.3, 1.05, -.1), (.3, 1.05, .6), .025, .025, 4, WOOD, part=3)     # mallet
+    m.box((.3, 1.05, .65), (.22, .2, .3), DWOOD, part=3)
+    m.box((-.2, .85, .05), (.2, .25, .1), LEATHER)                           # tool bag
+    return m
+
+def ballista_crew():
+    m = Mesh("BallistaCrew"); infantry(m, tunic=(.55, .52, .45), skirt=False)
+    m.box((0, 1.1, 0), (.5, .08, .3), CLOTH, team=1)
+    m.cyl((0, 1.74, 0), (0, 1.86, 0), .16, .13, 6, IRON)                    # iron cap
+    m.cyl((.25, 1.62, -1.0), (.3, 1.7, 1.0), .035, .035, 4, WOOD)          # a bolt on his shoulder
+    m.cyl((.3, 1.7, 1.0), (.31, 1.71, 1.25), .06, 0, 4, IRON)
+    m.box((.24, 1.6, -1.05), (.02, .14, .2), WHITE)
+    return m
+
+def ballista():
+    m = Mesh("Ballista")   # the engine on the wall walk, shooting toward -z (out over the field)
+    for sx in (-.6, .6): m.box((sx, .5, 0), (.12, 1.0, .12), DWOOD, r=(0, 0, sx * -20))
+    m.box((0, 1.0, 0), (.4, .25, .4), DWOOD)
+    m.box((0, 1.25, -.4), (.24, .2, 2.4), WOOD)                              # the stock
+    m.box((0, 1.3, -1.3), (.5, .4, .3), DARK)                                # torsion frame
+    for sd in (-1, 1): m.box((sd * .75, 1.32, -1.15), (1.0, .08, .1), DWOOD, r=(0, sd * -20, 0))
+    m.box((0, 1.32, -.75), (1.75, .02, .02), WHITE)
+    m.cyl((0, 1.42, .5), (0, 1.42, -1.9), .03, .03, 4, WOOD); m.cyl((0, 1.42, -1.9), (0, 1.42, -2.15), .055, 0, 4, IRON)
+    m.box((0, 1.2, .75), (.5, .1, .1), DWOOD)
+    return m
+
+def heavy_foot():
+    m = Mesh("Heavy"); infantry(m, tunic=(.4, .4, .43))
+    m.cyl((0, .9, 0), (0, 1.52, 0), .3, .27, 7, IRON)                       # plate over everything
+    for sd in (-1, 1): m.sphere((sd * .3, 1.45, 0), .13, IRON, seg=6, rings=3)   # pauldrons
+    m.cyl((0, 1.6, 0), (0, 1.92, 0), .19, .18, 8, IRON)                     # great helm
+    m.box((0, 1.78, .18), (.22, .03, .03), (.05, .05, .05))
+    m.box((0, 2.05, -.02), (.06, .3, .34), (.85, .1, .06), part=8)          # red plume (enemy only)
+    m.box((.3, 1.05, .7), (.07, .2, .22), DARK, part=3)                      # a mace head on a haft
+    m.cyl((.3, 1.05, .05), (.3, 1.05, .62), .03, .03, 4, DWOOD, part=3)
+    m.box((-.4, 1.15, .2), (.07, .78, .6), (.55, .08, .07), part=4)          # big heater shield
+    m.box((-.44, 1.15, .2), (.03, .8, .1), IRON, part=4)
+    return m
+
 
 BUILDERS = [spearman, swordsman, archer, knight, ladder_carrier, commander, crew, lord,
             ram, catapult, siege_tower, tower, gatehouse, keep, pine, oak, rock, tent, tent_round,
-            champion, palisade_block, palisade_top, outer_wall, outer_post, barracks, smithy, infirmary, build_stake]
+            champion, palisade_block, palisade_top, outer_wall, outer_post, barracks, smithy, infirmary, build_stake,
+            militia, hunter, crossbowman, pikeman, longbowman, heavy_horse, oil_crew, engineer, ballista_crew, ballista, heavy_foot]
 
 for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
 objs = [b().finish() for b in BUILDERS]

@@ -182,12 +182,12 @@ public partial class BattleView
         float y = upPanel.y + 6 * u;
         string head = c.Over ? (c.results.Count > 0 && c.results[c.results.Count - 1] == 2 ? $"THE CASTLE FELL — battle {c.results.Count}" : "CAMPAIGN WON — three sieges held")
                              : $"UPKEEP — before battle {c.battle}/{Campaign.Battles}   <size={(int)(11 * u)}>enemy army ×{Campaign.AttackScale(c.battle):0.00}</size>";
-        GUI.Label(new Rect(10 * u, y, W0 - 20 * u, 26 * u), head, stBig2);
+        Lb(new Rect(10 * u, y, W0 - 20 * u, 26 * u), head, stBig2);
         y += 26 * u;
-        GUI.Label(new Rect(10 * u, y, W0 - 20 * u, 22 * u), $"<color=#ffd76a>GOLD {c.gold}</color>    <color=#d9a46a>WOOD {c.wood}</color>    <color=#c8c8c8>STONE {c.stone}</color>    garrison {Campaign.GarrisonMen(c)}/{Campaign.GarrisonSize(c)}", st);
+        Lb(new Rect(10 * u, y, W0 - 20 * u, 22 * u), $"<color=#ffd76a>GOLD {c.gold}</color>    <color=#d9a46a>WOOD {c.wood}</color>    <color=#c8c8c8>STONE {c.stone}</color>    garrison {Campaign.GarrisonMen(c)}/{Campaign.GarrisonSize(c)}", st);
         y += 20 * u;
         string last = upNote != "" ? upNote : c.log.Count > 0 ? c.log[c.log.Count - 1] : "the first assault is coming: spend the treasury";
-        GUI.Label(new Rect(10 * u, y, W0 - 20 * u, 40 * u), $"<size={(int)(10 * u)}>{last}</size>", st);
+        Lb(new Rect(10 * u, y, W0 - 20 * u, 40 * u), $"<size={(int)(10 * u)}>{last}</size>", st);
         foreach (var b in upBtns)
         {
             if (b.key.StartsWith("sec"))
@@ -200,12 +200,12 @@ public partial class BattleView
                 GUI.color = rows >= 5 ? new Color(.45f, .8f, .45f) : rows >= 3 ? new Color(.95f, .8f, .3f) : new Color(.95f, .35f, .3f);
                 float bh = (b.r.height - 14 * u) * f; GUI.DrawTexture(new Rect(b.r.x + 3 * u, b.r.yMax - 12 * u - bh, b.r.width - 6 * u, bh), white);
                 GUI.color = Color.white;
-                GUI.Label(new Rect(b.r.x, b.r.yMax - 13 * u, b.r.width, 13 * u), $"{k + 1}{new string('+', c.secLvl[k])}", stTag);
+                Lb(new Rect(b.r.x, b.r.yMax - 13 * u, b.r.width, 13 * u), $"{k + 1}{new string('+', c.secLvl[k])}", stTag);
                 continue;
             }
             GUI.color = b.key == "fight" ? new Color(.75f, .2f, .15f, .95f) : b.on ? new Color(.22f, .3f, .42f, .95f) : new Color(.2f, .2f, .22f, .8f);
             GUI.DrawTexture(b.r, white); GUI.color = b.on ? Color.white : new Color(1, 1, 1, .45f);
-            GUI.Label(b.r, b.label, stBig2); GUI.color = Color.white;
+            Lb(b.r, b.label, stBig2); GUI.color = Color.white;
         }
         foreach (var p in demoPtr) { GUI.color = new Color(1, 1, 1, .8f); GUI.DrawTexture(new Rect(p.x - 14 * u, Screen.height - p.y - 14 * u, 28 * u, 28 * u), dot); }
         GUI.color = Color.white;
@@ -217,10 +217,10 @@ public partial class BattleView
     void CampaignGui(Texture2D white)
     {
         if (camp == null) return;
-        GUI.Label(new Rect(Screen.width - 150 * Ui, 6, 144 * Ui, 20 * Ui), $"battle {camp.battle}/{Campaign.Battles}  ×{Campaign.AttackScale(camp.battle):0.00}", st);
+        Lb(new Rect(Screen.width - 150 * Ui, 6, 144 * Ui, 20 * Ui), $"battle {camp.battle}/{Campaign.Battles}  ×{Campaign.AttackScale(camp.battle):0.00}", st);
         if (sim.outcome == 0 || demo != "") return;
         GUI.color = new Color(.22f, .3f, .42f, .95f); GUI.DrawTexture(ContinueRect, white); GUI.color = Color.white;
-        GUI.Label(ContinueRect, "CONTINUE ▶ upkeep", stBig2);
+        Lb(ContinueRect, "CONTINUE ▶ upkeep", stBig2);
     }
 
     bool CampaignTap(Vector2 sp)

@@ -277,7 +277,7 @@ public partial class BattleView
     {
         float U = Ui;
         if (!day) Fill(TacR, tac ? new Color(.85f, .65f, .15f, .9f) : new Color(0, 0, 0, .55f));
-        if (!day) GUI.Label(TacR, tac ? "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">back to the lord</size>" : "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">view from above</size>", stTag);
+        if (!day) Lb(TacR, tac ? "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">back to the lord</size>" : "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">view from above</size>", stTag);
         if (tacK < .5f || (day && dayStage != 2)) return;
         // squad tags
         foreach (int s in cards)
@@ -287,7 +287,7 @@ public partial class BattleView
             bool on = tsel.Contains(s);
             var r = new Rect(p.x - 34 * U, p.y - 16 * U, 68 * U, 20 * U);
             Fill(r, on ? new Color(.95f, .75f, .15f, .9f) : new Color(.1f, .2f, .45f, .7f));
-            GUI.Label(r, $"<size={(int)(10 * U)}>{Icon(q, s == sim.guardSq)} {q.alive}</size>", stTag);
+            Lb(r, $"<size={(int)(10 * U)}>{Icon(q, s == sim.guardSq)} {q.alive}</size>", stTag);
         }
         if (tBox && tMoved) { var r = Rect.MinMaxRect(Mathf.Min(tDown.x, tNow.x), Mathf.Min(tDown.y, tNow.y), Mathf.Max(tDown.x, tNow.x), Mathf.Max(tDown.y, tNow.y)); Fill(r, new Color(1, .9f, .3f, .15f)); Fill(new Rect(r.x, r.y, r.width, 2), new Color(1, .9f, .3f)); Fill(new Rect(r.x, r.yMax - 2, r.width, 2), new Color(1, .9f, .3f)); Fill(new Rect(r.x, r.y, 2, r.height), new Color(1, .9f, .3f)); Fill(new Rect(r.xMax - 2, r.y, 2, r.height), new Color(1, .9f, .3f)); }
         if (tsel.Count > 0)
@@ -295,14 +295,14 @@ public partial class BattleView
             {
                 if (day && k <= 2) continue;
                 var r = TacBtnR(k, 6); Color c = k == 0 ? new Color(.25f, .55f, .3f, .92f) : k == 1 ? new Color(.75f, .25f, .2f, .92f) : k == 2 ? new Color(.2f, .45f, .85f, .92f) : new Color(.15f, .15f, .15f, .85f);
-                Fill(r, c); GUI.Label(r, TacBtn[k].Replace("size=10", "size=" + (int)(10 * U)), stTag);
+                Fill(r, c); Lb(r, TacBtn[k].Replace("size=10", "size=" + (int)(10 * U)), stTag);
             }
-        if (Time.time - widthShow < 1.2f && tsel.Count > 0) GUI.Label(new Rect(0, Screen.height * .2f, Screen.width, 30 * U), $"line width x{(pinching && pinch0 > 1 ? widthMul * pinchNow / pinch0 : widthMul):0.0}", stBig2);
+        if (Time.time - widthShow < 1.2f && tsel.Count > 0) Lb(new Rect(0, Screen.height * .2f, Screen.width, 30 * U), $"line width x{(pinching && pinch0 > 1 ? widthMul * pinchNow / pinch0 : widthMul):0.0}", stBig2);
         string hint = day ? "DAY — tap squads (or drag a box), tap the ground to set them there. Tap a site to build."
             : tsel.Count == 0 ? "TACTIC — time runs at a quarter. Tap a squad or drag a box round them"
             : "tap the ground to send them · drag a line to walk it · pinch for a wider line";
         float hy = CardsTop - (tsel.Count > 0 ? TacBtnH + 8 * U : 0) - 30 * U;
         Fill(new Rect(0, hy, Screen.width, 24 * U), new Color(0, 0, 0, .35f));
-        GUI.Label(new Rect(0, hy, Screen.width, 24 * U), $"<size={(int)(11 * U)}>{hint}</size>", stBig2);
+        Lb(new Rect(0, hy, Screen.width, 24 * U), $"<size={(int)(11 * U)}>{hint}</size>", stBig2);
     }
 }
