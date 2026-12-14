@@ -243,7 +243,7 @@ public partial class BattleSim
                 if ((qt == (byte)Tp.Archer || qt == (byte)Tp.Hunter) && e.typ == (byte)Tp.Heavy) sc -= 40f;                 // arrows glance off plate
                 if (e.cls == (byte)Cls.Crew) sc -= 30f;
                 if (qt == (byte)Tp.Crossbow && W.Big(e.typ)) sc += 80f;                                                       // gate 3: bolts for the trolls
-                if (e.typ == (byte)Tp.Harpy) continue;   /* gate 3: harpies fly too high over the field for the wall walk; once they drop into the yard they are the yard's */                                            // gate 3: over the wall already: the yard's                                                                       // under a roof
+                if (e.typ == (byte)Tp.Harpy) sc -= 60f;   /* gate 3: harpies fly high over the wall walk (its arrows do half): the ground first; once over the wall they are the yard's */                                            // gate 3: over the wall already: the yard's                                                                       // under a roof
                 if (sc > bs) { bs = sc; t = o; }
             }
             if (t >= 0 && (q.order != (byte)Ord.Attack || q.target != t)) OrderAttack(s, t);
