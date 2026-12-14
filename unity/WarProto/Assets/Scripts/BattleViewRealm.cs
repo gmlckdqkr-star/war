@@ -77,9 +77,12 @@ public partial class BattleView
     Rect RideR => new Rect(6 * Ui, CardsTop - DayBtnH - 8 * Ui, 190 * Ui, DayBtnH);
     Rect ProdSiteR(int k)
     {
-        var p = Scr(Realm.ProdPos[k], 6f);
+        var p = Scr(Realm.PlotPos[k], 6f);
         return p.x < -999 ? default : new Rect(p.x - 62 * Ui, p.y - 26 * Ui, 124 * Ui, 44 * Ui);
     }
+    // gate 4a: a work's panel has two buttons: build / upgrade / mend on the left, the watchtower on the right
+    Rect WorkBtnR { get { var b = SiteBuildR; return new Rect(b.x, b.y, b.width * .58f - 3 * Ui, b.height); } }
+    Rect WatchR { get { var b = SiteBuildR; return new Rect(b.x + b.width * .58f + 3 * Ui, b.y, b.width * .42f - 3 * Ui, b.height); } }
 
     static string Mss(float t) { int s = max(0, (int)ceil(t)); return $"{s / 60}:{s % 60:00}"; }
 
@@ -96,16 +99,25 @@ public partial class BattleView
         }
         if (RideR.Contains(gp)) { sim.RideOut(); TacToggle(false); return true; }
         if (dayForm && RealmFormPress(gp)) return true;
-        if (daySite >= 0 && SiteBuildR.Contains(gp))
+        if (daySite >= 10 && WatchR.Contains(gp))
         {
-            if (daySite >= 10)
-            {
-                int k = daySite - 10;
-                var mend = Realm.MendCost(c, k);
-                if (mend.gold >= 0) { if (Realm.Mend(c, k)) RealmNote(Realm.ProdName[k] + " mended"); else Note($"not enough ({Realm.Str(mend)})"); }
-                else { var p = Realm.ProdCost(c, k); if (p.gold < 0) Note("needs a stronger castle"); else if (Realm.BuildProd(c, k)) { RealmNote($"{Realm.ProdName[k]} Lv{c.prod[k]}"); CastleDress(true); } else Note($"not enough ({Realm.Str(p)})"); }
-            }
-            else
+            int k = daySite - 10; var w = Realm.WatchCost(c, k);
+            if (c.prod[k] == 0) Note("build the work first");
+            else if (w.gold < 0) Note("it has its watchtower");
+            else if (Realm.BuildWatch(c, k)) { RealmNote("watchtower built (12 bowmen, from the next preparation)"); CastleDress(true); }
+            else Note($"not enough ({Realm.Str(w)})");
+            return true;
+        }
+        if (daySite >= 10 && WorkBtnR.Contains(gp))
+        {
+            int k = daySite - 10;
+            var mend = Realm.MendCost(c, k);
+            if (mend.gold >= 0) { if (Realm.Mend(c, k)) RealmNote(Realm.PlotName(k) + " mended"); else Note($"not enough ({Realm.Str(mend)})"); }
+            else { var p = Realm.ProdCost(c, k); if (p.gold == -1) Note("needs a stronger castle"); else if (p.gold == -2) Note($"no room for another work ({Realm.Works(c)}/{Realm.MaxWorks(c)}): a stronger castle allows more"); else if (Realm.BuildProd(c, k)) { RealmNote($"{Realm.PlotName(k)} Lv{c.prod[k]}"); CastleDress(true); } else Note($"not enough ({Realm.Str(p)})"); }
+            return true;
+        }
+        if (daySite >= 0 && daySite < 10 && SiteBuildR.Contains(gp))
+        {
             {
                 var p = Realm.SiteCost(c, daySite);
                 if (p.gold < 0) Note("nothing more to build there");
@@ -135,7 +147,7 @@ public partial class BattleView
             }
             return true;
         }
-        for (int k = 0; k < 4; k++) if (ProdSiteR(k).Contains(gp)) { daySite = daySite == 10 + k ? -1 : 10 + k; dayForm = false; return true; }
+        for (int k = 0; k < Realm.Plots; k++) if (ProdSiteR(k).Contains(gp)) { daySite = daySite == 10 + k ? -1 : 10 + k; dayForm = false; return true; }
         for (int k = 0; k < LordCampaign.SiteCount; k++) if (siteR[k].Contains(gp)) { daySite = daySite == k ? -1 : k; dayForm = false; return true; }
         return false;
     }
@@ -204,7 +216,7 @@ public partial class BattleView
         }
         // the timer, the stores
         Lb(new Rect(0, 0, W0, 30 * U), $"<b>WAVE {c.battle}/{Realm.Waves}{(c.battle == 5 || c.battle == 10 ? "  BOSS" : "")} — NEXT WAVE IN <color=#ffd34a>{Mss(c.prepLeft)}</color></b>", stBig2);
-        string R(int k) => $"{Realm.ResName[k]} {Realm.Res(c, k)} <size={(int)(9 * U)}>(+{Realm.RateOf(c, k) * 60f:0}/min)</size>";
+        string R(int k) => $"{Realm.ResName[k]} {Realm.Res(c, k)} <size={(int)(9 * U)}>(+{Realm.KindRate(c, k) * 60f:0}/min)</size>";
         Lb(new Rect(0, 29 * U, W0, 26 * U), $"<size={(int)(12 * U)}><color=#e8d27a>{R(3)}</color>   <color=#b9e08a>{R(0)}</color>   <color=#d9a86b>{R(1)}</color>   <color=#c8c8d0>{R(2)}</color>   lord Lv{c.heroLvl}   coming: {Realm.Preview(c.battle)}</size>", stBig2);
         // the castle's sites
         for (int k = 0; k < LordCampaign.SiteCount; k++)
@@ -217,26 +229,32 @@ public partial class BattleView
             Fill(r, k == daySite ? new Color(1f, .8f, .25f, .95f) : p.gold < 0 ? new Color(.15f, .3f, .15f, .75f) : can ? new Color(.12f, .1f, .06f, .85f) : new Color(.25f, .1f, .08f, .8f));
             Lb(r, $"<b><size={(int)(10 * U)}>{LordCampaign.SiteName[k]}</size></b>\n<size={(int)(9 * U)}>{(p.gold < 0 ? "done" : Realm.Str(p))}</size>", stTag);
         }
-        // the works outside the walls
-        for (int k = 0; k < 4; k++)
+        // the plots outside the walls: the works the player put there, and the empty ground (what it would give, how rich)
+        for (int k = 0; k < Realm.Plots; k++)
         {
             var r = ProdSiteR(k); if (r.width <= 0) continue;
-            bool raid = sim.plundered[k];
-            Fill(r, daySite == 10 + k ? new Color(1f, .8f, .25f, .95f) : raid ? new Color(.6f, .1f, .08f, .9f) : c.prod[k] == 0 ? new Color(.12f, .12f, .12f, .75f) : new Color(.1f, .14f, .08f, .85f));
-            Fill(new Rect(r.x, r.yMax - 4 * U, r.width * c.prodHp[k], 4 * U), new Color(.4f, .9f, .3f));
-            string line2 = c.prod[k] == 0 ? "not built" : raid ? "<color=#ffd0c0>PLUNDERED!</color>" : $"+{Realm.RateOf(c, k) * 60f:0} {Realm.ResName[k]}/min";
-            Lb(r, $"<b><size={(int)(10 * U)}>{Realm.ProdName[k]}{(c.prod[k] > 0 ? " Lv" + c.prod[k] : "")}</size></b>\n<size={(int)(9 * U)}>{line2}</size>", stTag);
+            bool raid = sim.plundered[k], built = c.prod[k] > 0;
+            if (!built && daySite != 10 + k) { r = new Rect(r.x + r.width * .15f, r.y + r.height * .2f, r.width * .7f, r.height * .65f); }   // empty ground: a smaller tag
+            Fill(r, daySite == 10 + k ? new Color(1f, .8f, .25f, .95f) : raid ? new Color(.6f, .1f, .08f, .9f) : !built ? new Color(.1f, .1f, .1f, .5f) : new Color(.1f, .14f, .08f, .85f));
+            if (built) Fill(new Rect(r.x, r.yMax - 4 * U, r.width * c.prodHp[k], 4 * U), new Color(.4f, .9f, .3f));
+            string rich = $"{Realm.RingName[Realm.Ring(k)]} x{Realm.PlotRich[k]:0.0}";
+            string line2 = !built ? rich : raid ? "<color=#ffd0c0>PLUNDERED!</color>" : $"+{Realm.RateOf(c, k) * 60f:0} {Realm.ResName[Realm.PlotKind[k]]}/min";
+            Lb(r, $"<b><size={(int)((built ? 10 : 8) * U)}>{Realm.PlotName(k)}{(built ? " Lv" + c.prod[k] : "")}{(built && c.watch[k] ? " +tower" : "")}</size></b>\n<size={(int)((built ? 9 : 8) * U)}>{line2}</size>", stTag);
         }
         if (daySite >= 0)
         {
             var pr = SitePanel; Fill(pr, new Color(0, 0, 0, .8f)); var br = SiteBuildR;
             if (daySite >= 10)
             {
-                int k = daySite - 10; var mend = Realm.MendCost(c, k); var p = Realm.ProdCost(c, k);
-                Lb(new Rect(pr.x + 8, pr.y + 4, pr.width - 16, pr.height), $"<b>{Realm.ProdName[k]}</b>\n<size={(int)(11 * U)}>outside the walls: raiders come for it. Level {c.prod[k]}/{Realm.MaxProd(c)} (the castle's rank sets the limit). Condition {c.prodHp[k] * 100:0}%</size>", st);
-                bool m = mend.gold >= 0;
-                Fill(br, m ? new Color(.25f, .45f, .25f, .95f) : p.gold < 0 ? new Color(.3f, .3f, .3f, .8f) : Realm.Can(c, p) ? new Color(.7f, .5f, .12f, .95f) : new Color(.4f, .15f, .1f, .9f));
-                Lb(br, m ? $"<b>MEND</b>  {Realm.Str(mend)}" : p.gold < 0 ? "needs a stronger castle" : $"<b>{(c.prod[k] == 0 ? "BUILD" : "UPGRADE")}</b>  {Realm.Str(p)}", stBig2);
+                int k = daySite - 10; var mend = Realm.MendCost(c, k); var p = Realm.ProdCost(c, k); var w = Realm.WatchCost(c, k);
+                string ring = Realm.Ring(k) == 2 ? "Far out: rich ground, and the raiders want it most. A long ride for the lord." : Realm.Ring(k) == 0 ? "Close to the wall: poor ground, but quick to defend." : "Halfway out.";
+                Lb(new Rect(pr.x + 8, pr.y + 4, pr.width - 16, pr.height), $"<b>{Realm.PlotName(k)}</b>  <size={(int)(10 * U)}>{Realm.RingName[Realm.Ring(k)]} x{Realm.PlotRich[k]:0.0}</size>\n<size={(int)(11 * U)}>{ring} Level {c.prod[k]}/{Realm.MaxProd(c)}, works {Realm.Works(c)}/{Realm.MaxWorks(c)}" + (c.prod[k] > 0 ? $", condition {c.prodHp[k] * 100:0}%" : "") + "</size>", st);
+                var wb = WorkBtnR; bool m = mend.gold >= 0;
+                Fill(wb, m ? new Color(.25f, .45f, .25f, .95f) : p.gold < 0 ? new Color(.3f, .3f, .3f, .8f) : Realm.Can(c, p) ? new Color(.7f, .5f, .12f, .95f) : new Color(.4f, .15f, .1f, .9f));
+                Lb(wb, m ? $"<b>MEND</b>  {Realm.Str(mend)}" : p.gold == -1 ? "needs a stronger castle" : p.gold == -2 ? "no room for more works" : $"<b>{(c.prod[k] == 0 ? "BUILD" : "UPGRADE")}</b>  {Realm.Str(p)}", stTag);
+                var wr = WatchR;
+                Fill(wr, c.prod[k] == 0 ? new Color(.2f, .2f, .2f, .7f) : w.gold < 0 ? new Color(.15f, .3f, .15f, .8f) : Realm.Can(c, w) ? new Color(.45f, .35f, .15f, .95f) : new Color(.4f, .15f, .1f, .9f));
+                Lb(wr, c.prod[k] == 0 ? "<size=" + (int)(9 * U) + ">WATCHTOWER\nbuild the work first</size>" : w.gold < 0 ? "<b>WATCHTOWER</b>\nbuilt" : $"<b>WATCHTOWER</b>\n<size={(int)(9 * U)}>12 bowmen · {Realm.Str(w)}</size>", stTag);
             }
             else
             {
@@ -298,7 +316,7 @@ public partial class BattleView
         float U = Ui, W0 = Screen.width;
         Fill(new Rect(W0 * .3f, 0, W0 * .4f, 30 * U), new Color(0, 0, 0, .6f));
         Lb(new Rect(0, 0, W0, 30 * U), $"<b>NEXT WAVE IN <color=#ffd34a>{Mss(camp.prepLeft)}</color></b>", stBig2);
-        int raid = 0; for (int k = 0; k < 4; k++) if (sim.plundered[k]) raid++;
+        int raid = 0; for (int k = 0; k < Realm.Plots; k++) if (sim.plundered[k]) raid++;
         if (raid > 0) Lb(new Rect(0, 28 * U, W0, 24 * U), $"<color=#ff8070><b>{raid} works plundered</b></color>", stBig2);
     }
 }

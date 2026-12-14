@@ -20,11 +20,31 @@ public static class Realm
     public static readonly string[] ProdName = { "FARM", "LUMBER CAMP", "QUARRY", "GOLD MINE" };
     public static readonly string[] ProdMesh = { "Farm", "Lumber", "Quarry", "Mine" };
     public static readonly string[] ResName = { "FOOD", "WOOD", "STONE", "GOLD" };
-    // 140-170 m out from the wall: past a bow's reach from the wall walk, inside a longbow's
-    public static readonly float2[] ProdPos = { float2(-62f, 32f), float2(112f, 26f), float2(-128f, 16f), float2(56f, 6f) };
-    static readonly float[] Rate = { 1.0f, .85f, 1.0f, .9f };   // per second per level
-    public static float RateOf(CampaignState s, int k) => s.prod[k] * Rate[k] * s.prodHp[k];
-    public static int MaxProd(CampaignState s) => 1 + s.wallStage;   // the castle's rank opens more of each work
+    // gate 4a: the plots. A work stands where the player puts it: the ground of each plot decides what it gives, and the
+    // further out, the richer it is, the more the raiders want it and the longer the lord's ride to save it.
+    // Near (60-80 m out) x0.6, mid (140-170 m, the gate 3 places) x1.0, far (240-260 m) x1.6-1.7.
+    public const int Plots = 11;
+    public static readonly float2[] PlotPos =
+    {
+        float2(-62f, 32f), float2(112f, 26f), float2(-128f, 16f), float2(56f, 6f),        // mid: the gate 3 works
+        float2(-30f, 112f), float2(92f, 104f), float2(-108f, 100f),                        // near
+        float2(18f, -62f), float2(148f, -44f), float2(-62f, -74f), float2(-148f, -52f),     // far
+    };
+    public static readonly int[] PlotKind = { Farm, Lumber, Quarry, Mine, Farm, Lumber, Quarry, Farm, Lumber, Mine, Quarry };
+    public static readonly float[] PlotRich = { 1f, 1f, 1f, 1f, .6f, .6f, .6f, 1.6f, 1.6f, 1.7f, 1.6f };
+    public static int Ring(int p) => PlotRich[p] < .9f ? 0 : PlotRich[p] > 1.3f ? 2 : 1;   // 0 near, 1 mid, 2 far
+    public static readonly string[] RingName = { "NEAR", "MID", "FAR" };
+    public static string PlotName(int p) => ProdName[PlotKind[p]];
+    static readonly float[] Rate = { 1.0f, .85f, 1.0f, .9f };   // per second per level (a mid plot)
+    public static float RateOf(CampaignState s, int p) => s.prod[p] * Rate[PlotKind[p]] * PlotRich[p] * s.prodHp[p];
+    public static float KindRate(CampaignState s, int k) { float r = 0; for (int p = 0; p < Plots; p++) if (PlotKind[p] == k) r += RateOf(s, p); return r; }
+    public static int MaxProd(CampaignState s) => 1 + s.wallStage;   // the castle's rank opens more levels of each work
+    public static int MaxWorks(CampaignState s) => 4 + 2 * s.wallStage;   // and more works (4, 6, 8 of the 11 plots)
+    public static int Works(CampaignState s) { int n = 0; for (int p = 0; p < Plots; p++) if (s.prod[p] > 0) n++; return n; }
+    // a timber watchtower by a work: 12 bowmen of its own shoot at the raiders who come for it (preparations only)
+    public static Price WatchCost(CampaignState s, int p) => s.prod[p] == 0 || s.watch[p] ? new Price { gold = -1 } : new Price { wood = 120, gold = 60 };
+    public static bool BuildWatch(CampaignState s, int p) { var c = WatchCost(s, p); if (c.gold < 0 || !Pay(s, c)) return false; s.watch[p] = true; return true; }
+    public const int WatchMen = 12;
 
     public static int Res(CampaignState s, int r) => r == 0 ? s.food : r == 1 ? s.wood : r == 2 ? s.stone : s.gold;
     public static void AddRes(CampaignState s, int r, int v) { if (r == 0) s.food += v; else if (r == 1) s.wood += v; else if (r == 2) s.stone += v; else s.gold += v; }
@@ -39,12 +59,14 @@ public static class Realm
         return string.Join(" · ", l);
     }
 
-    public static Price ProdCost(CampaignState s, int k)
+    // gold -1: at the castle's level limit; gold -2: no room for another work (the castle's rank sets how many)
+    public static Price ProdCost(CampaignState s, int p)
     {
-        int l = s.prod[k]; if (l >= MaxProd(s)) return new Price { gold = -1 };
+        int l = s.prod[p], k = PlotKind[p]; if (l >= MaxProd(s)) return new Price { gold = -1 };
+        if (l == 0 && Works(s) >= MaxWorks(s)) return new Price { gold = -2 };
         return l == 0 ? new Price { wood = k == Lumber ? 40 : 90, stone = k == Mine ? 60 : 0 } : new Price { wood = 110 * l, stone = 90 * l, gold = k == Mine ? 80 * l : 0 };
     }
-    public static bool BuildProd(CampaignState s, int k) { var p = ProdCost(s, k); if (p.gold < 0 || !Pay(s, p)) return false; s.prod[k]++; s.prodHp[k] = 1f; return true; }
+    public static bool BuildProd(CampaignState s, int p) { var c = ProdCost(s, p); if (c.gold < 0 || !Pay(s, c)) return false; s.prod[p]++; s.prodHp[p] = 1f; return true; }
     public static Price MendCost(CampaignState s, int k) => s.prod[k] == 0 || s.prodHp[k] >= .999f ? new Price { gold = -1 } : new Price { wood = (int)ceil(50 * s.prod[k] * (1f - s.prodHp[k])) + 10 };
     public static bool Mend(CampaignState s, int k) { var p = MendCost(s, k); if (p.gold < 0 || !Pay(s, p)) return false; s.prodHp[k] = 1f; return true; }
 
@@ -93,42 +115,47 @@ public static class Realm
     {
         var s = LordCampaign.New(); s.mode = 2;
         s.gold = 320; s.food = 220; s.wood = 200; s.stone = 120;
-        s.prod = new[] { 1, 1, 0, 0 }; s.prodHp = new[] { 1f, 1f, 1f, 1f }; s.acc = new float[4];
+        s.prod = new int[Plots]; s.prod[Farm] = 1; s.prod[Lumber] = 1; s.prodHp = Ones(Plots); s.watch = new bool[Plots]; s.acc = new float[4];
         s.prepLeft = -1; s.inWave = false;
         Campaign.Derive(s); return s;
     }
     public static void Normalize(CampaignState s)
     {
         LordCampaign.Normalize(s);
-        if (s.prod == null || s.prod.Length != 4) s.prod = new[] { 1, 1, 0, 0 };
-        if (s.prodHp == null || s.prodHp.Length != 4) s.prodHp = new[] { 1f, 1f, 1f, 1f };
+        // a gate 3 save has four works (the first four plots): keep them where they were
+        if (s.prod == null || s.prod.Length == 0) { s.prod = new int[Plots]; s.prod[Farm] = 1; s.prod[Lumber] = 1; }
+        if (s.prod.Length < Plots) { var n = new int[Plots]; System.Array.Copy(s.prod, n, s.prod.Length); s.prod = n; }
+        if (s.prodHp == null || s.prodHp.Length < Plots) { var n = Ones(Plots); if (s.prodHp != null) System.Array.Copy(s.prodHp, n, min(s.prodHp.Length, Plots)); s.prodHp = n; }
+        if (s.watch == null || s.watch.Length < Plots) { var n = new bool[Plots]; if (s.watch != null) System.Array.Copy(s.watch, n, s.watch.Length); s.watch = n; }
         if (s.acc == null || s.acc.Length != 4) s.acc = new float[4];
     }
 
-    // the works produce while the preparation runs (the sim says which are being plundered)
+    static float[] Ones(int n) { var a = new float[n]; for (int k = 0; k < n; k++) a[k] = 1f; return a; }
+
+    // the works produce while the preparation runs (the sim says which plots are being plundered)
     public static void Produce(CampaignState s, float dt, bool[] plundered)
     {
+        for (int p = 0; p < Plots; p++) if (plundered == null || !plundered[p]) s.acc[PlotKind[p]] += RateOf(s, p) * dt;
         for (int k = 0; k < 4; k++)
         {
-            if (plundered != null && plundered[k]) continue;
-            s.acc[k] += RateOf(s, k) * dt;
             int whole = (int)s.acc[k]; if (whole <= 0) continue;
             s.acc[k] -= whole; AddRes(s, k, whole); s.lastProduced += whole;
         }
     }
 
     // a band at a work: it stops producing, its stock is carried off and the work burns down slowly
-    static readonly float[] stealAcc = new float[4];
+    static readonly float[] stealAcc = new float[Plots];
     public const float StealRate = 1.6f, BurnRate = .009f;
     public static void Plunder(CampaignState s, float dt, bool[] pl)
     {
-        for (int k = 0; k < 4; k++)
+        for (int p = 0; p < Plots; p++)
         {
-            if (pl == null || !pl[k]) continue;
-            s.prodHp[k] = max(0f, s.prodHp[k] - BurnRate * dt);
-            stealAcc[k] += StealRate * (1 + s.battle * .15f) * dt;
-            int whole = (int)stealAcc[k]; if (whole <= 0) continue;
-            stealAcc[k] -= whole; int take = min(whole, Res(s, k)); AddRes(s, k, -take); s.stolen += take; s.lastStolen += take;
+            if (pl == null || !pl[p]) continue;
+            int k = PlotKind[p];
+            s.prodHp[p] = max(0f, s.prodHp[p] - BurnRate * dt);
+            stealAcc[p] += StealRate * PlotRich[p] * (1 + s.battle * .15f) * dt;   // a rich work has more in store to carry off
+            int whole = (int)stealAcc[p]; if (whole <= 0) continue;
+            stealAcc[p] -= whole; int take = min(whole, Res(s, k)); AddRes(s, k, -take); s.stolen += take; s.lastStolen += take;
         }
     }
     // the preparation is over: men lost to the raiders stay lost, bands driven off are counted
@@ -143,7 +170,7 @@ public static class Realm
         int beaten = 0;
         for (int q = 0; q < sim.raidBands && q < sim.S; q++) if (sim.sq[q].alive == 0 || sim.sq[q].order == (byte)Ord.Rout) beaten++;
         s.raidsBeaten += beaten; s.raidsTotal += sim.raidBands;
-        for (int k = 0; k < 4; k++) if (s.prod[k] > 0 && s.prodHp[k] <= 0) s.burnt++;
+        for (int p = 0; p < Plots; p++) if (s.prod[p] > 0 && s.prodHp[p] <= 0) s.burnt++;
     }
 
     // ---- raiders: a band or more every preparation, each for one of the works ----
@@ -154,11 +181,23 @@ public static class Realm
         var l = new List<Raid>(); int n = 1 + w / 3;
         for (int k = 0; k < n; k++)
         {
-            int target = r.NextInt(4); for (int g = 0; g < 4 && s.prod[target] == 0; g++) target = (target + 1) % 4;   // they come for what is there
+            int target = RaidTarget(s, r.NextFloat());
             l.Add(new Raid { t = 20f + k * 38f + r.NextFloat(0, 10f), target = target, size = 12 + 3 * w + r.NextInt(6), typ = (byte)(k % 2 == 1 && w >= 3 ? Tp.Goblin : Tp.Orc) });
         }
         return l;
     }
+
+    // they come for what is there, and most for the rich works far out (a watchtower puts them off a little)
+    static int RaidTarget(CampaignState s, float roll)
+    {
+        float sum = 0; for (int p = 0; p < Plots; p++) sum += RaidWant(s, p);
+        if (sum <= 0) return 0;
+        float x = roll * sum;
+        for (int p = 0; p < Plots; p++) { x -= RaidWant(s, p); if (x <= 0 && RaidWant(s, p) > 0) return p; }
+        for (int p = Plots - 1; p >= 0; p--) if (RaidWant(s, p) > 0) return p;
+        return 0;
+    }
+    static float RaidWant(CampaignState s, int p) => s.prod[p] == 0 ? 0 : PlotRich[p] * PlotRich[p] * (s.watch[p] ? .6f : 1f);
 
     // what the next wave brings (the HUD)
     public static string Preview(int w)
@@ -188,16 +227,18 @@ public static class Realm
         var did = new List<string>(); Normalize(s);
         if (s.offer != null && s.offer.Length > 0 && policy > 0) { LordCampaign.Take(s, s.offer[0]); did.Add("perk"); }
         if (policy == 0) return did;
-        for (int k = 0; k < 4; k++) if (Mend(s, k)) did.Add("mend " + ProdName[k]);
-        // the works first: every kind at once, then the next level when the walls allow
-        for (int k = 0; k < 4; k++) if (s.prod[k] == 0 && BuildProd(s, k)) did.Add("build " + ProdName[k]);
+        for (int p = 0; p < Plots; p++) if (Mend(s, p)) did.Add("mend " + PlotName(p));
+        // the works first: every kind at once (the mid plots), then more where the castle's rank allows; the good bots
+        // go far out for the rich ground (and ride to keep it), the others stay near
+        foreach (int p in policy >= 2 && policy != 4 ? FarFirst : NearFirst) if (s.prod[p] == 0 && (p < 4 || Works(s) < MaxWorks(s)) && BuildProd(s, p)) did.Add($"build {PlotName(p)} ({RingName[Ring(p)]})");
         int[] site = { (int)LordCampaign.Site.Wall, (int)LordCampaign.Site.Barracks, (int)LordCampaign.Site.TowerEast, (int)LordCampaign.Site.TowerGate, (int)LordCampaign.Site.Smithy,
                        (int)LordCampaign.Site.Gate, (int)LordCampaign.Site.Infirmary, (int)LordCampaign.Site.Barracks, (int)LordCampaign.Site.Smithy, (int)LordCampaign.Site.TowerWest };
         int built = 0;
         var wallP = SiteCost(s, (int)LordCampaign.Site.Wall); int reserve = wallP.gold >= 0 ? wallP.stone : 0;   // the good bots save stone for the next wall
         bool Spare(Price p) => policy < 2 || p.stone == 0 || s.stone - p.stone >= reserve;
         foreach (int k in site) { if (built >= 2) break; var p = SiteCost(s, k); if (k != (int)LordCampaign.Site.Wall && !Spare(p)) continue; if (BuildSite(s, k)) { did.Add("build " + LordCampaign.SiteName[k]); built++; if (k == (int)LordCampaign.Site.Wall) { wallP = SiteCost(s, k); reserve = wallP.gold >= 0 ? wallP.stone : 0; } } }
-        for (int k = 0; k < 4; k++) if (s.prod[k] < MaxProd(s) && s.prod[k] > 0 && (k != Farm || s.food < 400) && (k == Quarry || Spare(ProdCost(s, k))) && BuildProd(s, k)) did.Add($"{ProdName[k]} Lv{s.prod[k]}");
+        for (int p = 0; p < Plots; p++) { int k = PlotKind[p]; if (s.prod[p] < MaxProd(s) && s.prod[p] > 0 && (k != Farm || s.food < 400) && (k == Quarry || Spare(ProdCost(s, p))) && BuildProd(s, p)) did.Add($"{PlotName(p)} Lv{s.prod[p]}"); }
+        if (policy >= 2 && policy != 4 && s.wallStage >= 1) for (int p = 0; p < Plots; p++) if (Ring(p) == 2 && s.prod[p] > 0 && Spare(WatchCost(s, p)) && BuildWatch(s, p)) did.Add("watchtower " + PlotName(p));
         if (policy >= 2 && s.heroLvl <= s.wallStage + 1 && Hero(s)) did.Add("hero Lv" + s.heroLvl);   // the lord early (one level per castle rank): if he falls the chapter ends
         if (Recruit(s)) did.Add("recruit");
         if (NewTroops(policy)) Reform(s, did);
@@ -209,6 +250,7 @@ public static class Realm
         foreach (var g in s.squads) if (!g.guard && LordCampaign.Armour(s, g.typ)) did.Add("armour " + (Tp)g.typ);
         return did;
     }
+    static readonly int[] FarFirst = { 0, 1, 2, 3, 9, 7, 8, 10, 4, 5, 6 }, NearFirst = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
     static void Reform(CampaignState s, List<string> did)
     {   // in squad order: the wall posts gate, east, west, then the ground. Against trolls bolts, against orcs a spear wall,
         // against the dead swords and oil, against the dragon ballistae.

@@ -95,7 +95,11 @@ public partial class BattleView
         if (camp.barracks > 0) Put("Barracks", LordCampaign.SitePos[(int)LordCampaign.Site.Barracks].x, LordCampaign.SitePos[(int)LordCampaign.Site.Barracks].y);
         if (camp.smithy > 0) Put("Smithy", LordCampaign.SitePos[(int)LordCampaign.Site.Smithy].x, LordCampaign.SitePos[(int)LordCampaign.Site.Smithy].y);
         if (camp.infirmary > 0) Put("Infirmary", LordCampaign.SitePos[(int)LordCampaign.Site.Infirmary].x, LordCampaign.SitePos[(int)LordCampaign.Site.Infirmary].y);
-        if (camp.mode == 2) for (int k = 0; k < 4; k++) if (camp.prod[k] > 0) Put(Realm.ProdMesh[k], Realm.ProdPos[k].x, Realm.ProdPos[k].y, 180f, .8f + .2f * camp.prod[k]);   // gate 3: the works outside the walls
+        if (camp.mode == 2) for (int k = 0; k < Realm.Plots; k++) if (camp.prod[k] > 0)
+        {   // gate 4a: the works where the player put them; a watchtower beside one that has it
+            Put(Realm.ProdMesh[Realm.PlotKind[k]], Realm.PlotPos[k].x, Realm.PlotPos[k].y, 180f, .8f + .2f * camp.prod[k]);
+            if (camp.watch != null && k < camp.watch.Length && camp.watch[k]) Put("PalisadeBlock", Realm.PlotPos[k].x + 9f, Realm.PlotPos[k].y + 9f, 0f, 1.4f);
+        }
         if (!stakes) return;
         for (int k = 0; k < LordCampaign.SiteCount; k++)
         {

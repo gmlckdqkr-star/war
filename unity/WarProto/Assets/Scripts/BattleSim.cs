@@ -92,6 +92,10 @@ public partial class BattleSim : IDisposable
         if (camp != null)
             for (int k = 0; k < Campaign.TowersOf(camp).Length; k++)
                 if (camp.tower[k]) { float tx = Campaign.TowersOf(camp)[k]; Add(1, Cls.Archer, 1, camp.mode >= 1 ? 25 : 20, 10, tx, tx, W.WallZ - .9f, -1, true); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
+        // gate 4a: in a preparation, each watchtower by a work holds 12 bowmen of its own (not of the garrison)
+        if (camp != null && camp.mode == 2 && realmPrep && camp.watch != null)
+            for (int p = 0; p < Realm.Plots && p < camp.watch.Length; p++)
+                if (camp.watch[p] && camp.prod[p] > 0) { var at = Realm.PlotPos[p] + float2(9f, 9f); Add(1, Cls.Archer, 1, Realm.WatchMen, 6, at.x, at.x, at.y, -1); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
         // the garrison that carries over between battles: castle squads bar the commander, the relief horse, tower archers
         garIdx = new int[d.Count]; int gn = 0;
         for (int s = 0; s < d.Count; s++) { var x = d[s]; garIdx[s] = x.team == 1 && !x.horn && !x.tower && x.cls != (byte)Cls.Commander ? gn++ : -1; }

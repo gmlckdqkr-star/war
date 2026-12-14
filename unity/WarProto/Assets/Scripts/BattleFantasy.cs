@@ -18,8 +18,8 @@ public partial class BattleSim
     const byte SpRaid = 7, SpTroll = 8, SpHarpy = 9, SpDragon = 10, SpBomb = 11;
     public bool realmPrep;                          // set before Build: this is the preparation, not a wave
     int[] raidTarget;                               // per squad: the work this band comes for (-1 none)
-    public readonly bool[] plundered = new bool[4];
-    public readonly float[] plunderT = new float[4];
+    public readonly bool[] plundered = new bool[Realm.Plots];
+    public readonly float[] plunderT = new float[Realm.Plots];
     public int raidBands, raidBroken;
     // trolls, goblins, the dead
     public float trollGateDmg, trollWallDmg, bombDmg; public int bombs, risen, burnt;
@@ -76,7 +76,7 @@ public partial class BattleSim
         var raids = Realm.Raids(camp);
         foreach (var r in raids)
         {
-            var at = Realm.ProdPos[r.target]; float sx = at.x < 0 ? -200f : 200f;
+            var at = Realm.PlotPos[r.target]; float sx = at.x < 0 ? -200f : 200f;
             Add0(0, (Cls)r.typ, 1, r.size, 6, sx, sx, at.y - 40f, 1); Mark(1, SpRaid, r.t);
         }
         LordGarrison(Add0, Mark);
@@ -94,7 +94,7 @@ public partial class BattleSim
         {
             int k = RaidOf(s); if (k < 0) return false;
             if (time < waveT[s]) return true;
-            float2 at = Realm.ProdPos[k];
+            float2 at = Realm.PlotPos[k];
             int t = NearestSquad(1, q.centroid, r => r.cy < 5f && r.alive > 0 && r.order != (byte)Ord.Rout, 14f);   // they fight whoever comes at them
             if (t >= 0) { if (q.order != (byte)Ord.Attack || q.target != t) OrderAttack(s, t); return true; }
             if (q.order != (byte)Ord.Move || distance(q.dest, at) > 1f) { if (distance(q.centroid, at) > 4f) OrderMove(s, at, normalizesafe(at - q.centroid, float2(0, 1)), q.files, false); }
@@ -142,7 +142,7 @@ public partial class BattleSim
     {
         for (int i = 0; i < N; i++) if (u[i].typ == (byte)Tp.Dragon) { dragonU = i; var a = u[i]; a.state = 2; a.deadT = -1f; dragonMax = dragonHp = W.S(a.typ).hp; u[i] = a; }
         dragonAng = 3.6f; breathT = dragonArriveT + 6f;
-        for (int k = 0; k < 4; k++) { plundered[k] = false; plunderT[k] = 0; }
+        for (int k = 0; k < Realm.Plots; k++) { plundered[k] = false; plunderT[k] = 0; }
     }
 
     // every step, after the jobs (main thread)
@@ -200,13 +200,13 @@ public partial class BattleSim
 
     void PrepStep(float dt)
     {
-        for (int k = 0; k < 4; k++) plundered[k] = false;
+        for (int k = 0; k < Realm.Plots; k++) plundered[k] = false;
         if (raidTarget == null) return;
         for (int s = 0; s < raidTarget.Length && s < S; s++)
         {
             var q = sq[s]; if (q.alive == 0 || q.order == (byte)Ord.Rout || time < waveT[s]) continue;
             int k = raidTarget[s]; if (camp.prod[k] == 0) continue;
-            if (distance(q.centroid, Realm.ProdPos[k]) < 12f) { plundered[k] = true; plunderT[k] += dt; }
+            if (distance(q.centroid, Realm.PlotPos[k]) < 12f) { plundered[k] = true; plunderT[k] += dt; }
         }
     }
 
@@ -299,8 +299,8 @@ public partial class BattleSim
     {
         if (!realmPrep || lordU < 0 || LordDown) return;
         float2 at = float2(W.GateX, W.WallZ - 12f), lp = u[lordU].pos.xz;
-        int pk = -1; for (int k = 0; k < 4; k++) if (plundered[k] && (pk < 0 || distance(Realm.ProdPos[k], at) < distance(Realm.ProdPos[pk], at))) pk = k;
-        if (pk >= 0) at = Realm.ProdPos[pk] + normalizesafe(at - Realm.ProdPos[pk]) * 45f;   // they sally by the postern nearest the trouble
+        int pk = -1; for (int k = 0; k < Realm.Plots; k++) if (plundered[k] && (pk < 0 || distance(Realm.PlotPos[k], at) < distance(Realm.PlotPos[pk], at))) pk = k;
+        if (pk >= 0) at = Realm.PlotPos[pk] + normalizesafe(at - Realm.PlotPos[pk]) * 45f;   // they sally by the postern nearest the trouble
         for (int i = 0; i < N; i++)
         {
             var a = u[i]; if (a.state == 2 || (i != lordU && (guardSq < 0 || a.squad != guardSq))) continue;

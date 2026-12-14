@@ -380,7 +380,7 @@ public static class WarEditor
                     {
                         p.PrepBot(b); p.Step(.05f);
                         Realm.Produce(c, .05f, p.plundered); Realm.Plunder(c, .05f, p.plundered);
-                        for (int k = 0; k < 4; k++) if (p.plundered[k]) plunderSec += .05f;
+                        for (int k = 0; k < Realm.Plots; k++) if (p.plundered[k]) plunderSec += .05f;
                         if (!spentMid && p.time > T * .5f) { spentMid = true; }
                     }
                     produced += c.lastProduced;

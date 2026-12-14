@@ -422,10 +422,10 @@ public partial class BattleView
                     for (int j = 0; j < 20; j++) { float f = j / 19f; P(lerp(from, to, f) + float3(sin(now * 20f + j), 0, cos(now * 17f + j)) * f, Unity.Mathematics.quaternion.RotateY(now * 5f + j), float3(1.4f, 1.4f, 1.4f) * (.4f + 1.2f * f), float4(1f, .65f - .45f * f, .1f, 1)); }
                 }
             }
-            for (int k = 0; k < 4; k++)
+            for (int k = 0; k < Realm.Plots; k++)
             {
                 if (!sim.plundered[k]) continue;
-                var w = Realm.ProdPos[k]; float h = W.Height(w.x, w.y);
+                var w = Realm.PlotPos[k]; float h = W.Height(w.x, w.y);
                 for (int j = 0; j < 12; j++) { float up = ((now * .8f + j * .083f) % 1f) * 16f; P(float3(w.x + sin(j * 1.7f) * 3f, h + 2f + up, w.y + cos(j * 2.3f) * 3f), Unity.Mathematics.quaternion.RotateY(j), float3(1.6f, 1.6f, 1.6f) * (1f + up * .08f), j % 3 == 0 ? float4(1f, .5f, .1f, 1) : float4(.24f, .22f, .2f, 1)); }
             }
         }

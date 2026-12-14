@@ -31,7 +31,7 @@ public partial class BattleView
         if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
         yield return Wait(2.5f);
         // ---- a work outside the walls: the gold mine to level 2 ----
-        tacPivot = float3(Realm.ProdPos[Realm.Mine].x, 0, Realm.ProdPos[Realm.Mine].y + 20f); tacDist = 120f;
+        tacPivot = float3(Realm.PlotPos[Realm.Mine].x, 0, Realm.PlotPos[Realm.Mine].y + 20f); tacDist = 120f;
         yield return Wait(1.5f);
         var mr = ProdSiteR(Realm.Mine);
         if (mr.width > 0) { yield return Finger(mr.center); DayPress(mr.center); }
@@ -49,10 +49,10 @@ public partial class BattleView
         // ---- a raiding band at a work: fast-forward (not recorded) until one is plundering ----
         recPause = true;
         float keep = camp.prepLeft;
-        while (sim.time < 140f) { bool any = false; for (int k = 0; k < 4; k++) any |= sim.plundered[k]; if (any) break; for (int k = 0; k < 10; k++) sim.Step(.05f); yield return null; }
+        while (sim.time < 140f) { bool any = false; for (int k = 0; k < Realm.Plots; k++) any |= sim.plundered[k]; if (any) break; for (int k = 0; k < 10; k++) sim.Step(.05f); yield return null; }
         camp.prepLeft = keep; prepSimT = sim.time;
-        int pk = 0; for (int k = 0; k < 4; k++) if (sim.plundered[k]) pk = k;
-        tacPivot = tacPv = float3(Realm.ProdPos[pk].x, 0, Realm.ProdPos[pk].y + 18f); tacDist = tacDv = 95f;
+        int pk = 0; for (int k = 0; k < Realm.Plots; k++) if (sim.plundered[k]) pk = k;
+        tacPivot = tacPv = float3(Realm.PlotPos[pk].x, 0, Realm.PlotPos[pk].y + 18f); tacDist = tacDv = 95f;
         yield return null; recPause = false;
         yield return Wait(2.5f);
         yield return Finger(RideR.center); DayPress(RideR.center);

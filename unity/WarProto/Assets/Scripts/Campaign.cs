@@ -47,8 +47,9 @@ public class CampaignState
     public int lastKills, lastIncome, lastFallen, lastBack, champsByLord;
     // gate 3: the realm (mode 2): ten waves a chapter; between them a timed preparation in real time (Realm.cs)
     public int food;
-    public int[] prod = new int[4];                 // farm, lumber camp, quarry, gold mine: level 0..3 (0 = not built)
-    public float[] prodHp = { 1f, 1f, 1f, 1f };     // 0..1: raiders burn them down; repaired with wood
+    public int[] prod = new int[Realm.Plots];       // gate 4a: per plot (Realm.PlotKind says what it gives): level 0..3 (0 = not built)
+    public float[] prodHp = { 1f, 1f, 1f, 1f };     // 0..1 per plot: raiders burn them down; repaired with wood (Realm.Normalize sizes it)
+    public bool[] watch = new bool[Realm.Plots];    // gate 4a: a timber watchtower by the work on that plot
     public float[] acc = new float[4];              // produce not yet counted (fractions)
     public float prepLeft = -1f;                    // seconds of preparation left (-1: a new one starts)
     public bool inWave;                             // the next scene is the wave
