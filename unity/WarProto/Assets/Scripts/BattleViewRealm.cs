@@ -50,7 +50,7 @@ public partial class BattleView
         float d = sim.time - prepSimT; prepSimT = sim.time;
         if (d <= 0) return;
         Realm.Produce(camp, d, sim.plundered); Realm.Plunder(camp, d, sim.plundered);
-        camp.prepLeft -= d;
+        if (!GuideOn) camp.prepLeft -= d;   // gate 4b: the first preparation waits for you
         if (demo == "" && Time.time - prepSaveT > 5f) { prepSaveT = Time.time; SaveRealm(camp); }
         if (camp.prepLeft <= 0 || sim.outcome != 0) RealmStartWave();
     }
@@ -65,7 +65,7 @@ public partial class BattleView
 
     void RealmWaveOver()
     {
-        if (sim.outcome != 0) { Realm.AfterWave(camp, sim); if (demo == "") SaveRealm(camp); }
+        if (sim.outcome != 0) { camp.guide = 1; guideReplay = false; Realm.AfterWave(camp, sim); if (demo == "") SaveRealm(camp); }
         realmReport = true;
         if (demo == "") SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
@@ -90,6 +90,7 @@ public partial class BattleView
     {
         var c = camp;
         if (LangR.Contains(gp)) { LangToggle(); return true; }
+        if (dayStage == 2 && GuideR.Contains(gp)) { guideReplay = !guideReplay; guideStep = 0; return true; }   // gate 4b: HOW TO PLAY
         if (dayStage == 0) { if (DayCenterBtn.Contains(gp)) dayStage = c.Over ? 3 : c.offer != null && c.offer.Length > 0 ? 1 : 2; return true; }
         if (dayStage == 1) { for (int k = 0; k < c.offer.Length; k++) if (PerkR(k).Contains(gp)) { LordCampaign.Take(c, c.offer[k]); dayStage = 2; RealmNote(BattleSim.PerkName[c.offer.Length > 0 ? c.offer[0] : 0]); } return true; }
         if (dayStage == 3)
@@ -113,7 +114,7 @@ public partial class BattleView
             int k = daySite - 10;
             var mend = Realm.MendCost(c, k);
             if (mend.gold >= 0) { if (Realm.Mend(c, k)) RealmNote(Realm.PlotName(k) + " mended"); else Note($"not enough ({Realm.Str(mend)})"); }
-            else { var p = Realm.ProdCost(c, k); if (p.gold == -1) Note("needs a stronger castle"); else if (p.gold == -2) Note($"no room for another work ({Realm.Works(c)}/{Realm.MaxWorks(c)}): a stronger castle allows more"); else if (Realm.BuildProd(c, k)) { RealmNote($"{Realm.PlotName(k)} Lv{c.prod[k]}"); CastleDress(true); } else Note($"not enough ({Realm.Str(p)})"); }
+            else { var p = Realm.ProdCost(c, k); if (p.gold == -1) Note("needs a stronger castle"); else if (p.gold == -2) Note($"no room for another work ({Realm.Works(c)}/{Realm.MaxWorks(c)}): a stronger castle allows more"); else if (Realm.BuildProd(c, k)) { guideStep = 1; RealmNote($"{Realm.PlotName(k)} Lv{c.prod[k]}"); CastleDress(true); } else Note($"not enough ({Realm.Str(p)})"); }
             return true;
         }
         if (daySite >= 0 && daySite < 10 && SiteBuildR.Contains(gp))
@@ -129,7 +130,7 @@ public partial class BattleView
         if (daySite >= 0 && SitePanel.Contains(gp)) return true;
         for (int k = 0; k < 6; k++)
         {
-            if (!DayBtnR(k).Contains(gp)) continue;
+            if (!DayBtnOpen(k) || !DayBtnR(k).Contains(gp)) continue;
             switch (k)
             {
                 case 0: if (LordCampaign.Missing(c) <= 0) Note("every squad is full"); else if (Realm.Recruit(c)) RealmNote("recruits join at the wave"); else Note("not enough food or gold"); break;
@@ -148,7 +149,7 @@ public partial class BattleView
             return true;
         }
         for (int k = 0; k < Realm.Plots; k++) if (ProdSiteR(k).Contains(gp)) { daySite = daySite == 10 + k ? -1 : 10 + k; dayForm = false; return true; }
-        for (int k = 0; k < LordCampaign.SiteCount; k++) if (siteR[k].Contains(gp)) { daySite = daySite == k ? -1 : k; dayForm = false; return true; }
+        if (SitesOpen) for (int k = 0; k < LordCampaign.SiteCount; k++) if (siteR[k].Contains(gp)) { daySite = daySite == k ? -1 : k; dayForm = false; return true; }
         return false;
     }
 
@@ -215,7 +216,8 @@ public partial class BattleView
             return;
         }
         // the timer, the stores
-        Lb(new Rect(0, 0, W0, 30 * U), $"<b>WAVE {c.battle}/{Realm.Waves}{(c.battle == 5 || c.battle == 10 ? "  BOSS" : "")} — NEXT WAVE IN <color=#ffd34a>{Mss(c.prepLeft)}</color></b>", stBig2);
+        Lb(new Rect(0, 0, W0, 30 * U), $"<b>WAVE {c.battle}/{Realm.Waves}{(c.battle == 5 || c.battle == 10 ? "  BOSS" : "")} — {(GuideOn ? "<color=#ffd34a>no time limit</color>" : $"NEXT WAVE IN <color=#ffd34a>{Mss(c.prepLeft)}</color>")}</b>", stBig2);
+        Fill(GuideR, guideReplay ? new Color(.85f, .62f, .15f, .9f) : new Color(.2f, .2f, .25f, .9f)); GUI.Label(GuideR, Loc.T("HOW TO PLAY"), stTag);
         string R(int k) => $"{Realm.ResName[k]} {Realm.Res(c, k)} <size={(int)(9 * U)}>(+{Realm.KindRate(c, k) * 60f:0}/min)</size>";
         Lb(new Rect(0, 29 * U, W0, 26 * U), $"<size={(int)(12 * U)}><color=#e8d27a>{R(3)}</color>   <color=#b9e08a>{R(0)}</color>   <color=#d9a86b>{R(1)}</color>   <color=#c8c8d0>{R(2)}</color>   lord Lv{c.heroLvl}   coming: {Realm.Preview(c.battle)}</size>", stBig2);
         // the castle's sites
@@ -223,7 +225,7 @@ public partial class BattleView
         {
             var p = Realm.SiteCost(c, k);
             var sp = Scr(LordCampaign.SitePos[k] + (k >= 1 && k <= 3 ? float2(0, 9f) : 0), 5f);
-            if (sp.x < -999) { siteR[k] = default; continue; }
+            if (sp.x < -999 || !SitesOpen) { siteR[k] = default; continue; }   // gate 4b: the castle opens from wave 2
             var r = new Rect(sp.x - 62 * U, sp.y - 22 * U, 124 * U, 38 * U); siteR[k] = r;
             bool can = p.gold >= 0 && Realm.Can(c, p);
             Fill(r, k == daySite ? new Color(1f, .8f, .25f, .95f) : p.gold < 0 ? new Color(.15f, .3f, .15f, .75f) : can ? new Color(.12f, .1f, .06f, .85f) : new Color(.25f, .1f, .08f, .8f));
@@ -276,7 +278,7 @@ public partial class BattleView
             gsel >= 0 && W.Shoots(c.squads[gsel].typ) ? (c.squads[gsel].yard ? "<b>TO THE WALL</b>\n<size=" + (int)(9 * U) + ">bowmen back up</size>" : "<b>INTO THE YARD</b>\n<size=" + (int)(9 * U) + ">against harpies</size>") : "YARD BOWMEN\n<size=" + (int)(9 * U) + ">pick a bow squad</size>",
         };
         if (dayForm) RealmFormGui(c, U);
-        for (int k = 0; k < 6; k++) { var r = DayBtnR(k); Fill(r, k == 3 ? new Color(.55f, .15f, .12f, .95f) : k == 4 && dayForm ? new Color(.85f, .62f, .15f, .95f) : new Color(.12f, .1f, .06f, .88f)); Lb(r, lab[k], stTag); }
+        for (int k = 0; k < 6; k++) { if (!DayBtnOpen(k)) continue; var r = DayBtnR(k); Fill(r, k == 3 ? new Color(.55f, .15f, .12f, .95f) : k == 4 && dayForm ? new Color(.85f, .62f, .15f, .95f) : new Color(.12f, .1f, .06f, .88f)); Lb(r, lab[k], stTag); }
         for (int k = 0; k < cards.Count; k++)
         {
             int s = cards[k]; var q = sim.sq[s]; var r = CardR(k); bool kn = s == sim.guardSq;
@@ -288,6 +290,8 @@ public partial class BattleView
         Fill(AllR, new Color(.15f, .3f, .55f, .85f)); Lb(AllR, "<b>ALL</b>\npick", stTag);
         Fill(RideR, new Color(.55f, .3f, .1f, .95f)); Lb(RideR, "<b>RIDE OUT</b>\n<size=" + (int)(9 * U) + ">the lord against the raiders</size>", stTag);
         if (Time.time - dayNoteT < 2.5f) Lb(new Rect(0, H0 * .4f, W0, 30 * U), $"<b>{dayNote}</b>", stBig2);
+        GuideDayGui();
+        if (!GuideOn && c.battle <= 3 && Unlock == c.battle && c.battle >= 2) Lb(new Rect(0, 100 * U, W0, 26 * U), c.battle == 2 ? "<color=#ffe27a><b>NEW: the castle's buildings, recruits, the lord's level</b></color>" : "<color=#ffe27a><b>NEW: armour, troops, yard bowmen</b></color>", stBig2);
     }
 
     void RealmFormGui(CampaignState c, float U)

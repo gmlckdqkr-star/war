@@ -106,7 +106,7 @@ public partial class BattleView
 
     // ---------------- layout (GUI coordinates: y down) ----------------
     float Mm(float mm) => Screen.dpi > 0 ? Screen.dpi * mm / 25.4f : mm * 6f * Ui;   // ~9 mm buttons: hard to miss
-    float CardH => max(62 * Ui, Mm(10f));
+    float CardH => max(50 * Ui, Mm(8f));   // gate 4b: the squad cards are the second way to give orders: smaller
     float CardsTop => Screen.height - CardH - 6 * Ui;
     float CmdH => max(70 * Ui, Mm(11f));
     float MenuTop => lordSel >= 0 ? CardsTop - CmdH - 8 * Ui : CardsTop;
@@ -118,6 +118,11 @@ public partial class BattleView
     Rect ViewR => new Rect(Screen.width - 116 * Ui, 114 * Ui, 110 * Ui, max(50 * Ui, Mm(9f)));
     Rect MapR => new Rect(4, 112 * Ui, 200 * Ui, 92 * Ui);
     static Vector2 G(Vector2 screen) => new Vector2(screen.x, Screen.height - screen.y);   // screen (y up) -> GUI (y down)
+    // gate 4b: a fixed stick, always drawn; push it and the lord rides that way on the screen
+    float StickRad => max(66 * Ui, Mm(11f));
+    Vector2 StickBase => new Vector2(18 * Ui + StickRad * 1.25f, CardsTop - 14 * Ui - StickRad * 1.25f);
+    Rect FollowR { get { var h = HornR; return new Rect(h.x, h.y - h.height - 10 * Ui, h.width, h.height); } }
+    float stickRefYaw;
     bool StickZone(Vector2 gp) => gp.x < Screen.width * .5f && gp.y > Screen.height * .42f && gp.y < MenuTop - 4 * Ui;
 
     void RefreshCards()
@@ -144,7 +149,8 @@ public partial class BattleView
         if (!RealmWave && TacR.Contains(gp)) { TacToggle(true); return true; }   // gate 3: no view from above in a wave
         if (RallyR.Contains(gp)) { DoRally(); return true; }
         if (FlagR.Contains(gp)) { DoFlag(); return true; }
-        if (ChargeR.Contains(gp)) { sim.lordChargeReq = true; return true; }
+        if (ChargeR.Contains(gp)) { sim.lordChargeReq = true; guideCalled = true; return true; }
+        if (FollowR.Contains(gp)) { if (sim.LordFollowAll() > 0) foreach (var s in cards) if (sim.Following(s)) ack[s] = Time.time; lordSel = -1; guideCalled = true; return true; }
         if (HornR.Contains(gp)) { if (sim.LordHorn()) hornMsgT = Time.time; return true; }
         if (ViewR.Contains(gp)) { fp = !fp; return true; }
         if (lordSel >= 0) for (int k = 0; k < 3; k++) if (CmdR(k).Contains(gp)) { Order(lordSel, k); lordSel = -1; return true; }
@@ -162,7 +168,7 @@ public partial class BattleView
         cardId = -99; cardSq = -1; cardDrag = false;
     }
 
-    void Look(Vector2 d) { lookYaw = clamp(lookYaw + d.x * .22f / Ui, -110f, 110f); lookPitch = clamp(lookPitch - d.y * .12f / Ui, -25f, 35f); }
+    void Look(Vector2 d) { lookYaw = fp ? clamp(lookYaw + d.x * .22f / Ui, -110f, 110f) : Mathf.Repeat(lookYaw + d.x * .22f / Ui + 180f, 360f) - 180f; lookPitch = clamp(lookPitch - d.y * .12f / Ui, -25f, 35f); }
 
     void LordInput()
     {
@@ -174,7 +180,7 @@ public partial class BattleView
             if (t.phase == TPhase.Began)
             {
                 if (LordPress(gp, id)) continue;
-                if (StickZone(gp) && stickId == -99) { stickId = id; stickO = stickP = gp; }
+                if (StickZone(gp) && stickId == -99) { stickId = id; stickO = StickBase; stickP = gp; stickRefYaw = camYaw + lookYaw; }
                 else if (lookId == -99) lookId = id;
             }
             else if (t.phase == TPhase.Moved || t.phase == TPhase.Stationary)
@@ -197,7 +203,7 @@ public partial class BattleView
             if (m != null)
             {
                 Vector2 gp = G(m.position.ReadValue());
-                if (m.leftButton.wasPressedThisFrame) { if (!LordPress(gp, -1)) { if (StickZone(gp)) { stickId = -1; stickO = stickP = gp; } else lookId = -1; } }
+                if (m.leftButton.wasPressedThisFrame) { if (!LordPress(gp, -1)) { if (StickZone(gp)) { stickId = -1; stickO = StickBase; stickP = gp; stickRefYaw = camYaw + lookYaw; } else lookId = -1; } }
                 else if (m.leftButton.isPressed) { if (stickId == -1) stickP = gp; if (lookId == -1) Look(m.delta.ReadValue()); if (cardId == -1) CardMove(gp); }
                 else if (m.leftButton.wasReleasedThisFrame) { if (cardId == -1) CardUp(gp); stickId = lookId = -99; }
                 if (m.rightButton.isPressed) { Look(m.delta.ReadValue()); lookId = -2; } else if (lookId == -2) lookId = -99;
@@ -211,20 +217,24 @@ public partial class BattleView
                 if (kb.spaceKey.wasPressedThisFrame) sim.lordChargeReq = true;
                 if (kb.hKey.wasPressedThisFrame && sim.LordHorn()) hornMsgT = Time.time;
                 if (kb.vKey.wasPressedThisFrame) fp = !fp;
-                if (kb.fKey.wasPressedThisFrame) sim.LordFollowAll();
+                if (kb.fKey.wasPressedThisFrame) { sim.LordFollowAll(); guideCalled = true; }
                 if (kb.tKey.wasPressedThisFrame && !RealmWave) TacToggle(true);
                 if (kb.rKey.wasPressedThisFrame) DoRally();
                 if (kb.bKey.wasPressedThisFrame) DoFlag();
                 if (lordSel >= 0) { if (kb.digit1Key.wasPressedThisFrame) Order(lordSel, 0); if (kb.digit2Key.wasPressedThisFrame) Order(lordSel, 1); if (kb.digit3Key.wasPressedThisFrame) Order(lordSel, 2); }
             }
         }
+        if (key != Vector2.zero && stick == Vector2.zero) stickRefYaw = camYaw + lookYaw;   // keys: the screen as it was when they went down
         stick = key;
-        if (stickId != -99) { Vector2 d = (stickP - stickO) / (60f * Ui); d.y = -d.y; stick = d.magnitude > 1f ? d.normalized : d; }
+        if (stickId != -99) { Vector2 d = (stickP - stickO) / (StickRad * .9f); d.y = -d.y; stick = d.magnitude > 1f ? d.normalized : d; }
         if (stick.magnitude > 1f) stick.Normalize();
-        // reins: a dead zone, then a curve so small moves are gentle
-        float tx = Mathf.Abs(stick.x) < .12f ? 0 : Mathf.Sign(stick.x) * Mathf.Pow((Mathf.Abs(stick.x) - .12f) / .88f, 1.3f);
-        float ty = Mathf.Abs(stick.y) < .15f ? 0 : Mathf.Sign(stick.y) * (Mathf.Abs(stick.y) - .15f) / .85f;
-        sim.lordTank = true; sim.lordTurn = tx; sim.lordThrottle = ty;
+        // gate 4b: the stick is the screen, not the reins: push it and he rides that way (as the screen was when the thumb went
+        // down, so the camera swinging round behind him does not keep turning him). A small dead zone; let go and he stops.
+        float mag = stick.magnitude < .15f ? 0 : (stick.magnitude - .15f) / .85f;
+        float yr = radians(stickRefYaw);
+        float2 fw = float2(sin(yr), cos(yr)), rt = float2(cos(yr), -sin(yr));
+        float2 dir = mag > 0 ? normalizesafe(rt * stick.x + fw * stick.y) * mag : 0;
+        sim.lordTank = false; sim.lordIn = dir; sim.lordTurn = 0; sim.lordThrottle = 0;
     }
 
     // ---------------- camera ----------------
@@ -234,7 +244,12 @@ public partial class BattleView
         var a = sim.u[sim.lordU];
         float dt = Time.deltaTime, spd = sim.lordSpeed, sp01 = saturate(spd / BattleSim.LordMax);
         if (overviewT > 0) overviewT -= dt;
-        if (lookId == -99) { float k = 1f - Mathf.Exp(-dt * 10f); lookYaw -= lookYaw * k; lookPitch -= lookPitch * k; }   // let go: back behind the head in ~0.4 s
+        if (lookId == -99)
+        {   // first person: let go and the eyes come back ahead in ~0.4 s. Third person (gate 4b): the view you turned stays,
+            // and only drifts back behind him (in ~2 s) while he rides
+            float k = fp ? 1f - Mathf.Exp(-dt * 10f) : spd > 1.5f ? 1f - Mathf.Exp(-dt * .8f) : 0f;
+            lookYaw -= lookYaw * k; lookPitch -= lookPitch * k;
+        }
         gallopPh += dt * (spd > .4f ? lerp(6f, 14f, sp01) : 0f);
         float yawDeg = degrees(sim.lordYaw);
         camYaw = Mathf.LerpAngle(camYaw, yawDeg, 1f - Mathf.Exp(-dt * (fp ? 30f : 7f)));   // always behind the horse
@@ -581,11 +596,11 @@ public partial class BattleView
         }
         if (tacK < .5f) {
         // the stick (in the demo: the bot's thumb)
-        Vector2 so = new Vector2(115 * U, MenuTop - 120 * U);
+        Vector2 so = StickBase; float sr = StickRad;
         if (stickId != -99)
         {
-            Vector2 kn = stickP; if ((kn - stickO).magnitude > 60 * U) kn = stickO + (kn - stickO).normalized * 60 * U;
-            Disc(stickO, 66 * U, new Color(1, 1, 1, .14f)); Disc(kn, 28 * U, new Color(1, 1, 1, .5f));
+            Vector2 kn = stickP; if ((kn - stickO).magnitude > sr * .9f) kn = stickO + (kn - stickO).normalized * sr * .9f;
+            Disc(stickO, sr, new Color(1, 1, 1, .22f)); Disc(kn, sr * .42f, new Color(1, 1, 1, .7f));
         }
         else if (lordBot >= 0)
         {
@@ -593,7 +608,7 @@ public partial class BattleView
             Vector2 kn = so + new Vector2(clamp(sim.lordYawRate / rate, -1f, 1f), -sp01) * 60 * U;
             Disc(so, 66 * U, new Color(1, 1, 1, .14f)); Disc(kn, 28 * U, new Color(1, 1, 1, .5f));
         }
-        else { Disc(so, 66 * U, new Color(1, 1, 1, .07f)); if (sim.time < 12f) Lb(new Rect(so.x - 80 * U, so.y - 16 * U, 160 * U, 32 * U), "up: ride on\nside: turn", stTag); }
+        else { Disc(so, sr, new Color(1, 1, 1, .16f)); Disc(so, sr * .42f, new Color(1, 1, 1, .45f)); if (sim.time < 12f) Lb(new Rect(so.x - 80 * U, so.y - sr - 34 * U, 160 * U, 30 * U), "push: ride that way", stTag); }
         // charge, horn
         var cr = ChargeR; float cd = sim.chargeCd / BattleSim.ChargeCd;
         Disc(cr.center, cr.width * .5f, sim.chargeT > 0 ? new Color(1, .85f, .3f, .95f) : cd <= 0 ? new Color(.85f, .25f, .15f, .9f) : new Color(.3f, .3f, .3f, .7f));
@@ -602,6 +617,7 @@ public partial class BattleView
         var hr = HornR; bool canHorn = sim.CanHorn;
         Fill(hr, canHorn ? new Color(.2f, .35f, .8f, .85f) : new Color(.25f, .25f, .25f, .6f));
         Lb(hr, $"HORN\n<size={(int)(10 * U)}>{(canHorn ? "120 horse" : sim.hornCalls > 0 ? "used" : "-")}</size>", stBig2);
+        { var fr = FollowR; Fill(fr, new Color(.15f, .35f, .7f, .9f)); Lb(fr, $"ALL FOLLOW\n<size={(int)(10 * U)}>squads to me</size>", stBig2); }   // gate 4b
         if (Time.time - hornMsgT < 3f || (lordBot >= 0 && sim.hornCalls > 0 && sim.time - sim.hornT[0] < 3f)) Lb(new Rect(0, H0 * .3f, W0, 40 * U), "The relief horse rides out of the gate!", stBig2);
         }
         // squad cards along the bottom
@@ -628,11 +644,11 @@ public partial class BattleView
             Color[] cc = { new Color(.2f, .45f, .85f, .92f), new Color(.25f, .55f, .3f, .92f), new Color(.75f, .25f, .2f, .92f) };
             for (int k = 0; k < 3; k++) { Fill(CmdR(k), cc[k]); Lb(CmdR(k), nm[k], stBig2); }
         }
-        TacGui(); GeneralGui();
+        TacGui(); GeneralGui(); GuideNightGui();
         // demo finger
         if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * U, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * U, new Color(1, 1, 1, .8f)); }
         if (sim.time < 8f && lordBot < 0 && tacK < .5f)
-            Lb(new Rect(0, H0 * .30f, W0, 80 * U), "LEFT thumb holds the reins: up rides on, sideways turns\nRIGHT thumb glances around\nCHARGE into them — ride to the RED markers", stBig2);
+            Lb(new Rect(0, H0 * .30f, W0, 80 * U), "LEFT circle: push and the lord rides that way\nRIGHT side: drag to turn the view\nCHARGE into them — ride to the RED markers", stBig2);
         if (sim.outcome != 0)
         {
             Fill(new Rect(0, H0 * .3f - 10 * U, W0, 90 * U), new Color(0, 0, 0, .6f));

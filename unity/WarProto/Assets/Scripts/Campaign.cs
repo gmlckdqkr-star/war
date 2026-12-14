@@ -24,6 +24,7 @@ public class CampaignSquad
 public class CampaignState
 {
     public int version = 1;
+    public int guide;                            // gate 4b: 1 once the first-run guide has been through a wave
     public int battle = 1;                       // the next battle to fight, 1..Campaign.Battles (Battles + 1 = campaign won)
     public int gold = 300, wood = 150, stone = 200;
     public int[] secLvl = new int[Campaign.Sections];   // wall reinforcement per section (8 columns of 2 m), 0..2
