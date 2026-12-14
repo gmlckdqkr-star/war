@@ -1041,6 +1041,8 @@ public partial class BattleSim : IDisposable
                         float2 from = -normalizesafe(r.vel.xz);
                         if (W.Shield(b.typ) && dot(float2(sin(b.yaw), cos(b.yaw)), from) > .3f && rng.NextFloat() < (r.typ == (byte)Tp.Crossbow ? .2f : .55f)) d = 0; // shield (a bolt goes through more often)
                         if (b.onWall != 0 && r.vel.z > 0 && rng.NextFloat() < .8f) d = 0;                                                  // merlon cover
+                        if (b.typ == (byte)Tp.Skeleton) d *= .5f;                                                                          // gate 3: arrows pass between the ribs; the dead walk on to the wall foot and the oil
+                        else if (b.typ == (byte)Tp.Harpy) d *= 1.6f;                                                                       // gate 3: a harpy is all wing: arrows bring her down
                         if (b.cls == 6) d *= b.pos.z > W.WallZ - 12f ? .3f : .45f;                                                          // ram shed roof / catapult pavises
                         hit[k] = j; dmg[k] = d; r.state = 2; r.life = 3.5f;
                     }

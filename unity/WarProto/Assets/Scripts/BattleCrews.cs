@@ -10,7 +10,7 @@ using Random = Unity.Mathematics.Random;
 public partial class BattleSim
 {
     public const float OilCd = 6.5f, OilReach = 10f, OilDmg = 60f, OilClimb = 140f, OilRam = 220f;
-    public const float OilBurn = 8f, OilPoolDps = 10f;   // gate 3+: the poured oil burns on the ground for 8 s (what lies in it burns, the dead for good)
+    public const float OilBurn = 12f, OilPoolDps = 10f;   // gate 3+: the poured oil burns on the ground for 12 s (what lies in it burns, the dead for good)
     // where a pour lands: the wall foot within reach of the crew; over the gate the murder holes reach the passage too
     public static bool InPool(float cx, float3 p) => abs(p.x - cx) <= OilReach && p.z > W.WallZ - 8f && (p.z < W.WallZ - 1.2f || (abs(p.x - W.GateX) < W.GateHW + 1f && p.z < W.WallZ + 5f));
     public const float BoltCd = 7f, BoltRange = 190f, BoltCrew = 420f, BoltMan = 170f, BoltChamp = 320f;
@@ -65,7 +65,7 @@ public partial class BattleSim
         }
         int ram = -1;
         for (int e = 0; e < eng.Length; e++) if (eng[e].kind == 2 && eng[e].state == 0 && abs(sq[eng[e].squad].centroid.x - cx) < OilReach + 2f && sq[eng[e].squad].centroid.y > W.WallZ - 9f) ram = eng[e].squad;
-        if (hits + climb * 3 + dead * 2 < 5 && ram < 0) return false;
+        if (hits + climb * 3 + dead * 5 < 5 && ram < 0) return false;   // gate 3: one of the dead at the foot is worth a pour
         if (dead > 0) oilOnDead++;
         oilPours++; pours.Add((float2(cx, W.WallZ - 3.5f), time));
         int budget = 36, k0 = kills[0];
@@ -153,7 +153,7 @@ public partial class BattleSim
     }
 
     // gate 3: a bolt is the one thing that really hurts a troll; it staggers him, and while he reels he does not beat the wall
-    public const float BoltTrollDmg = 420f, TrollStagger = 2.5f;
+    public const float BoltTrollDmg = 600f, TrollStagger = 5.5f;
     public int trollStuns; public float boltTrollDmg;
     float[] trollStun;
     public bool TrollReels(int i) => trollStun != null && i < trollStun.Length && time < trollStun[i];
@@ -162,7 +162,7 @@ public partial class BattleSim
         int bt = -1; float bdd = r;
         for (int i = 0; i < N; i++)
         {
-            var a = u[i]; if (a.team != 0 || a.state != 0 || !W.Big(a.typ) || (atWallOnly && a.pos.z < W.WallZ - 60f)) continue;
+            var a = u[i]; if (a.team != 0 || a.state != 0 || !W.Big(a.typ) || (atWallOnly && a.pos.z < W.WallZ - 90f)) continue;
             float dd = distance(a.pos.xz, c) + (TrollReels(i) ? 30f : 0f);   // one still reeling can wait for the next bolt
             if (dd < bdd) { bdd = dd; bt = i; }
         }
