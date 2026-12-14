@@ -72,7 +72,9 @@ public partial class BattleSim
         Cls Hv(int from) => night >= from ? (Cls)Tp.Heavy : Cls.Sword;
         // GATE: the ram walks up from 105 m out and needs ~50 s on the gate; its foot waits to pour through
         Add(0, Cls.Crew, 1, 20, 4, W.GateX, W.GateX, 105, 1); Mark(1, 0, 4f);
-        Add(0, Cls.Sword, 2, 50, 10, -6, 30, 90, 1); Add(0, Hv(5), 1, 50, 10, 46, 46, 90, 1); Mark(3, SpGate, 4f);
+        if (night == 0) Add(0, Cls.Sword, 3, 50, 10, -6, 46, 90, 1);   // gate 1/2 battle exactly as it was
+        else { Add(0, Cls.Sword, 2, 50, 10, -6, 30, 90, 1); Add(0, Hv(5), 1, 50, 10, 46, 46, 90, 1); }
+        Mark(3, SpGate, 4f);
         Add(0, Cls.Archer, 2, 40, 20, -10, 50, 112, 1);
         Add(0, Hv(3), 2, 50, 10, 0, 40, 30, 1); Mark(2, SpGate, 110f);
         Add(0, Cls.Spear, 2, 50, 10, 0, 40, 0, 1); Mark(2, SpGate, 215f);

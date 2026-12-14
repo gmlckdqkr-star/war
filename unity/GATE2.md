@@ -106,3 +106,83 @@ Code:
 - The outer wall is a low curtain that slows attackers, not a second siege line with its own ladders.
 - In the day, squad width is not saved for the night (only the place).
 - A box can only be dragged when nothing is picked (otherwise the drag draws a path).
+
+---
+
+# Gate 2b — Korean UI and troop types by castle stage
+
+The game structure is unchanged from Gate 2: five nights, with building in the day.
+
+## Korean
+- **Strings:** every on-screen string goes through `Loc.T()` (`Assets/Scripts/Loc.cs`).
+  - It holds one table of (English, Korean) pairs. English is the fallback.
+  - Lines with `{0}`/`{1}` are patterns (numbers and names are kept). The other lines are whole-word phrases, longest first.
+  - `-warLang en` switches Korean off.
+- **Font:** Noto Sans KR (SIL OFL 1.1), subset to the characters in the table. It is 56 KB, with 406 glyphs.
+  - Files: `Assets/Resources/Fonts/NotoSansKR-UI.ttf` and `OFL.txt`.
+- **Adding a Korean string:**
+  1. Run `node unity/tools/loc_chars.js` to list the characters needed.
+  2. If a character is new, rebuild the font: `node unity/tools/make_font.js <NotoSansKR variable .ttf> unity/tools/loc_chars.txt <out.ttf>`.
+- **Phone screens:** checked at 1600×720 (20:9), the frames of `media/gate2b_30s.mp4`.
+  - The troop panel's rows now shrink with the screen height, so the send-home row no longer covers the last troop kind.
+
+## Troop types (`Tp` in `WarDefs.cs`; each fights with a base class behaviour and its own stats)
+| Castle stage | Unlocks | Role / counter |
+|---|---|---|
+| Timber palisade | Militia, Archer, Hunter | Militia: cheap spear line. Hunter: short-range javelins, hits hard. |
+| Stone wall | Spearman, Sword & shield, Crossbow, Knight | Crossbow bolts ignore 80 % of armour and pick plate and horse first. Sword > spear. |
+| Outer wall | Pike, Longbow, Heavy horse, Boiling-oil crew, Engineers, Ballista crew | Pike ×1.6 against horse. Longbow 150 m, hunts their archers. Oil burns climbers and the ram's crew. Engineers mend the wall. Ballista bolts go to engines first. |
+
+- **Barracks** (two levels) raise the squad slots: 7 → 9 → 11. They also make men cheaper and give free recruits.
+- **Smithy** (two levels) raises squad size (40 → 45 → 50) and unlocks armour levels per troop type.
+- **Day screen → TROOPS panel:**
+  - Form a new squad, retrain the picked squad, or send it home.
+  - A locked kind shows the wall it needs.
+- **The enemy:**
+  - From night 3, some foot come in plate (Heavy).
+  - From night 4, their horse waits for the gate.
+- **Models:** each troop kind has its own Blender model (`unity/blender/make_models.py`, 11 new).
+
+## Checks
+- **Regression** (`gate2b_bottest.txt`, 10 seeds, single battle):
+  - no input: 0/10 wins.
+  - stays at the gate: 1/10 wins.
+  - rides to the worst threat: 10/10 wins (8 with all waves broken).
+  - These are the same as Gate 2.
+  - The first run showed no input winning 5/10, for two reasons: the gate wave's layout had changed, and the new wall-shooter targeting also applied to the single battle. Both now apply to the campaign only.
+- **Counters** (`gate2b_counter_test.txt`):
+  - Setup: night 4, stone wall, 5 seeds. One change per row against the base garrison.
+
+  | Change | Held | Our fallen | Effect |
+  |---|---|---|---|
+  | base (archers on the gate wall) | 5/5 | 249 | men in plate killed 50 |
+  | crossbows on the gate wall | 5/5 | 222 | plate killed 84, horse killed 44 (vs 31) |
+  | pikes at the gate | 5/5 | 246 | gate squad lost 4.6 (spearmen 11.4) |
+  | + ballista | 5/5 | **182** | 27 killed by bolts |
+  | + boiling oil (east ladders) | 5/5 | 229 | 15.6 burnt, ladders toppled |
+  | + engineers | 3/5 | 282 | gate HP 100 %, 3,739 wall HP mended; the posts they take thin the wall |
+
+- **Campaign** (`gate2b_campaign_test.txt`, 10 seeds, riding bot):
+
+  | Bot | Survived 5 nights | Average nights |
+  |---|---|---|
+  | builds nothing | 0/10 | 3.2 |
+  | builds, first troops only | 6/10 | 4.2 |
+  | builds, new troops (retrains as walls unlock) | 5/10 | 4.1 |
+
+  - The new troops do **not** beat the first troops in the bot campaign.
+    - The bot spends its gold on retraining instead of barracks.
+    - Ground squads only fight inside the walls, so their kind matters little to a bot that never moves them.
+    - The counters do work one at a time (table above). In the campaign, the money they cost is the limit.
+- **Frame rate:**
+  - Setup: night 5, every troop kind, about 2,800 men. Windows build, RTX 2060 SUPER, 1280×720, `-warDemo lordfps -warNight 5`.
+  - Result: 386 fps on average, worst frame 5 ms.
+
+## Video
+`media/gate2b_30s.mp4` (Korean, 1600×720): `-warDemo gate2b -warRecord <dir>`.
+- Night 1 is played off camera.
+- Then, in order:
+  1. The stone wall, the outer wall.
+  2. The TROOPS panel: the hunters are retrained as crossbows, and an oil crew and a ballista crew are formed.
+  3. Night: boiling oil at the gate, and a ballista bolt at the siege tower.
+  4. The lord's view.

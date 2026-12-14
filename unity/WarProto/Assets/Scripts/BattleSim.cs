@@ -180,7 +180,7 @@ public partial class BattleSim : IDisposable
         if (dt <= 0) return;
         time += dt; frame++;
         thinkT -= dt;
-        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (lordMode) { LordThink(); WallFire(); } else if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
+        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (lordMode) { LordThink(); if (camp != null && camp.mode == 1) WallFire(); /* gate 2b: the campaign wall shooters pick their marks */ } else if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
         GapAdmit();
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         uint fs = frame + seed * 104729u;

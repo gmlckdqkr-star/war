@@ -75,7 +75,7 @@ public static class LordCampaign
         if (g < 0 || g >= s.squads.Length || s.squads[g].guard || !Unlocked(s, t) || s.squads[g].typ == t) return false;
         int c = RetrainCost(s, g, t); if (s.gold < c) return false;
         s.gold -= c; var q = s.squads[g]; bool wasWall = W.WallTroop(q.typ);
-        q.typ = t; q.cls = W.Base(t); q.vet = 0; if (wasWall != W.WallTroop(t) && s.posted != null && g < s.posted.Length) s.posted[g] = false;
+        q.typ = t; q.cls = W.Base(t); q.vet = max(0, q.vet - 1); /* old hands learn the new arms quickly */ if (wasWall != W.WallTroop(t) && s.posted != null && g < s.posted.Length) s.posted[g] = false;
         return true;
     }
     public static bool Disband(CampaignState s, int g)
@@ -265,12 +265,7 @@ public static class LordCampaign
             if (Repair(s)) did.Add("repair");
             return did;
         }
-        int[] order = { (int)Site.Wall, (int)Site.TowerEast, (int)Site.Barracks, (int)Site.TowerGate, (int)Site.Wall, (int)Site.Infirmary, (int)Site.Smithy, (int)Site.Barracks, (int)Site.TowerWest, (int)Site.Gate, (int)Site.Smithy };
-        if (RepairCost(s) > 120 && Repair(s)) did.Add("repair");
-        int built = 0;
-        foreach (int k in order) { if (built >= 2) break; int c = Cost(s, k); if (c < 0) continue; if (c <= s.gold) { Build(s, k); did.Add("build " + SiteName[k]); built++; } }
-        if (Recruit(s)) did.Add("recruit");
-        if (policy == 2)
+        void Reform()
         {   // what each squad should become once the walls allow it (in squad order: the wall posts gate, east, west, then the ground)
             byte[][] want =
             {
@@ -289,6 +284,12 @@ public static class LordCampaign
             }
             else while (Squads(s) < Slots(s) && Form(s, (byte)Tp.Militia)) did.Add("form Militia");
         }
+        int[] order = { (int)Site.Wall, (int)Site.TowerEast, (int)Site.Barracks, (int)Site.TowerGate, (int)Site.Wall, (int)Site.Infirmary, (int)Site.Smithy, (int)Site.Barracks, (int)Site.TowerWest, (int)Site.Gate, (int)Site.Smithy };
+        if (RepairCost(s) > 120 && Repair(s)) did.Add("repair");
+        int built = 0;
+        foreach (int k in order) { if (built >= 2) break; int c = Cost(s, k); if (c < 0) continue; if (c <= s.gold) { Build(s, k); did.Add("build " + SiteName[k]); built++; } }
+        if (Recruit(s)) did.Add("recruit");
+        if (policy == 2) Reform();
         else while (Squads(s) < Slots(s) && Form(s, Squads(s) % 2 == 0 ? (byte)Tp.Militia : (byte)Tp.Archer)) did.Add("form first troops");
         if (Recruit(s)) did.Add("recruit");
         if (Repair(s)) did.Add("repair");

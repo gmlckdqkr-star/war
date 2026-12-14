@@ -367,7 +367,7 @@ public static class WarEditor
             ("gate ground: spearmen", c => { c.squads[3] = Sq(Tp.Spear, 40); }),
             ("gate ground: pikemen", c => { c.squads[3] = Sq(Tp.Pike, 40); }),
             ("gate ground: swords", c => { c.squads[3] = Sq(Tp.Sword, 40); }),
-            ("+ boiling oil over the gate", c => { Add(c, Sq(Tp.Oil, 30)); }),
+            ("+ boiling oil (east ladders)", c => { Add(c, Sq(Tp.Oil, 30)); }),
             ("+ ballista", c => { Add(c, Sq(Tp.Ballista, 30)); }),
             ("+ engineers", c => { Add(c, Sq(Tp.Engineer, 30)); }),
         };

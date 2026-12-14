@@ -1,0 +1,36 @@
+# Gate 2 campaign check: roaming lord bot, 5 nights, seeds=10
+survived all five nights: builds nothing 0/10 (avg 3.2 nights), builds, first troops only 6/10 (avg 4.2 nights, 1177 killed, 379 fallen), builds, new troops 5/10 (avg 4.1 nights, 1153 killed, 380 fallen)
+nights: W all three waves broken, D held to dawn, L fell (the campaign ends). oil/bolts/mended: men killed by boiling oil, by ballista bolts, wall HP mended by engineers (whole campaign). squads: last garrison, * = the lord's knights
+
+| policy | seed | nights | survived | enemies killed | our fallen | oil/bolts/mended | gold left | walls | squads | built, formed, retrained |
+|---|---|---|---|---|---|---|---|---|---|---|
+| builds nothing | 1 | D D D Lk | 3/5 | 1114 | 652 | 0/0/0 | 1444 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 2 | W W D D Lk | 4/5 | 1368 | 880 | 0/0/0 | 1820 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 3 | W W W W Lk | 4/5 | 1178 | 956 | 0/0/0 | 1922 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 4 | D W W Lk | 3/5 | 1063 | 679 | 0/0/0 | 1806 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 5 | D W D Lk | 3/5 | 993 | 672 | 0/0/0 | 1551 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 6 | W W W Lk | 3/5 | 1021 | 642 | 0/0/0 | 1849 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 7 | W W W Lk | 3/5 | 834 | 672 | 0/0/0 | 1884 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 8 | W W D Lk | 3/5 | 968 | 644 | 0/0/0 | 1693 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 9 | W D W Lk | 3/5 | 1017 | 647 | 0/0/0 | 1748 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds nothing | 10 | W W W Lk | 3/5 | 1172 | 653 | 0/0/0 | 1824 | palisade | Archer Archer Hunter Militia Militia Militia Militia Cavalry* |  |
+| builds, first troops only | 1 | D W W Lk | 3/5 | 1040 | 388 | 0/0/0 | 473 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n3:build EAST TOWER, n3:build GATEHOUSE |
+| builds, first troops only | 2 | W W W W W | 5/5 | 1428 | 292 | 0/0/0 | 721 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS, n3:build GATE TOWER, n4:build BARRACKS |
+| builds, first troops only | 3 | W W W W W | 5/5 | 1319 | 442 | 0/0/0 | 685 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS, n4:build BARRACKS |
+| builds, first troops only | 4 | D W W Lk | 3/5 | 940 | 367 | 0/0/0 | 467 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n3:build EAST TOWER, n3:build GATEHOUSE |
+| builds, first troops only | 5 | D D W Lk | 3/5 | 906 | 437 | 0/0/0 | 449 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n3:build EAST TOWER |
+| builds, first troops only | 6 | W W W Lk | 3/5 | 889 | 310 | 0/0/0 | 491 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS |
+| builds, first troops only | 7 | W W W W W | 5/5 | 1267 | 414 | 0/0/0 | 697 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS, n4:build BARRACKS |
+| builds, first troops only | 8 | W W W W W | 5/5 | 1135 | 417 | 0/0/0 | 676 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS, n4:build BARRACKS |
+| builds, first troops only | 9 | W W W W W | 5/5 | 1273 | 422 | 0/0/0 | 708 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS, n4:build BARRACKS |
+| builds, first troops only | 10 | W W W W W | 5/5 | 1576 | 302 | 0/0/0 | 750 | stone | Archer Archer Hunter Militia Militia Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n3:build BARRACKS, n3:build GATE TOWER, n4:build BARRACKS |
+| builds, new troops | 1 | D W W Lk | 3/5 | 1040 | 388 | 0/0/0 | 473 | stone | Archer Archer Crossbow Spear Sword Militia Militia Cavalry* | n1:build WALLS, n2:retrain Spear, n2:retrain Sword, n3:build EAST TOWER, n3:build GATEHOUSE, n3:retrain Crossbow |
+| builds, new troops | 2 | W W W W W | 5/5 | 1307 | 292 | 0/0/0 | 680 | stone | Archer Archer Hunter Militia Sword Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n1:retrain Sword, n3:build BARRACKS, n3:build GATE TOWER, n4:build BARRACKS |
+| builds, new troops | 3 | W W W W W | 5/5 | 1294 | 441 | 0/0/0 | 677 | stone | Archer Archer Crossbow Militia Sword Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n1:retrain Sword, n3:build BARRACKS, n4:build BARRACKS, n4:retrain Crossbow |
+| builds, new troops | 4 | D W W Lk | 3/5 | 940 | 367 | 0/0/0 | 467 | stone | Archer Archer Hunter Militia Sword Militia Militia Cavalry* | n1:build WALLS, n2:retrain Sword, n3:build EAST TOWER, n3:build GATEHOUSE |
+| builds, new troops | 5 | D D W Ll | 3/5 | 904 | 436 | 0/0/0 | 448 | stone | Archer Archer Crossbow Spear Sword Militia Militia Cavalry* | n1:build WALLS, n2:retrain Spear, n2:retrain Sword, n3:build EAST TOWER, n3:retrain Crossbow |
+| builds, new troops | 6 | W W W Lk | 3/5 | 889 | 310 | 0/0/0 | 491 | stone | Archer Archer Hunter Militia Sword Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n1:retrain Sword, n3:build BARRACKS |
+| builds, new troops | 7 | W W W W Ll | 4/5 | 1254 | 416 | 0/0/0 | 543 | stone | Archer Archer Hunter Militia Sword Spear Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n1:retrain Sword, n3:build BARRACKS, n4:build BARRACKS, n4:retrain Spear |
+| builds, new troops | 8 | W W W W W | 5/5 | 1172 | 417 | 0/0/0 | 688 | stone | Archer Archer Crossbow Militia Sword Spear Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n1:retrain Sword, n3:build BARRACKS, n4:build BARRACKS, n4:retrain Crossbow, n4:retrain Spear |
+| builds, new troops | 9 | W W W W W | 5/5 | 1169 | 421 | 0/0/0 | 673 | stone | Archer Archer Crossbow Spear Sword Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n2:retrain Sword, n3:build BARRACKS, n3:retrain Spear, n4:build BARRACKS, n4:retrain Crossbow |
+| builds, new troops | 10 | W W W W W | 5/5 | 1557 | 309 | 0/0/0 | 744 | stone | Archer Archer Hunter Militia Sword Militia Militia Cavalry* | n1:build WALLS, n1:build EAST TOWER, n1:retrain Sword, n3:build BARRACKS, n3:build GATE TOWER, n4:build BARRACKS |

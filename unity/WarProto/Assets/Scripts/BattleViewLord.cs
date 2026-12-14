@@ -431,11 +431,11 @@ public partial class BattleView
     {
         switch (k)
         {
-            case 0: return sim.gateOpen ? $"BREACHED  {sim.gateInside} in" : $"RAM  gate {sim.GateHpFrac * 100:0}%";
+            case 0: return sim.gateOpen ? $"BREACHED  {sim.gateInside} inside" : $"RAM  gate {sim.GateHpFrac * 100:0}%";
             case 1: return (sim.towerUp ? "TOWER UP" : $"tower {sim.TowerProgress * 100:0}%") + $"  {sim.eastOver} over";
             default:
-                if (sim.tunnelDone) return $"COLLAPSED  {sim.westInside} in";
-                if (sim.tunnelOpen) return $"TUNNEL OPEN  {sim.westInside} in";
+                if (sim.tunnelDone) return $"COLLAPSED  {sim.westInside} inside";
+                if (sim.tunnelOpen) return $"TUNNEL OPEN  {sim.westInside} inside";
                 return sim.time < BattleSim.TunnelStart ? "quiet" : $"DIGGING {sim.tunnelProg * 100:0}%";
         }
     }

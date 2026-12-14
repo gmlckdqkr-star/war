@@ -123,8 +123,10 @@ public partial class BattleView
     Rect DayCenterBtn => new Rect(Screen.width * .5f - 120 * Ui, Screen.height * .66f, 240 * Ui, DayBtnH);
     byte ArmCls => tsel.Count > 0 ? sim.sq[tsel[0]].typ : (byte)Tp.Militia;
     // the troop panel: every kind of troop, the ones the walls have unlocked first
-    Rect FormPanel { get { float w = min(360 * Ui, Screen.width * .55f), h = min(Screen.height - 150 * Ui, 7 * (DayBtnH * .8f + 4 * Ui) + 64 * Ui); return new Rect(6 * Ui, 62 * Ui, w, h); } }
-    Rect FormR(int k) { var p = FormPanel; float bh = DayBtnH * .8f, w = (p.width - 24 * Ui) / 2f; return new Rect(p.x + 8 * Ui + (k % 2) * (w + 8 * Ui), p.y + 40 * Ui + (k / 2) * (bh + 4 * Ui), w, bh); }
+    // gate 2b: 7 rows of troop kinds + the send-home row under a header; on a short screen the rows shrink so nothing overlaps
+    float FormRowH => min(DayBtnH * .8f, (min(Screen.height - 150 * Ui, 8 * (DayBtnH * .8f + 4 * Ui) + 52 * Ui) - 52 * Ui) / 8f - 4 * Ui);
+    Rect FormPanel { get { float w = min(360 * Ui, Screen.width * .55f), h = 8 * (FormRowH + 4 * Ui) + 52 * Ui; return new Rect(6 * Ui, 62 * Ui, w, h); } }
+    Rect FormR(int k) { var p = FormPanel; float bh = FormRowH, w = (p.width - 24 * Ui) / 2f; return new Rect(p.x + 8 * Ui + (k % 2) * (w + 8 * Ui), p.y + 40 * Ui + (k / 2) * (bh + 4 * Ui), w, bh); }
     int SelGarrison() { if (tsel.Count != 1) return -1; int g = sim.GarrisonIndex(tsel[0]); return g >= 0 && g < camp.squads.Length && !camp.squads[g].guard ? g : -1; }
     bool FormPress(Vector2 gp)
     {
@@ -155,7 +157,7 @@ public partial class BattleView
         }
         return FormPanel.Contains(gp);
     }
-    Rect DisbandR { get { var p = FormPanel; return new Rect(p.x + 8 * Ui, p.yMax - DayBtnH * .8f - 8 * Ui, p.width - 16 * Ui, DayBtnH * .8f); } }
+    Rect DisbandR { get { var p = FormPanel; return new Rect(p.x + 8 * Ui, p.yMax - FormRowH - 8 * Ui, p.width - 16 * Ui, FormRowH); } }
 
     bool DayPress(Vector2 gp)
     {

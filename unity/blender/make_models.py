@@ -621,10 +621,129 @@ def heavy_foot():
     return m
 
 
+# ---------------- gate 3: the enemy from beyond the hills (each a silhouette you know at a glance) ----------------
+ORC = (.36, .5, .24); GOB = (.47, .6, .3); TROLL = (.46, .5, .55); BONE = (.86, .83, .72); RUST = (.45, .3, .2)
+
+def beast_legs(m, w, h, thick, color, boot=None):
+    for side, part in ((-1, 1), (1, 2)):
+        m.box((side * w, h / 2, 0), (thick, h, thick * 1.15), color, part=part)
+        m.box((side * w, .06, .05), (thick * 1.15, .12, thick * 1.7), boot or color, part=part)
+
+def orc():
+    m = Mesh("Orc")   # broad, stooped, green, tusks; a cleaver and a hide shield
+    beast_legs(m, .15, .78, .2, (.3, .24, .18), BOOT)
+    m.cyl((0, .8, .02), (0, 1.5, .12), .32, .36, 6, (.4, .3, .2))                 # hide jerkin, leaning forward
+    m.box((0, 1.0, .02), (.62, .12, .46), CLOTH, team=1)                           # war-sash
+    m.sphere((0, 1.62, .2), .2, ORC, scale=(1.15, .95, 1.1))                        # low head
+    for sd in (-1, 1): m.cyl((sd * .08, 1.55, .36), (sd * .11, 1.7, .4), .03, 0, 4, WHITE)   # tusks
+    m.box((0, 1.69, .36), (.24, .04, .03), (.9, .2, .1))                            # glaring eyes
+    m.sphere((0, 1.48, .0), .2, ORC, scale=(2.3, .7, 1.2))                          # hunched shoulders
+    m.cyl((.36, 1.45, .05), (.4, 1.0, .25), .1, .08, 5, ORC, part=3)
+    m.box((.4, 1.0, .6), (.06, .26, .55), DARK, part=3)                            # cleaver
+    m.cyl((-.36, 1.45, .05), (-.4, 1.05, .2), .1, .08, 5, ORC, part=4)
+    m.box((-.48, 1.1, .25), (.08, .7, .55), HIDE, part=4)                           # hide shield
+    return m
+
+def goblin():
+    m = Mesh("Goblin")   # small sapper: huge ears, a shovel on the back, a lit bomb in hand
+    beast_legs(m, .09, .48, .12, (.35, .28, .2))
+    m.cyl((0, .5, 0), (0, .95, .05), .2, .17, 6, (.45, .35, .22))
+    m.box((0, .7, 0), (.42, .08, .34), CLOTH, team=1)
+    m.sphere((0, 1.1, .06), .17, GOB, scale=(1.0, .95, 1.15))
+    for sd in (-1, 1): m.poly([(sd * .14, 1.12, .02), (sd * .5, 1.24, -.1), (sd * .16, 1.2, -.05)], [(0, 1, 2)], GOB)   # ears
+    m.box((0, 1.13, .22), (.2, .03, .03), (1., .8, .1))
+    m.box((.02, .85, -.2), (.08, .9, .04), WOOD, r=(10, 0, 0)); m.box((.02, .35, -.28), (.22, .26, .03), IRON)   # shovel
+    m.cyl((.2, .95, 0), (.24, .7, .15), .05, .04, 4, GOB, part=3)
+    m.sphere((.25, .68, .26), .13, (.08, .08, .08), part=3)                          # bomb
+    m.cyl((.25, .8, .26), (.27, .9, .3), .012, .012, 3, (1., .6, .1), part=3)
+    return m
+
+def troll(name="Troll"):
+    m = Mesh(name)   # a wall-breaker three times a man: grey hide, long arms, a tree-trunk club
+    beast_legs(m, .5, 1.9, .55, TROLL)
+    m.sphere((0, 3.0, .2), 1.05, TROLL, scale=(1.25, 1.1, .95), jitter=.08, seed=3)  # belly and chest
+    m.box((0, 2.2, .1), (2.0, .4, 1.4), LEATHER)                                    # belt
+    m.box((0, 1.85, .75), (.9, .8, .1), CLOTH, team=1)
+    m.sphere((0, 4.05, .7), .45, TROLL, scale=(1.1, .9, 1.2))                       # small head, low
+    m.box((0, 4.1, 1.12), (.45, .06, .04), (1., .7, .1))
+    for sd in (-1, 1): m.sphere((sd * 1.15, 3.6, .2), .45, TROLL)                   # shoulders
+    m.cyl((1.25, 3.5, .2), (1.4, 1.6, .7), .3, .26, 6, TROLL, part=3)               # club arm
+    m.cyl((1.4, 1.5, .5), (1.45, 1.6, 3.2), .22, .4, 6, DWOOD, part=3)              # the club
+    m.cyl((-1.25, 3.5, .2), (-1.4, 1.6, .6), .3, .26, 6, TROLL, part=4)
+    m.sphere((-1.4, 1.45, .6), .3, TROLL, part=4)
+    return m
+
+def troll_chief():
+    m = troll("TrollChief")   # wave 5: bone armour, a crown of horns, a stone maul, a red cape
+    m.sphere((0, 3.25, .55), .8, BONE, scale=(1.3, .7, .5), seed=4)                 # ribcage breastplate
+    for k in range(5):
+        a = -.6 + k * .3
+        m.cyl((math.sin(a) * .35, 4.35, .7 + math.cos(a) * .2), (math.sin(a) * .6, 4.95, .55 + math.cos(a) * .2), .08, 0, 4, BONE)
+    m.box((1.45, 1.6, 3.3), (1.0, .8, .8), (.5, .5, .48), part=3)                    # maul head
+    m.box((0, 3.6, -.9), (1.8, 2.2, .06), (.55, .06, .05), part=10, wave=lambda v: (4.6 - v[1]) / 2.2)
+    return m
+
+def skeleton():
+    m = Mesh("Skeleton")   # the risen dead: bones, a rusted sword, rags; no shield, no fear
+    for side, part in ((-1, 1), (1, 2)):
+        m.cyl((side * .12, .85, 0), (side * .12, .08, .02), .045, .04, 4, BONE, part=part)
+        m.box((side * .12, .05, .06), (.1, .06, .2), BONE, part=part)
+    m.box((0, .88, 0), (.36, .1, .18), BONE)                                       # pelvis
+    m.cyl((0, .9, 0), (0, 1.45, 0), .03, .03, 4, BONE)                             # spine
+    for k in range(4): m.box((0, 1.12 + k * .1, .02), (.38 - k * .02, .03, .24), BONE)   # ribs
+    m.box((0, 1.0, 0), (.4, .35, .2), CLOTH, team=1)                                 # rag
+    m.sphere((0, 1.63, .02), .14, BONE, scale=(.9, 1.1, 1.0))
+    m.box((0, 1.64, .13), (.18, .05, .03), (.05, .05, .05))
+    m.box((0, 1.66, .135), (.13, .02, .02), (.3, .9, .5))                            # green eye-glow
+    m.cyl((.25, 1.42, 0), (.3, 1.05, .17), .03, .03, 4, BONE, part=3)
+    m.box((.3, 1.05, .6), (.04, .07, .7), RUST, part=3)
+    m.cyl((-.25, 1.42, 0), (-.3, 1.05, .1), .03, .03, 4, BONE, part=4)
+    return m
+
+def harpy():
+    m = Mesh("Harpy")   # flies over the wall: wide flapping wings, talons
+    m.cyl((0, .9, 0), (0, 1.4, .05), .18, .14, 6, (.45, .35, .3))
+    m.box((0, 1.15, 0), (.36, .1, .3), CLOTH, team=1)
+    m.sphere((0, 1.55, .08), .13, (.75, .6, .5))
+    m.sphere((0, 1.6, .0), .17, (.2, .15, .12), scale=(1.1, 1.2, 1.3))              # wild hair
+    for side, part in ((-1, 1), (1, 2)):
+        m.cyl((side * .08, .9, 0), (side * .1, .45, .1), .05, .03, 4, (.6, .5, .25), part=part)
+        m.cyl((side * .1, .45, .1), (side * .1, .4, .3), .03, 0, 3, DARK, part=part)
+    for sd in (-1, 1):   # the wings beat like banners in the wind
+        m.poly([(sd * .15, 1.35, 0), (sd * 1.6, 1.75, -.25), (sd * 2.1, 1.25, -.5), (sd * 1.2, .9, -.35), (sd * .15, 1.0, -.05)],
+               [(0, 1, 2, 3, 4)], (.35, .27, .22), part=9, wave=lambda v: min(1.0, abs(v[0]) / 2.1))
+    return m
+
+def dragon():
+    m = Mesh("Dragon")   # wave 10: a long red wyrm, horned head, bat wings; its fire sets timber alight
+    RED = (.55, .1, .07); BELLY = (.85, .65, .35)
+    m.sphere((0, 3.0, 0), 2.0, RED, scale=(1.1, .9, 2.0), jitter=.05, seed=8)       # body
+    m.sphere((0, 2.5, .3), 1.6, BELLY, scale=(.95, .6, 1.8))
+    for k in range(6):   # tail
+        z = -3.6 - k * 1.2; r = 1.0 - k * .15
+        m.sphere((0, 2.6 - k * .18, z), r, RED, scale=(1, .8, 1.3))
+    for k in range(4):   # neck
+        m.sphere((0, 3.6 + k * .6, 3.6 + k * .9), .75 - k * .08, RED)
+    m.box((0, 6.2, 7.6), (1.2, .9, 2.2), RED)                                          # head
+    m.box((0, 5.85, 8.4), (1.0, .35, 1.4), BELLY)                                     # jaw
+    m.box((0, 6.35, 8.2), (1.0, .08, .06), (1., .85, .2))                              # eyes
+    for sd in (-1, 1):
+        m.cyl((sd * .4, 6.6, 6.9), (sd * .7, 7.6, 5.9), .18, 0, 5, BONE)            # horns
+        m.poly([(sd * 1.2, 4.2, 1.2), (sd * 7.5, 7.5, -.5), (sd * 8.5, 4.0, -2.5), (sd * 5.0, 3.2, -2.0), (sd * 1.2, 3.4, -1.6)],
+               [(0, 1, 2, 3, 4)], (.4, .08, .06), part=9, wave=lambda v: min(1.0, abs(v[0]) / 8.5))   # wings
+    for (z, part) in ((1.8, 5), (-1.6, 6)):   # legs (they walk like a horse's)
+        for sd in (-1, 1):
+            m.cyl((sd * 1.3, 2.4, z), (sd * 1.5, .3, z + .3), .45, .35, 5, RED, part=part)
+            m.box((sd * 1.5, .15, z + .6), (.7, .3, 1.0), DARK, part=part)
+    m.box((0, 2.0, 0), (.6, .4, 1.0), CLOTH, team=1)
+    return m
+
+
 BUILDERS = [spearman, swordsman, archer, knight, ladder_carrier, commander, crew, lord,
             ram, catapult, siege_tower, tower, gatehouse, keep, pine, oak, rock, tent, tent_round,
             champion, palisade_block, palisade_top, outer_wall, outer_post, barracks, smithy, infirmary, build_stake,
-            militia, hunter, crossbowman, pikeman, longbowman, heavy_horse, oil_crew, engineer, ballista_crew, ballista, heavy_foot]
+            militia, hunter, crossbowman, pikeman, longbowman, heavy_horse, oil_crew, engineer, ballista_crew, ballista, heavy_foot,
+            orc, goblin, troll, troll_chief, skeleton, harpy, dragon]
 
 for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
 objs = [b().finish() for b in BUILDERS]
