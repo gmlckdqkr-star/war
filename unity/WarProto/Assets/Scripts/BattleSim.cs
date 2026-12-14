@@ -41,6 +41,7 @@ public partial class BattleSim : IDisposable
     static readonly float[] BaseLadderX = { -140, -104, -56, -24, 8, 64, 104, 140 };
 
     struct Def { public byte team, cls, sp, typ; public int size, files, wave, ladder; public float2 pos, fwd; public bool wall, horn, tower; public float t0; }   // sp: lord-mode role (Lord.cs)
+    public bool Fantasy => camp != null && camp.mode == 2;   // gate 3: the realm (fantasy waves)
     public CampaignState camp;   // null: a single battle; otherwise the campaign's castle and garrison
     int[] garIdx;
     public int GarrisonIndex(int s) => garIdx == null ? -1 : garIdx[s];
@@ -48,7 +49,7 @@ public partial class BattleSim : IDisposable
     public void Build(float scale = 1f, uint seed = 12345, CampaignState camp = null)
     {
         this.seed = max(1u, seed); this.camp = camp;
-        if (camp != null && camp.mode == 1) ApplyPerks(camp.perks);
+        if (camp != null && camp.mode >= 1) ApplyPerks(camp.perks);
         var d = new List<Def>();
         void Add(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false)
         {
@@ -90,7 +91,7 @@ public partial class BattleSim : IDisposable
         // campaign towers: each holds 20 archers of its own (always full: the tower's garrison)
         if (camp != null)
             for (int k = 0; k < Campaign.TowersOf(camp).Length; k++)
-                if (camp.tower[k]) { float tx = Campaign.TowersOf(camp)[k]; Add(1, Cls.Archer, 1, camp.mode == 1 ? 25 : 20, 10, tx, tx, W.WallZ - .9f, -1, true); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
+                if (camp.tower[k]) { float tx = Campaign.TowersOf(camp)[k]; Add(1, Cls.Archer, 1, camp.mode >= 1 ? 25 : 20, 10, tx, tx, W.WallZ - .9f, -1, true); var t = d[d.Count - 1]; t.tower = true; d[d.Count - 1] = t; }
         // the garrison that carries over between battles: castle squads bar the commander, the relief horse, tower archers
         garIdx = new int[d.Count]; int gn = 0;
         for (int s = 0; s < d.Count; s++) { var x = d[s]; garIdx[s] = x.team == 1 && !x.horn && !x.tower && x.cls != (byte)Cls.Commander ? gn++ : -1; }
@@ -180,7 +181,7 @@ public partial class BattleSim : IDisposable
         if (dt <= 0) return;
         time += dt; frame++;
         thinkT -= dt;
-        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (lordMode) { LordThink(); if (camp != null && camp.mode == 1) WallFire(); /* gate 2b: the campaign wall shooters pick their marks */ } else if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
+        if (thinkT <= 0) { thinkT = .5f; ThinkAttackers(); BraceThink(); if (lordMode) { LordThink(); if (camp != null && camp.mode >= 1) WallFire(); /* gate 2b: the campaign wall shooters pick their marks */ } else if (autoDefend) ThinkDefenders(); else if (hornOnly) BotHorn(); /* test: the horn is the only order given */ HornThink(); }
         GapAdmit();
         var g = new GridJob { u = u, cs = cs, cc = cc, ci = ci }.Schedule();
         uint fs = frame + seed * 104729u;
@@ -190,6 +191,7 @@ public partial class BattleSim : IDisposable
             .Schedule(JobHandle.CombineDependencies(uj, aj)).Complete();
         (u, u2) = (u2, u);
         if (lordMode) LordStep(dt);
+        if (lordMode && Fantasy) { FantasyStep(dt); FantasyCount(); }
         Siege(dt);
         SquadUpdate(dt);
         if (lordMode) GeneralStep(dt);
@@ -250,13 +252,15 @@ public partial class BattleSim : IDisposable
             if (q.aura == 2 && q.order == (byte)Ord.Rout && q.alive >= 3 && q.horn == 0) { q.order = (byte)Ord.Idle; q.morale = max(q.morale, 65f); q.anchor = q.dest = q.centroid; }   // they rally to the banner
             // morale
             bool posted = q.team == 1 && (q.wall != 0 || Plugging(s));   // holding a wall or a breach: steadier
-            q.morale -= loss[s] * (q.team == 0 ? 155f : posted ? 75f : 110f) / q.size + flank[s] * .6f;
+            float fear = q.typ == (byte)Tp.Orc ? .5f : W.Big(q.typ) ? .3f : 1f;   // gate 3: orcs take twice the losses before they waver, trolls hardly notice
+            q.morale -= (loss[s] * (q.team == 0 ? 155f : posted ? 75f : 110f) / q.size + flank[s] * .6f) * fear;
             loss[s] = 0; flank[s] = 0;
             if (ne > 40f) q.morale += 3f * dt;
             if (q.aura != 0) q.morale += (q.aura == 2 ? 14f : 3f) * dt;
             if (lordMode && q.team == 0 && q.engine == 0 && !lordDead && lordU >= 0 && distancesq(u[lordU].pos.xz, q.centroid) < 400f) q.morale -= LordFear * dt;   // the lord in among them
             if (q.combat != 0 && routNear > 0) q.morale -= .75f * dt;
             q.morale = clamp(q.morale, 0, 100);
+            if (q.typ == (byte)Tp.Skeleton || q.typ == (byte)Tp.Dragon || q.typ == (byte)Tp.TrollChief) q.morale = 100f;   // the dead do not run
             if (q.alive > 0 && q.order != (byte)Ord.Rout && q.morale < 18f) { q.order = (byte)Ord.Rout; q.wall = 0; q.fire = 0; }
             // defenders who ran back behind the wall are safe there: they rally even with the enemy just outside
             float calm = q.team == 1 && q.centroid.y > W.WallZ + 8f ? 15f : 40f;
@@ -283,7 +287,7 @@ public partial class BattleSim : IDisposable
                 if (LordDown || keepT >= 10f) LordLost();
                 else if (time >= LordTime)
                 {   // gate 2 campaign: dawn only saves a castle that is still ours; 70+ of them over the wall and it is theirs
-                    if (camp != null && camp.mode == 1 && over >= OverrunAt) { overrun = true; LordLost(); }
+                    if (camp != null && camp.mode >= 1 && over >= OverrunAt) { overrun = true; LordLost(); }
                     else outcome = 1;
                 }
             }
@@ -506,6 +510,7 @@ public partial class BattleSim : IDisposable
                 case Cls.Sword:
                 case Cls.Spear:
                 {
+                    if (Fantasy && FantasyFoot(s, q)) break;   // gate 3: raiders, trolls, harpies, bombers
                     if (lordMode && atGate[s]) { LordGateFoot(s, q); break; }
                     if (q.ladder < 0 || time < waveT[s]) break;
                     // a toppled ladder whose crew is gone: the first infantry squad of that ladder carries it back up (slower)
@@ -775,6 +780,7 @@ public partial class BattleSim : IDisposable
             var a = u[i];
             hitT[i] = -1; hitD[i] = 0; hitF[i] = 0; fire[i] = 0;
             if (a.state == 2) { a.deadT += dt; o[i] = a; return; }
+            if (a.typ == (byte)Tp.Dragon) { o[i] = a; return; }   // gate 3: the dragon is flown by the main thread (BattleFantasy.cs)
             var q = sq[a.squad]; var st = W.S(a.typ);
             var rng = Random.CreateFromIndex(seed + (uint)i * 7919u);
             a.cd -= dt; a.swing = max(0, a.swing - dt);
@@ -919,7 +925,8 @@ public partial class BattleSim : IDisposable
             else if (q.brace != 0 && !rout) wp = p;
             else
             {
-                wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, pass, lvl, q.gap != 0, !ladderBusy, out tele);
+                if (W.Flies(a.typ)) { wp = goal; tele = false; }   // gate 3: straight over the wall
+                else wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, pass, lvl, q.gap != 0, !ladderBusy, out tele);
                 if (rout) spd *= 1.15f;
                 else if (q.order != (byte)Ord.Assault) spd = min(st.speed, q.speed * (distance(p, goal) > 2.5f ? 1.5f : 1f));
                 spd *= (.9f + .2f * h2) * max(go, distance(p, goal) > 30f ? 1f : 0f);   // a ripple from the front rank back; stragglers far behind just come
@@ -936,7 +943,7 @@ public partial class BattleSim : IDisposable
                 {
                     var e = u[mem[m0 + rng.NextInt(mc)]];
                     float d = distance(p, e.pos.xz);
-                    if (d < W.RangeOf(a.typ) * (a.onWall != 0 ? 1.3f : 1f))
+                    if (d < W.RangeOf(a.typ) * (a.onWall != 0 ? 1.3f : 1f) && !(a.onWall != 0 && e.pos.z > W.WallZ + 1.5f))   // gate 3: the wall walk faces out; what is already in the yard is for the yard
                     {
                         float spread = .6f + d * .022f;
                         float2 tp = e.pos.xz + (rng.NextFloat2() - .5f) * 2f * spread;
@@ -978,6 +985,7 @@ public partial class BattleSim : IDisposable
         // walls, towers, the shut gate; and a full breach: a man at its mouth waits his turn (the rubble holds only so many)
         bool Bl(float2 to, float2 from, Unit a, bool holdBack, float roll)
         {
+            if (W.Flies(a.typ)) return abs(to.x) > W.Map || abs(to.y) > W.Map;   // gate 3: wings
             if (W.Blocked(to, a.team, a.onWall, lvl, gateOpen)) return true;
             if (a.onWall != 0 || abs(from.y - W.WallZ) < W.WallHT || abs(to.y - W.WallZ) >= W.WallHT) return false;
             int n = (int)pass[0];

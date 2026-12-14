@@ -23,7 +23,8 @@ public partial class BattleView
     // kinds: 0..6 by unit class, 7 the lord, 8 ram shed, 9 catapult frame
     // gate 2b: 11..20 the new troop types (Tp 7..16), 21 the ballista engine on the wall
     static readonly string[] KindMesh = { "Spear", "Sword", "Archer", "Knight", "Ladder", "Commander", "Crew", "Lord", "Ram", "Catapult", "Champion",
-        "Militia", "Hunter", "Crossbow", "Pike", "Longbow", "HeavyHorse", "OilCrew", "Engineer", "BallistaCrew", "Heavy", "Ballista" };
+        "Militia", "Hunter", "Crossbow", "Pike", "Longbow", "HeavyHorse", "OilCrew", "Engineer", "BallistaCrew", "Heavy", "Ballista",
+        "Orc", "Goblin", "Troll", "Skeleton", "Harpy", "TrollChief", "Dragon", "Orc" };   // gate 3: 22..28 Tp 17..23, 29 enemy archers in a fantasy wave
     static readonly Vector4[] KindArm =
     {   // x idle angle, y strike angle, z thrust, w walking sway (radians, metres)
         new Vector4(-.12f, -.12f, .9f, .08f), new Vector4(-1f, .8f, 0, .25f), new Vector4(0, -.5f, 0, .2f), new Vector4(-.06f, .16f, .45f, 0),
@@ -32,8 +33,10 @@ public partial class BattleView
         new Vector4(-.12f, -.12f, .8f, .08f), new Vector4(-1.1f, 1.0f, 0, .2f), new Vector4(0, -.25f, 0, .15f), new Vector4(-.08f, -.08f, .7f, .05f),
         new Vector4(0, -.5f, 0, .2f), new Vector4(-.06f, .16f, .45f, 0), new Vector4(-1.0f, .5f, 0, .2f), new Vector4(-1.2f, .9f, 0, .2f),
         new Vector4(-1.0f, .5f, 0, .2f), new Vector4(-1f, .9f, 0, .25f), Vector4.zero,
+        new Vector4(-1.1f, 1.0f, 0, .3f), new Vector4(-.4f, .3f, 0, .2f), new Vector4(-1.2f, .9f, 0, .12f), new Vector4(-1f, .8f, 0, .3f),
+        new Vector4(-.6f, .5f, 0, .1f), new Vector4(-1.2f, .9f, 0, .12f), Vector4.zero, new Vector4(0, -.5f, 0, .2f),
     };
-    const int Kinds = 22;
+    const int Kinds = 30;
     int[] ballSq, ballSlot;
     int[] kindBase = new int[Kinds + 1], kindCount = new int[Kinds];
     NativeArray<int> unitSlot; int[] engSlot;
@@ -41,7 +44,14 @@ public partial class BattleView
     GraphicsBuffer artMB, artCB, artDB; MaterialPropertyBlock[] artP; Material modelMat;
     int artN;
 
-    int KindOf(int i) { if (i == sim.lordU) return 7; if (sim.IsChamp(i)) return 10; int t = sim.u[i].typ; return t < 7 ? t : 11 + t - 7; }
+    string KindName(int k) => k == 10 && sim != null && sim.Fantasy ? "Orc" : KindMesh[k];   // gate 3: their champion is an orc warlord (drawn a head taller)
+    int KindOf(int i)
+    {
+        if (i == sim.lordU) return 7; int t = sim.u[i].typ;
+        if (t >= (int)Tp.Orc) return 22 + t - (int)Tp.Orc;
+        if (sim.Fantasy && sim.u[i].team == 0) { if (t == (int)Tp.Archer) return 29; if (t == (int)Tp.Crew || t == (int)Tp.Ladder) return 23; }   // gate 3: orc bowmen, goblin crews
+        if (sim.IsChamp(i)) return 10; return t < 7 ? t : 11 + t - 7;
+    }
 
     void ArtBegin()
     {
@@ -103,7 +113,7 @@ public partial class BattleView
         var bounds = new Bounds(Vector3.zero, Vector3.one * 1200f);
         for (int k = 0; k < Kinds; k++)
         {
-            if (kindCount[k] == 0) continue; var mesh = Art(KindMesh[k]); if (mesh == null) continue;
+            if (kindCount[k] == 0) continue; var mesh = Art(KindName(k)); if (mesh == null) continue;
             Graphics.RenderMeshPrimitives(new RenderParams(modelMat) { worldBounds = bounds, matProps = artP[k] }, mesh, 0, kindCount[k]);
         }
     }
@@ -126,7 +136,8 @@ public partial class BattleView
             float fall = dead ? min(1f, a.deadT * 2.2f) * 1.45f : a.stun > 0 ? 1.4f * saturate(a.stun * 2.5f) : 0;
             float sink = dead ? saturate((a.deadT - 8f) * .5f) * 1.3f : 0;   // the dead lie 10 s, sinking into the grass for the last two
             float sc = s >= champBase && s < champEnd ? 1.3f : a.cls == 5 ? 1.25f : a.typ == (byte)Tp.Heavy ? 1.08f : 1f;   // the champion stands a head taller
-            m[s] = mul(F4.TRS(a.pos - float3(0, sink, 0), Q.RotateY(a.yaw), sc), F4.RotateX(-fall));
+            float lift = a.typ == (byte)Tp.Harpy && !dead ? 3.2f + .6f * sin(time * 3f + i * .7f) : 0;   // gate 3: harpies fly over the press
+            m[s] = mul(F4.TRS(a.pos + float3(0, lift - sink, 0), Q.RotateY(a.yaw), sc), F4.RotateX(-fall));
             float mv = dead ? 0 : saturate(length(a.vel) / 2f);
             if (a.state == 1) mv = 1;
             if (a.stun > 0) mv = 0;
@@ -230,7 +241,7 @@ public partial class BattleView
     public long ArtTris()
     {
         long t = 0;
-        for (int k = 0; k < Kinds; k++) { var mesh = Art(KindMesh[k]); if (mesh != null) t += (long)kindCount[k] * (mesh.triangles.Length / 3); }
+        for (int k = 0; k < Kinds; k++) { var mesh = Art(KindName(k)); if (mesh != null) t += (long)kindCount[k] * (mesh.triangles.Length / 3); }
         return t;
     }
 }

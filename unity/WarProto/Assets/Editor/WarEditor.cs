@@ -351,6 +351,143 @@ public static class WarEditor
         foreach (var l in head) Debug.Log("[War] " + l);
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
+    // Gate 3: the realm, ten waves with the preparations between them, played by bots.
+    // 0 no input. 1 builds, the lord never moves. 2 good: builds, new troops, the lord rides out to raiders and to the worst threat.
+    // 3 the same as 2 with first troops only. 4 the same as 2 but the raiders are let be.
+    public static void RealmTest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seeds = int.Parse(Arg("-warSeeds", "10"), inv);
+        string outPath = Arg("-warOut", "realm_test.txt"), pols = Arg("-warPolicies", "01234");
+        string[] pol = { "no input", "builds, lord idle", "good bot", "good bot, first troops only", "good bot, raiders let be" };
+        var rows = new List<string>(); var sum = new List<string>();
+        foreach (char pc in pols)
+        {
+            int b = pc - '0'; int full = 0; float wavesSum = 0, prodSum = 0, stolenSum = 0, burntSum = 0, plunderSum = 0, endRes = 0, mendSum = 0;
+            for (uint seed = 1; seed <= seeds; seed++)
+            {
+                var c = Realm.New(); var res = new List<string>(); int produced = 0; float plunderSec = 0; int mendWood = 0;
+                while (!c.Over)
+                {
+                    int w = c.battle;
+                    // the preparation, in real time
+                    int w0 = c.wood; if (b > 0) Realm.BotSpend(c, b); 
+                    var p = new BattleSim { lordMode = true, botHorn = false, realmPrep = true };
+                    p.Build(1f, seed * 100u + (uint)w, c);
+                    float T = Realm.PrepTime(w); c.lastProduced = 0; c.lastStolen = 0;
+                    bool spentMid = false;
+                    while (p.time < T && p.outcome == 0)
+                    {
+                        p.PrepBot(b); p.Step(.05f);
+                        Realm.Produce(c, .05f, p.plundered); Realm.Plunder(c, .05f, p.plundered);
+                        for (int k = 0; k < 4; k++) if (p.plundered[k]) plunderSec += .05f;
+                        if (!spentMid && p.time > T * .5f) { spentMid = true; }
+                    }
+                    produced += c.lastProduced;
+                    Realm.AfterPrep(c, p); p.Dispose();
+                    int wm = c.wood; if (b > 0) Realm.BotSpend(c, b);   // what the preparation brought in, spent before the wave
+                    // the wave, from the lord
+                    var s = new BattleSim { lordMode = true, botHorn = false };
+                    s.Build(1f, seed * 10u + (uint)w, c);
+                    int lm = b == 0 || b == 1 ? 0 : 2;
+                    while (s.outcome == 0 && s.time < 330f) { s.LordBot(lm); s.Step(.05f); }
+                    res.Add((s.outcome == 1 ? (s.repelledAll ? "W" : "D") : s.LordDown ? "Ll" : "Lk") + (w == 10 ? (s.dragonDown ? "+" : "-") : ""));
+                    Realm.AfterWave(c, s); s.Dispose();
+                }
+                int held = 0; foreach (var r in res) if (r[0] != 'L') held++;
+                wavesSum += held; if (held == Realm.Waves) full++;
+                prodSum += produced; stolenSum += c.stolen; burntSum += c.burnt; plunderSum += plunderSec; endRes += c.gold + c.food + c.wood + c.stone;
+                var mix = new List<string>(); foreach (var g in c.squads) mix.Add(((Tp)g.typ).ToString() + (g.guard ? "*" : g.yard ? "^" : ""));
+                rows.Add($"| {pol[b]} | {seed} | {string.Join(" ", res)} | {held}/{Realm.Waves} | {produced} | {c.stolen} | {plunderSec:0} | {c.burnt} | {c.raidsBeaten}/{c.raidsTotal} | {c.gold}/{c.food}/{c.wood}/{c.stone} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} B{c.barracks} S{c.smithy} hero{c.heroLvl} | {string.Join(" ", mix)} |");
+            }
+            sum.Add($"| {pol[b]} | {full}/{seeds} | {wavesSum / seeds:0.0} | {prodSum / seeds:0} | {stolenSum / seeds:0} | {plunderSum / seeds:0} | {burntSum / seeds:0.0} |");
+        }
+        var head = new List<string>
+        {
+            $"# Gate 3 realm check: 10 waves, seeds={seeds}. Each wave: a real-time preparation (raiders at the works) then the wave from the lord.",
+            "waves: W all three parts broken, D held to the end, L fell (the chapter ends: Ll the lord fell, Lk the keep was taken). On wave 10: + the dragon was brought down, - it was not.",
+            "",
+            "| policy | won the chapter (10/10) | waves held (avg) | produced (avg) | stolen by raiders (avg) | seconds a work was plundered (avg) | works burnt out (avg) |",
+            "|---|---|---|---|---|---|---|",
+        };
+        head.AddRange(sum);
+        head.Add("");
+        head.Add("| policy | seed | waves | held | produced | stolen | plundered s | burnt | bands beaten | gold/food/wood/stone left | castle | squads (* knights, ^ in the yard) |");
+        head.Add("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        head.AddRange(rows);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+        File.WriteAllLines(outPath, head);
+        foreach (var l in head) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    // Gate 3 counter table: one wave fought again and again with the counter to one enemy present or not.
+    public static void FantasyCounterTest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seeds = int.Parse(Arg("-warSeeds", "5"), inv);
+        string outPath = Arg("-warOut", "fantasy_counter_test.txt");
+        CampaignState Base(int wave)
+        {
+            var c = Realm.New(); c.battle = wave; c.wallStage = 1; c.barracks = 1; c.smithy = 1; c.tower[0] = c.tower[1] = true;
+            c.squads = new[]
+            {
+                Q(Tp.Archer, 45), Q(Tp.Archer, 45), Q(Tp.Archer, 45), Q(Tp.Militia, 45), Q(Tp.Militia, 45), Q(Tp.Militia, 45), Q(Tp.Militia, 45), Q(Tp.Archer, 45), Q(Tp.Militia, 45),
+                new CampaignSquad { cls = (byte)Cls.Cavalry, typ = (byte)Cls.Cavalry, size = 30, men = 30, guard = true },
+            };
+            Campaign.Derive(c); return c;
+        }
+        var rows = new List<string>();
+        void Run(string enemy, string counter, int wave, System.Action<CampaignState> with, int lordMode, System.Func<BattleSim, string> measure, bool counterOn)
+        {
+            int held = 0; var vals = new List<string>(); float fallen = 0;
+            for (uint seed = 1; seed <= seeds; seed++)
+            {
+                var c = Base(wave); if (counterOn) with(c); Campaign.Derive(c);
+                int men0 = 0; foreach (var g in c.squads) men0 += g.men;
+                var s = new BattleSim { lordMode = true, botHorn = false };
+                s.Build(1f, seed * 7u + 3u, c);
+                while (s.outcome == 0 && s.time < 330f) { s.LordBot(lordMode); s.Step(.05f); }
+                if (s.outcome == 1) held++;
+                vals.Add(measure(s));
+                int alive = 0; for (int q = 0; q < s.S; q++) if (s.GarrisonIndex(q) >= 0) alive += s.sq[q].alive;
+                fallen += men0 - alive; s.Dispose();
+            }
+            rows.Add($"| {enemy} | {(counterOn ? counter : "without")} | {held}/{seeds} | {fallen / seeds:0} | {string.Join(" · ", vals)} |");
+        }
+        int ix(Tp t) => (int)t - (int)Tp.Orc;
+        // orcs at the gate: militia vs pikemen at the gate posts (braced spear wall)
+        System.Action<CampaignState> pikes = c => { c.squads[3].typ = (byte)Tp.Pike; c.squads[4].typ = (byte)Tp.Pike; c.squads[3].cls = c.squads[4].cls = 0; c.wallStage = 2; };
+        System.Func<BattleSim, string> orcM = s => $"orcs killed {s.fantasyDead[ix(Tp.Orc)]}";
+        Run("orc horde (wave 2)", "pikemen at the gate", 2, pikes, 2, orcM, false); Run("orc horde (wave 2)", "pikemen at the gate", 2, pikes, 2, orcM, true);
+        // trolls: no ballista vs two
+        System.Action<CampaignState> ball = c => { c.wallStage = 2; c.squads[7].typ = (byte)Tp.Ballista; c.squads[8].typ = (byte)Tp.Ballista; c.squads[8].cls = 2; };
+        System.Func<BattleSim, string> trM = s => $"trolls down {s.fantasyDead[ix(Tp.Troll)]}, troll dmg to gate/wall {s.trollGateDmg + s.trollWallDmg:0}";
+        Run("trolls (wave 8)", "two ballistae", 8, ball, 2, trM, false); Run("trolls (wave 8)", "two ballistae", 8, ball, 2, trM, true);
+        // the dead: no oil vs oil
+        System.Action<CampaignState> oil = c => { c.wallStage = 2; c.squads[7].typ = (byte)Tp.Oil; c.squads[8].typ = (byte)Tp.Oil; c.squads[8].cls = 2; };
+        System.Func<BattleSim, string> skM = s => $"rose again {s.risen}, burnt for good {s.burnt}";
+        Run("the dead (wave 6)", "boiling oil", 6, oil, 2, skM, false); Run("the dead (wave 6)", "boiling oil", 6, oil, 2, skM, true);
+        // harpies: no bowmen in the yard vs one squad there
+        System.Action<CampaignState> yard = c => { c.squads[7].yard = true; };
+        System.Func<BattleSim, string> hpM = s => $"harpies killed {s.fantasyDead[ix(Tp.Harpy)]}";
+        Run("harpies (wave 9)", "bowmen in the yard", 9, yard, 2, hpM, false); Run("harpies (wave 9)", "bowmen in the yard", 9, yard, 2, hpM, true);
+        // goblin bombers: the lord stays in vs rides out (lord idle vs roaming)
+        System.Func<BattleSim, string> gbM = s => $"bombs at the wall {s.bombs}, wall HP blown {s.bombDmg:0}";
+        Run("goblin bombers (wave 8)", "the lord rides them down", 8, c => { }, 0, gbM, false); Run("goblin bombers (wave 8)", "the lord rides them down", 8, c => { }, 2, gbM, true);
+        // the dragon: plain bows vs crossbows and ballistae
+        System.Action<CampaignState> drag = c => { c.wallStage = 2; c.squads[0].typ = c.squads[1].typ = c.squads[2].typ = (byte)Tp.Crossbow; c.squads[7].typ = c.squads[8].typ = (byte)Tp.Ballista; c.squads[8].cls = 2; };
+        System.Func<BattleSim, string> drM = s => $"dragon HP {s.DragonHpFrac * 100:0}% {(s.dragonDown ? "DOWN" : "")} breaths {s.breaths}";
+        Run("the dragon (wave 10)", "crossbows + ballistae", 10, drag, 2, drM, false); Run("the dragon (wave 10)", "crossbows + ballistae", 10, drag, 2, drM, true);
+        var head = new List<string> { $"# Gate 3 counter table: seeds={seeds}, one wave each, the good lord bot unless noted", "", "| enemy | counter | held | our fallen (avg) | per seed |", "|---|---|---|---|---|" };
+        head.AddRange(rows);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+        File.WriteAllLines(outPath, head);
+        foreach (var l in head) Debug.Log("[War] " + l);
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+    static CampaignSquad Q(Tp t, int n) => new CampaignSquad { cls = W.Base((byte)t), typ = (byte)t, size = n, men = n };
+
     // Gate 2b counter check: one night (default the 4th: men in plate at the gate, their horse waiting for it to break)
     // fought again and again with one thing changed. Does the counter do what its card says?
     public static void CounterTest()

@@ -14,6 +14,7 @@ public class CampaignSquad
     public byte cls;     // Cls: 0 spear, 1 sword, 2 archer, 3 cavalry
     public byte typ;     // gate 2b: troop type (Tp); old saves have 0 here and are read as typ = cls
     public bool guard;   // gate 2b: the lord's own knights (fixed, not in the squad slots)
+    public bool yard;    // gate 3: shooters posted in the courtyard (for what flies over the wall), not on the wall walk
     public int size;     // full strength
     public int men;      // standing now (losses carry over until recruits fill them)
     public int vet;      // battles survived, 0..3
@@ -44,7 +45,17 @@ public class CampaignState
     public int[] offer = new int[0];             // perks on offer this day (pick one)
     public bool[] posted; public float[] postX, postZ;   // where the player set each garrison squad in the day
     public int lastKills, lastIncome, lastFallen, lastBack, champsByLord;
-    public bool Over => battle > (mode == 1 ? LordCampaign.Nights : Campaign.Battles) || (results.Count > 0 && results[results.Count - 1] == 2);
+    // gate 3: the realm (mode 2): ten waves a chapter; between them a timed preparation in real time (Realm.cs)
+    public int food;
+    public int[] prod = new int[4];                 // farm, lumber camp, quarry, gold mine: level 0..3 (0 = not built)
+    public float[] prodHp = { 1f, 1f, 1f, 1f };     // 0..1: raiders burn them down; repaired with wood
+    public float[] acc = new float[4];              // produce not yet counted (fractions)
+    public float prepLeft = -1f;                    // seconds of preparation left (-1: a new one starts)
+    public bool inWave;                             // the next scene is the wave
+    public int heroLvl;                             // the lord: HP and sword
+    public int stolen, burnt, raidsBeaten, raidsTotal;   // the whole chapter: produce lost to raiders, works burnt down, bands driven off
+    public int lastProduced, lastStolen;
+    public bool Over => battle > (mode == 2 ? Realm.Waves : mode == 1 ? LordCampaign.Nights : Campaign.Battles) || (results.Count > 0 && results[results.Count - 1] == 2);
 }
 
 // Squad and class rules in one place: the Army module (other branch) can replace this by implementing the interface.
@@ -75,9 +86,9 @@ public static class Campaign
 
     public static int Sec(int col) => min(Sections - 1, col / ColsPerSec);
     public static float AttackScale(int battle) => 1f + .2f * (battle - 1);
-    public static float ColMax(CampaignState s, int c) => W.ColHp * (s != null && s.mode == 1 ? LordCampaign.WallMul(s) : 1f) * (1f + .5f * (s == null ? 0 : s.secLvl[Sec(c)]));
-    public static float GateMax(CampaignState s) => W.GateHp * (s != null && s.mode == 1 ? LordCampaign.GateMul(s) : 1f) * (1f + .5f * (s == null ? 0 : s.gateLvl));
-    public static float[] TowersOf(CampaignState s) => s != null && s.mode == 1 ? LordCampaign.TowerX : TowerX;
+    public static float ColMax(CampaignState s, int c) => W.ColHp * (s != null && s.mode >= 1 ? LordCampaign.WallMul(s) : 1f) * (1f + .5f * (s == null ? 0 : s.secLvl[Sec(c)]));
+    public static float GateMax(CampaignState s) => W.GateHp * (s != null && s.mode >= 1 ? LordCampaign.GateMul(s) : 1f) * (1f + .5f * (s == null ? 0 : s.gateLvl));
+    public static float[] TowersOf(CampaignState s) => s != null && s.mode >= 1 ? LordCampaign.TowerX : TowerX;
     public static bool TowerCol(CampaignState s, int c)
     {
         if (s == null) return false;

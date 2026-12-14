@@ -53,6 +53,7 @@ public partial class BattleView
     // the night is over: the morning's sums, then the day
     void LordNightOver()
     {
+        if (camp != null && camp.mode == 2) { RealmWaveOver(); return; }   // gate 3
         if (camp != null && camp.mode == 1 && sim.outcome != 0)
         {
             LordCampaign.AfterNight(camp, sim);
@@ -94,6 +95,7 @@ public partial class BattleView
         if (camp.barracks > 0) Put("Barracks", LordCampaign.SitePos[(int)LordCampaign.Site.Barracks].x, LordCampaign.SitePos[(int)LordCampaign.Site.Barracks].y);
         if (camp.smithy > 0) Put("Smithy", LordCampaign.SitePos[(int)LordCampaign.Site.Smithy].x, LordCampaign.SitePos[(int)LordCampaign.Site.Smithy].y);
         if (camp.infirmary > 0) Put("Infirmary", LordCampaign.SitePos[(int)LordCampaign.Site.Infirmary].x, LordCampaign.SitePos[(int)LordCampaign.Site.Infirmary].y);
+        if (camp.mode == 2) for (int k = 0; k < 4; k++) if (camp.prod[k] > 0) Put(Realm.ProdMesh[k], Realm.ProdPos[k].x, Realm.ProdPos[k].y, 180f, .8f + .2f * camp.prod[k]);   // gate 3: the works outside the walls
         if (!stakes) return;
         for (int k = 0; k < LordCampaign.SiteCount; k++)
         {
@@ -163,6 +165,7 @@ public partial class BattleView
     void LangToggle() { PlayerPrefs.SetString("lang", Loc.Ko ? "en" : "ko"); PlayerPrefs.Save(); st = null; }   // Styles() runs again next frame
     bool DayPress(Vector2 gp)
     {
+        if (realmPrepView) return RealmPress(gp);   // gate 3
         if (LangR.Contains(gp)) { LangToggle(); return true; }
         if (dayStage == 0) { if (DayCenterBtn.Contains(gp)) dayStage = camp.Over ? 3 : camp.offer.Length > 0 ? 1 : 2; return true; }
         if (dayStage == 1) { for (int k = 0; k < camp.offer.Length; k++) if (PerkR(k).Contains(gp)) { LordCampaign.Take(camp, camp.offer[k]); dayStage = 2; SaveLord(camp); } return true; }
@@ -204,6 +207,7 @@ public partial class BattleView
     // ---- the day's screen ----
     void DayGui()
     {
+        if (realmPrepView) { RealmGui(); return; }   // gate 3
         float U = Ui, W0 = Screen.width, H0 = Screen.height; var c = camp;
         RefreshCards();
         // header

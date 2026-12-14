@@ -25,6 +25,7 @@ public partial class BattleSim
                 case 5: pFlagDur += 15f; break;
                 case 6: pHp *= 1.25f; break;
             }
+        if (camp != null && camp.mode == 2) { pHp *= 1f + .15f * camp.heroLvl; pSlash *= 1f + .12f * camp.heroLvl; }   // gate 3: the lord's own growth
     }
 
     // ---- the horse's wind: a gallop spends it, a walk gets it back; a charge costs a quarter ----
@@ -80,9 +81,9 @@ public partial class BattleSim
     public bool IsChamp(int i) => i >= 0 && (i == champU[0] || i == champU[1] || i == champU[2]);
     public int ChampWave(int i) { for (int w = 0; w < 3; w++) if (champU[w] == i) return w; return -1; }
     public float RepelOf(int w) => champDownT[w] >= 0 ? .72f : RepelFrac;
-    public bool Palisade => lordMode && camp != null && camp.mode == 1 && camp.wallStage == 0;
+    public bool Palisade => lordMode && camp != null && camp.mode >= 1 && camp.wallStage == 0;
     public int duelChamp = -1;   // a champion within 8 m of the lord (the view slows time for the first clash)
-    public float EnemyScale => camp != null && camp.mode == 1 ? LordCampaign.NightScale(camp.battle) : 1f;
+    public float EnemyScale => camp != null && camp.mode == 1 ? LordCampaign.NightScale(camp.battle) : camp != null && camp.mode == 2 ? Realm.Scale(camp.battle) : 1f;
 
     // ---- squads walking a drawn path (tactical view) ----
     List<float2>[] paths; float2[] pathFace;
@@ -100,11 +101,13 @@ public partial class BattleSim
                 var q = sq[s]; if (q.team != 0 || lwave[s] != w || q.cls != (byte)Cls.Sword || System.Array.IndexOf(tunnelSq, s) >= 0) continue;
                 if (best < 0 || q.size > sq[best].size) best = s;
             }
+            int chief = -1; for (int s = 0; s < S; s++) if (sq[s].team == 0 && lwave[s] == w && sq[s].typ == (byte)Tp.TrollChief) chief = s;   // gate 3: wave 5 brings the troll chief himself
+            if (chief >= 0) { champU[w] = firstU[chief]; continue; }
             if (best < 0) continue;
             int i = firstU[best]; var a = u[i]; a.hp = ChampHpBase * EnemyScale; u[i] = a; champU[w] = i;
         }
         // where the player posted the garrison in the day (campaign)
-        if (camp != null && camp.mode == 1 && camp.postX != null)
+        if (camp != null && camp.mode >= 1 && camp.postX != null)
             for (int s = 0; s < S; s++)
             {
                 int g = GarrisonIndex(s); if (g < 0 || camp.posted == null || g >= camp.posted.Length || !camp.posted[g]) continue;
@@ -247,5 +250,5 @@ public partial class BattleSim
     // ---- the outer wall (campaign wall stage 2): a low curtain 14 m out; men climbing over it go at a crawl ----
     public const float OuterGap = 14f;
     public const int OverrunAt = 70; public bool overrun;   // campaign: the night is lost if this many attackers are over the wall at dawn
-    public bool OuterWall => lordMode && camp != null && camp.mode == 1 && camp.wallStage >= 2;
+    public bool OuterWall => lordMode && camp != null && camp.mode >= 1 && camp.wallStage >= 2;
 }

@@ -64,6 +64,7 @@ public partial class BattleSim
 
     void LordArmy(AddFn Add0, Action<int, byte, float> Mark)
     {
+        if (Fantasy) { if (realmPrep) PrepArmy(Add0, Mark); else FantasyArmy(Add0, Mark); return; }   // gate 3: the realm
         // gate 2 campaign: the foot grows night by night (engines and ladder crews stay as they are)
         void Add(byte t, Cls c, int n, int size, int files, float x0, float x1, float z, float fz, bool wall = false, int wave = 0, bool horn = false)
             => Add0(t, c, n, t == 0 && (W.Base((byte)c) <= 2) ? max(10, (int)round(size * EnemyScale)) : size, files, x0, x1, z, fz, wall, wave, horn);
@@ -117,7 +118,8 @@ public partial class BattleSim
             float cx = t == (byte)Tp.Oil && ok < OilPostX.Length ? OilPostX[ok++] : t == (byte)Tp.Ballista && bk < BallPostX.Length ? BallPostX[bk++] : t == (byte)Tp.Engineer && ek < EngPostX.Length ? EngPostX[ek++] : float.NaN;
             if (!float.IsNaN(cx)) { Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), cx, cx, W.WallZ - .9f, -1, true); continue; }
             if (g.guard) { Add(1, Cls.Cavalry, 1, g.size, 10, 6, 6, 198, -1); Mark(1, SpGuard, 0); }
-            else if (W.WallTroop(t) && wk < WallPostX.Length) { float x = WallPostX[wk++]; Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), x, x, W.WallZ - .9f, -1, true); }
+            else if (W.WallTroop(t) && !g.yard && wk < WallPostX.Length) { float x = WallPostX[wk++]; Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), x, x, W.WallZ - .9f, -1, true); }
+            else if (g.yard) { Add(1, (Cls)t, 1, g.size, 10, W.KeepX + 10f, W.KeepX + 10f, W.KeepZ - 20f, -1); }   // gate 3: bowmen in the yard, by the keep door
             else { var p = GroundPost[gk++ % GroundPost.Length]; Add(1, (Cls)t, 1, g.size, W.Base(t) == 3 ? 8 : 10, p.x, p.x, p.y, -1); }
         }
         Add(1, Cls.Commander, 1, 1, 1, 0, 0, 202, -1); Mark(1, SpLord, 0);
@@ -136,6 +138,7 @@ public partial class BattleSim
         if (sp == SpTunnel) { tunnelList.Add(s); q.ladder = -1; }
         if (sp == SpEast) q.ladder = eastK++ % 4;   // the four ladders (the tower's bridge is taken once it is up)
         if (sp == SpGate) q.ladder = 0;
+        if (Fantasy) FantasySquad(s, sp, ref q);
     }
 
     void LordInit()
@@ -158,6 +161,7 @@ public partial class BattleSim
             lwave[s] = (byte)w; if (Fighting(sq[s].cls)) { waveSize[w] += sq[s].size; enemyTotal += sq[s].size; }
         }
         GeneralInit();
+        if (Fantasy) FantasyInit();
     }
 
     bool Pending(int s) => waveT[s] > time && !(tunnelDone && Array.IndexOf(tunnelSq, s) >= 0);
@@ -353,7 +357,7 @@ public partial class BattleSim
     public void LordOrderAt(int s, float2 p)
     {
         if (lordU < 0 || s < 0 || sq[s].team != 1 || sq[s].alive == 0 || sq[s].wall != 0) return;
-        p = float2(clamp(p.x, -150f, 150f), clamp(p.y, W.WallZ + 4f, 236f));   // inside the walls
+        p = float2(clamp(p.x, realmPrep ? -170f : -150f, realmPrep ? 170f : 150f), clamp(p.y, realmPrep ? -20f : W.WallZ + 4f, 236f));   // inside the walls (gate 3: out to the works in the preparation)
         follow[s] = false; home[s] = p; if (s == guardSq) guardHold = true;
         OrderMove(s, p, normalizesafe(p - sq[s].centroid, float2(0, -1)), sq[s].files, false);
     }
@@ -412,7 +416,7 @@ public partial class BattleSim
             var q = sq[s];
             if (q.team != 1 || q.alive == 0 || q.wall != 0 || q.horn != 0 || (s == guardSq && !guardHold) || s == lordSq || follow[s] || q.order == (byte)Ord.Rout) continue;
             float2 hp0 = home[s];
-            int t = NearestSquad(0, hp0, r => r.cy < 5f && r.alive > 0 && r.centroid.y > W.WallZ - 2f, 32f);
+            int t = NearestSquad(0, hp0, r => r.cy < 5f && r.alive > 0 && (realmPrep || r.centroid.y > W.WallZ - 2f), realmPrep ? 40f : 32f);   // gate 3: in the preparation a squad sent out fights the raiders there
             if (t >= 0) { if (q.order != (byte)Ord.Attack || q.target != t) OrderAttack(s, t); }
             else if (distance(q.centroid, hp0) > 6f && (q.order != (byte)Ord.Move || distance(q.dest, hp0) > 1f)) OrderMove(s, hp0, float2(0, -1), q.files, false);
         }
@@ -573,6 +577,11 @@ public partial class BattleSim
             if (rallyCd <= 0) { for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 1 && q.alive >= 5 && q.horn == 0 && q.order == (byte)Ord.Rout && distance(q.centroid, p) < RallyR) { LordRally(); break; } } }
             if (rallyCd <= 0 && Near(p, 10f) >= 25) LordRally();
             if (flagCd <= 0 && distance(p, BotPost(botT)) < 14f && sev[botT] > .4f) LordPlant();
+        }
+        if (Fantasy && mode == 2 && !resting && LordHpFrac > .5f && bomber != null)
+        {   // gate 3: goblin bombers running at the wall: ride out and cut them down before they reach it
+            int b = NearestSquad(0, p, r => r.alive >= 3 && r.typ == (byte)Tp.Goblin && r.centroid.y < W.WallZ - 3f && r.centroid.y > W.WallZ - 70f && r.order != (byte)Ord.Rout, 140f);
+            if (b >= 0 && bomber[b] && time >= waveT[b]) goal = sq[b].centroid;
         }
         goalIn = goal.y > W.WallZ;
         bool lin = p.y > W.WallZ;

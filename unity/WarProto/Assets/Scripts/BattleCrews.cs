@@ -97,6 +97,12 @@ public partial class BattleSim
             boltKills += kills[0] - k0; boltsShot++; bolts.Add(new Bolt { from = from, to = hit, t0 = time });
             return true;
         }
+        if (Fantasy)
+        {   // gate 3: a troll in reach is the first mark (a bolt is the one thing that hurts it)
+            int bt = -1; float bdd = r;
+            for (int i = 0; i < N; i++) { var a = u[i]; if (a.team != 0 || a.state != 0 || !W.Big(a.typ)) continue; float dd = distance(a.pos.xz, c); if (dd < bdd) { bdd = dd; bt = i; } }
+            if (bt >= 0) { Kill(bt, 320f); boltsShot++; bolts.Add(new Bolt { from = from, to = u[bt].pos + float3(0, 2.2f, 0), t0 = time }); return true; }
+        }
         for (int w = 0; w < 3 && lordMode; w++)
         {   // the champion, if he is in reach
             int ci = champU[w]; if (ci < 0 || u[ci].state != 0 || waveT[u[ci].squad] > time) continue;
@@ -169,7 +175,9 @@ public partial class BattleSim
                 if (qt == (byte)Tp.Crossbow && (e.typ == (byte)Tp.Heavy || e.cls == (byte)Cls.Cavalry)) sc += 90f;        // bolts for the men in plate, and horse
                 if (qt == (byte)Tp.Longbow && e.cls == (byte)Cls.Archer) sc += 70f;                                          // the long bows outrange theirs
                 if ((qt == (byte)Tp.Archer || qt == (byte)Tp.Hunter) && e.typ == (byte)Tp.Heavy) sc -= 40f;                 // arrows glance off plate
-                if (e.cls == (byte)Cls.Crew) sc -= 30f;                                                                       // under a roof
+                if (e.cls == (byte)Cls.Crew) sc -= 30f;
+                if (qt == (byte)Tp.Crossbow && W.Big(e.typ)) sc += 80f;                                                       // gate 3: bolts for the trolls
+                if (e.typ == (byte)Tp.Harpy && e.centroid.y > W.WallZ) sc -= 200f;                                            // gate 3: over the wall already: the yard's                                                                       // under a roof
                 if (sc > bs) { bs = sc; t = o; }
             }
             if (t >= 0 && (q.order != (byte)Ord.Attack || q.target != t)) OrderAttack(s, t);

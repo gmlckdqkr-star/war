@@ -45,16 +45,17 @@ public static class LordCampaign
         (byte)Tp.Spear, (byte)Tp.Sword, (byte)Tp.Crossbow, (byte)Tp.Cavalry,
         (byte)Tp.Pike, (byte)Tp.Longbow, (byte)Tp.HeavyCav, (byte)Tp.Oil, (byte)Tp.Engineer, (byte)Tp.Ballista,
     };
-    public static readonly string[] TypeName = { "SPEARMEN", "SWORD & SHIELD", "ARCHERS", "KNIGHTS", "LADDER MEN", "COMMANDER", "CREW", "MILITIA", "HUNTERS", "CROSSBOWS", "PIKEMEN", "LONGBOWS", "HEAVY HORSE", "BOILING OIL", "ENGINEERS", "BALLISTA", "MEN IN PLATE" };
+    public static readonly string[] TypeName = { "SPEARMEN", "SWORD & SHIELD", "ARCHERS", "KNIGHTS", "LADDER MEN", "COMMANDER", "CREW", "MILITIA", "HUNTERS", "CROSSBOWS", "PIKEMEN", "LONGBOWS", "HEAVY HORSE", "BOILING OIL", "ENGINEERS", "BALLISTA", "MEN IN PLATE",
+        "ORCS", "GOBLINS", "TROLLS", "SKELETONS", "HARPIES", "TROLL CHIEF", "DRAGON" };
     public static readonly string[] TypeInfo =
     {
         "steady line; stops horse", "shields against arrows; beats spears", "volleys from the wall", "the charge; rides down archers", "", "", "",
         "cheap spears, light coats", "javelins at the wall foot, short range", "bolts go through plate and shields", "long pikes: horse dies on them",
-        "outranges their archers", "barded horse, hits hardest", "pours on ladders, climbers and the ram", "mend the wall and gate near them", "bolts at the siege tower, ram, catapults", "",
+        "outranges their archers", "barded horse, hits hardest", "pours on ladders, climbers and the ram", "mend the wall and gate near them", "bolts at the siege tower, ram, catapults", "", "", "", "", "", "", "", "",
     };
     public static int Tier(byte t) => t == (byte)Tp.Militia || t == (byte)Tp.Archer || t == (byte)Tp.Hunter ? 0 : t == (byte)Tp.Spear || t == (byte)Tp.Sword || t == (byte)Tp.Crossbow || t == (byte)Tp.Cavalry ? 1 : 2;
     public static bool Unlocked(CampaignState s, byte t) => Tier(t) <= s.wallStage;
-    static readonly int[] PriceT = { 2, 3, 2, 6, 0, 0, 0, 1, 2, 3, 3, 3, 8, 3, 3, 5, 0 };
+    static readonly int[] PriceT = { 2, 3, 2, 6, 0, 0, 0, 1, 2, 3, 3, 3, 8, 3, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0 };
     public static int Price(byte t) => PriceT[t];
     public static int RecruitPrice(CampaignState s, byte t) => (int)ceil(Price(t) * (s.barracks >= 2 ? .6f : s.barracks == 1 ? .75f : 1f));
     public static int Slots(CampaignState s) => 7 + 2 * s.barracks;        // squads besides the lord's knights: 7 -> 9 -> 11
@@ -243,7 +244,7 @@ public static class LordCampaign
         s.gateHp = sim.gateOpen ? gm * .3f : min(gm, sim.gateHp + (gm - sim.gateHp) * .4f);
         int killed = sim.kills[0] + sim.kills[2];
         int byLord = 0; for (int w = 0; w < 3; w++) if (sim.champByLord[w]) byLord++;
-        int income = 260 + 40 * s.battle + killed / 3 + (sim.repelledAll ? 150 : 0) + byLord * 60;
+        int income = s.mode == 2 ? Realm.WaveReward(s, sim, killed, byLord) : 260 + 40 * s.battle + killed / 3 + (sim.repelledAll ? 150 : 0) + byLord * 60;
         s.gold += income; s.champsByLord += byLord;
         s.lastKills = killed; s.lastIncome = income; s.lastFallen = fallen; s.lastBack = back;
         s.log.Add($"night {s.battle}: {(res == 1 ? (sim.repelledAll ? "all waves broken" : "held to dawn") : res == 2 ? "FELL" : "timeout")} at {sim.time:0}s, killed {killed}, champions cut down by the lord {byLord}, fallen {fallen} (back {back}), +{income} gold");

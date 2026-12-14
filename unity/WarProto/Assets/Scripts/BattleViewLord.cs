@@ -40,7 +40,7 @@ public partial class BattleView
 
     void LordStart()
     {
-        if (Arg("-warCampaign", "1") == "1") { LordCampaignOpen(); return; }   // gate 2: the lord's five nights
+        if (Arg("-warCampaign", "1") == "1") { if (Arg("-warRealm", "1") == "1") RealmOpen(); else LordCampaignOpen(); return; }   // gate 3: the realm (gate 2: -warRealm 0, the lord's five nights)
         Begin(null); LordSetup();
     }
 
@@ -79,9 +79,9 @@ public partial class BattleView
     void LordFrame()
     {
         if (sim.lordU < 0) return;
-        if (lordBot >= 0) { sim.LordBot(lordBot); return; }
+        if (lordBot >= 0) { if (sim.realmPrep) sim.PrepBot(lordBot); else sim.LordBot(lordBot); return; }
         if (tac && !day && sim.outcome != 0) TacToggle(false);
-        if (tac || day) TacInput(); else LordInput();
+        if (tac || (day && !realmPrepView)) TacInput(); else LordInput();
     }
 
     float LordDt(float dt)
@@ -141,7 +141,7 @@ public partial class BattleView
     bool LordPress(Vector2 gp, int id)
     {
         if (sim.outcome != 0) { LordNightOver(); return true; }
-        if (TacR.Contains(gp)) { TacToggle(true); return true; }
+        if (!RealmWave && TacR.Contains(gp)) { TacToggle(true); return true; }   // gate 3: no view from above in a wave
         if (RallyR.Contains(gp)) { DoRally(); return true; }
         if (FlagR.Contains(gp)) { DoFlag(); return true; }
         if (ChargeR.Contains(gp)) { sim.lordChargeReq = true; return true; }
@@ -212,7 +212,7 @@ public partial class BattleView
                 if (kb.hKey.wasPressedThisFrame && sim.LordHorn()) hornMsgT = Time.time;
                 if (kb.vKey.wasPressedThisFrame) fp = !fp;
                 if (kb.fKey.wasPressedThisFrame) sim.LordFollowAll();
-                if (kb.tKey.wasPressedThisFrame) TacToggle(true);
+                if (kb.tKey.wasPressedThisFrame && !RealmWave) TacToggle(true);
                 if (kb.rKey.wasPressedThisFrame) DoRally();
                 if (kb.bKey.wasPressedThisFrame) DoFlag();
                 if (lordSel >= 0) { if (kb.digit1Key.wasPressedThisFrame) Order(lordSel, 0); if (kb.digit2Key.wasPressedThisFrame) Order(lordSel, 1); if (kb.digit3Key.wasPressedThisFrame) Order(lordSel, 2); }
@@ -404,6 +404,31 @@ public partial class BattleView
                 P(c, Unity.Mathematics.quaternion.RotateY(a + PI * .5f), float3(.06f, .06f, .55f) * (1f - k * .6f), float4(1, 1, .95f, 1));
             }
         }
+        // gate 3: the dragon's fire (a stream from the beast, flames on the wall for 3 s); smoke over a work being plundered
+        if (sim.Fantasy)
+        {
+            float ba = t - sim.breathAtT;
+            if (ba >= 0 && ba < 3f)
+            {
+                float2 b = sim.breathAt; float h = W.Height(b.x, b.y) + (abs(b.y - W.WallZ) < 2f ? W.WallTop : 0);
+                for (int j = 0; j < 48; j++)
+                {
+                    float a = j * 2.4f + now * 3f, rr = (j % 8) * 1.1f, up = ((now * 4f + j * .37f) % 1f) * 5f * (1f - ba / 3f);
+                    P(float3(b.x + cos(a) * rr, h + up, b.y + sin(a) * rr), Unity.Mathematics.quaternion.RotateY(a), float3(.8f, 1.2f, .8f) * (1.2f - up / 6f), float4(1f, .4f + .3f * ((j % 3) / 2f), .06f, 1));
+                }
+                if (ba < 1.1f && sim.dragonU >= 0)
+                {
+                    float3 from = sim.u[sim.dragonU].pos + float3(0, 1.5f, 0), to = float3(b.x, h, b.y);
+                    for (int j = 0; j < 20; j++) { float f = j / 19f; P(lerp(from, to, f) + float3(sin(now * 20f + j), 0, cos(now * 17f + j)) * f, Unity.Mathematics.quaternion.RotateY(now * 5f + j), float3(1.4f, 1.4f, 1.4f) * (.4f + 1.2f * f), float4(1f, .65f - .45f * f, .1f, 1)); }
+                }
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                if (!sim.plundered[k]) continue;
+                var w = Realm.ProdPos[k]; float h = W.Height(w.x, w.y);
+                for (int j = 0; j < 12; j++) { float up = ((now * .8f + j * .083f) % 1f) * 16f; P(float3(w.x + sin(j * 1.7f) * 3f, h + 2f + up, w.y + cos(j * 2.3f) * 3f), Unity.Mathematics.quaternion.RotateY(j), float3(1.6f, 1.6f, 1.6f) * (1f + up * .08f), j % 3 == 0 ? float4(1f, .5f, .1f, 1) : float4(.24f, .22f, .2f, 1)); }
+            }
+        }
         n = GeneralFx(n, FxMax); n = TacFx(n, FxMax);
         for (; n < FxMax; n++) boxM[offFx + n] = Unity.Mathematics.float4x4.zero;
     }
@@ -450,7 +475,7 @@ public partial class BattleView
     }
     Vector2 Scr(float2 w, float h) { var s = cam.WorldToScreenPoint(new Vector3(w.x, W.Height(w.x, w.y) + h, w.y)); return s.z > 0 ? G(s) : new Vector2(-9999, -9999); }
 
-    static readonly string[] IconName = { "SPEARS", "SWORDS", "ARCHERS", "HORSE", "LADDERS", "LORD", "CREW", "MILITIA", "HUNTERS", "XBOWS", "PIKES", "LONGBOWS", "H.HORSE", "OIL", "ENGINEERS", "BALLISTA", "PLATE" };
+    static readonly string[] IconName = { "SPEARS", "SWORDS", "ARCHERS", "HORSE", "LADDERS", "LORD", "CREW", "MILITIA", "HUNTERS", "XBOWS", "PIKES", "LONGBOWS", "H.HORSE", "OIL", "ENGINEERS", "BALLISTA", "PLATE", "ORCS", "GOBLINS", "TROLLS", "SKELETONS", "HARPIES", "CHIEF", "DRAGON" };
     static string Icon(Squad q, bool knights) => knights ? "KNIGHTS" : q.typ < IconName.Length ? IconName[q.typ] : "MEN";
     static Color TypeC(byte t)
     {
@@ -468,7 +493,8 @@ public partial class BattleView
 
     void LordGui()
     {
-        if (day) { DayGui(); TacGui(); if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * Ui, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * Ui, new Color(1, 1, 1, .8f)); } return; }
+        if (realmPrepView && !tac) RealmTimerGui();
+        if (day && (tac || !realmPrepView)) { DayGui(); TacGui(); if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * Ui, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * Ui, new Color(1, 1, 1, .8f)); } return; }
         if (lordBot >= 0) RefreshCards();
         float U = Ui, W0 = Screen.width, H0 = Screen.height;
         float sp01 = saturate(sim.lordSpeed / BattleSim.LordMax);
@@ -606,7 +632,7 @@ public partial class BattleView
             Fill(new Rect(0, H0 * .3f - 10 * U, W0, 90 * U), new Color(0, 0, 0, .6f));
             string why = sim.repelledAll ? "VICTORY — ALL THREE WAVES BROKEN" : sim.overrun ? "DAWN — BUT THE WALLS ARE THEIRS" : sim.outcome == 1 ? "DAWN — THE CASTLE HOLDS" : sim.LordDown ? "THE LORD HAS FALLEN" : "THE KEEP HAS FALLEN";
             Lb(new Rect(0, H0 * .3f, W0, 40 * U), why, stBig);
-            if (lordBot < 0) Lb(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), camp != null && camp.mode == 1 ? "tap: the morning after" : "tap to ride again", stBig2);
+            if (lordBot < 0) Lb(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), camp != null && camp.mode >= 1 ? "tap: the morning after" : "tap to ride again", stBig2);
         }
     }
 
@@ -634,8 +660,16 @@ public partial class BattleView
     // ---------------- frame-rate check: -warDemo lordfps (bot rides, uncapped, 15 s measured after 90 s of battle) ----------------
     IEnumerator LordFps()
     {
-        int fpsNight = int.Parse(Arg("-warNight", "0"));
-        if (fpsNight > 0)
+        int fpsNight = int.Parse(Arg("-warNight", "0")), fpsWave = int.Parse(Arg("-warWave", "0"));
+        if (fpsWave > 0)
+        {   // gate 3: a realm wave (10: the dragon) with a full garrison of the new troops
+            var c = Realm.New(); c.battle = fpsWave; c.wallStage = 2; c.barracks = 2; c.smithy = 2; c.tower[0] = c.tower[1] = c.tower[2] = true;
+            CampaignSquad Q(Tp t, int n, bool y = false) => new CampaignSquad { cls = W.Base((byte)t), typ = (byte)t, size = n, men = n, yard = y };
+            c.squads = new[] { Q(Tp.Crossbow, 50), Q(Tp.Longbow, 50), Q(Tp.Crossbow, 50), Q(Tp.Pike, 50), Q(Tp.Sword, 50), Q(Tp.Pike, 50), Q(Tp.Spear, 50),
+                Q(Tp.Ballista, 50), Q(Tp.Oil, 50), Q(Tp.Ballista, 50), Q(Tp.Archer, 50, true), new CampaignSquad { cls = (byte)Cls.Cavalry, typ = (byte)Cls.Cavalry, size = 30, men = 30, guard = true } };
+            Campaign.Derive(c); camp = c; Begin(c); lordBot = 2; LordSetup(); CastleDress(false);
+        }
+        else if (fpsNight > 0)
         {   // gate 2b: a late campaign night: stone and outer wall, a full garrison of every troop kind, the enemy at that night's size
             var c = LordCampaign.New(); c.battle = fpsNight; c.wallStage = 2; c.barracks = 2; c.smithy = 2;
             CampaignSquad Q(Tp t, int n) => new CampaignSquad { cls = W.Base((byte)t), typ = (byte)t, size = n, men = n };
@@ -659,7 +693,7 @@ public partial class BattleView
         long unitTris = HasArt ? ArtTris() : 0;
         var lines = new[]
         {
-            $"lord-mode fps check  night {fpsNight}  screen {Screen.width}x{Screen.height}  battle time {ff:0}-{sim.time:0} s  {SystemInfo.graphicsDeviceName}",
+            $"lord-mode fps check  night {fpsNight}  realm wave {fpsWave}{(sim.dragonU >= 0 ? (sim.DragonFlying ? " (dragon in the air, " + sim.breaths + " fires)" : " (dragon down)") : "")}  screen {Screen.width}x{Screen.height}  battle time {ff:0}-{sim.time:0} s  {SystemInfo.graphicsDeviceName}",
             $"avg fps {frames / secs:0.0}   worst frame {worst * 1000:0} ms   units alive avg {aliveSum / max(1, frames)} of {sim.N}",
             $"model instances {artN}  unit+engine triangles submitted {unitTris}  scenery triangles {sceneryTris}",
         };

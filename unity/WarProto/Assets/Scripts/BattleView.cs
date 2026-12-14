@@ -74,6 +74,7 @@ public partial class BattleView : MonoBehaviour
         dot.Apply();
         if (demo == "gate2" && lordMode) { StartCoroutine(Gate2Record()); return; }
         if (demo == "gate2b" && lordMode) { StartCoroutine(Gate2bRecord()); return; }
+        if (demo == "gate3" && lordMode) { StartCoroutine(Gate3Record()); return; }
         if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
         if (demo == "lordfps" && lordMode) { StartCoroutine(LordFps()); return; }
         if (lordMode) { LordStart(); return; }
@@ -85,7 +86,7 @@ public partial class BattleView : MonoBehaviour
     uint seed;
     void Begin(CampaignState c)
     {
-        sim = new BattleSim { lordMode = lordMode }; sim.Build(c == null ? scale : c.mode == 1 ? 1f : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
+        sim = new BattleSim { lordMode = lordMode, realmPrep = c != null && c.mode == 2 && realmPrepView }; sim.Build(c == null ? scale : c.mode >= 1 ? 1f : Campaign.AttackScale(c.battle), c == null ? seed : seed * 10u + (uint)c.battle, c);
         for (int s = 0; s < sim.S; s++) if (sim.sq[s].team == 1 && !sim.IsHorn(s)) defSquads.Add(s);   // relief horse: tap its banner
 
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
@@ -183,7 +184,8 @@ public partial class BattleView : MonoBehaviour
         if (lordMode) LordFrame(); else if (demo == "") HandleInput();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (ffTo > sim.time) for (int k = 0; k < 40 && sim.time < ffTo; k++) sim.Step(.05f);
-        else if (!day) sim.Step(lordMode ? LordDt(Time.deltaTime) : Time.deltaTime);
+        else if (!day || (realmPrepView && dayStage == 2)) sim.Step(lordMode ? LordDt(Time.deltaTime) : Time.deltaTime);   // gate 3: the preparation runs in real time
+        if (realmPrepView) RealmPrepTick();
         float ms = (float)sw.Elapsed.TotalMilliseconds;
         simMs = lerp(simMs, ms, .1f);
         frameAcc += Time.unscaledDeltaTime; frameN++; statT += Time.unscaledDeltaTime;

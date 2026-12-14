@@ -79,7 +79,7 @@ public partial class BattleView
         foreach (int s in tsel)
         {
             float wdt = WidthOf(s); float2 at = p + right * (x + wdt * .5f); x += wdt;
-            if (day) { DayPlace(s, at, face); continue; }
+            if (day && !realmPrepView) { DayPlace(s, at, face); continue; }
             sim.TacMove(s, at, face, FilesOf(s)); ack[s] = Time.time;
         }
     }
@@ -89,7 +89,7 @@ public partial class BattleView
         if (tsel.Count == 0 || pts.Count < 2) return;
         var sm = Smooth(pts);
         float2 face = normalizesafe(sm[sm.Count - 1] - sm[sm.Count - 2], float2(0, -1));
-        if (day) { TacSend(sm[sm.Count - 1], face); return; }
+        if (day && !realmPrepView) { TacSend(sm[sm.Count - 1], face); return; }
         float total = 0; foreach (int s in tsel) total += WidthOf(s);
         float x = -total * .5f;
         foreach (int s in tsel)
@@ -123,9 +123,9 @@ public partial class BattleView
     {
         switch (k)
         {
-            case 0: foreach (int s in tsel) { if (!day) sim.TacHold(s); ack[s] = Time.time; } break;
-            case 1: foreach (int s in tsel) { if (!day) sim.TacCharge(s); ack[s] = Time.time; } break;
-            case 2: foreach (int s in tsel) { if (!day) sim.TacFollow(s); ack[s] = Time.time; } break;
+            case 0: foreach (int s in tsel) { if (!day || realmPrepView) sim.TacHold(s); ack[s] = Time.time; } break;
+            case 1: foreach (int s in tsel) { if (!day || realmPrepView) sim.TacCharge(s); ack[s] = Time.time; } break;
+            case 2: foreach (int s in tsel) { if (!day || realmPrepView) sim.TacFollow(s); ack[s] = Time.time; } break;
             case 3: case 4:
                 widthMul = clamp(widthMul * (k == 3 ? 1.25f : .8f), .4f, 2.5f); widthShow = Time.time; Reform(); break;
             case 5: tsel.Clear(); break;
@@ -138,7 +138,7 @@ public partial class BattleView
         foreach (int s in tsel)
         {
             var q = sim.sq[s];
-            if (day) { DayPlace(s, q.centroid, q.fwd); continue; }
+            if (day && !realmPrepView) { DayPlace(s, q.centroid, q.fwd); continue; }
             if (sim.HasPath(s)) continue;
             sim.TacMove(s, sim.HomeOf(s), q.destFwd, FilesOf(s));
         }
@@ -147,7 +147,7 @@ public partial class BattleView
     // ---- input ----
     bool TacPressUi(Vector2 gp)
     {
-        if (!day && TacR.Contains(gp)) { TacToggle(!tac); return true; }
+        if (!day && !RealmWave && TacR.Contains(gp)) { TacToggle(!tac); return true; }
         if (!tac) return false;
         if (tsel.Count > 0) for (int k = 0; k < 6; k++) { if (day && k <= 2) continue; if (TacBtnR(k, 6).Contains(gp)) { TacButton(k); return true; } }
         for (int k = 0; k < cards.Count; k++) if (CardR(k).Contains(gp)) { int s = cards[k]; if (tsel.Contains(s)) tsel.Remove(s); else tsel.Add(s); return true; }
@@ -233,7 +233,7 @@ public partial class BattleView
                 float sc = m.scroll.ReadValue().y;
                 if (sc != 0) { if (tsel.Count > 0) { widthMul = clamp(widthMul * (sc > 0 ? 1.1f : .9f), .4f, 2.5f); widthShow = Time.time; Reform(); } else tacDist = clamp(tacDist * (sc > 0 ? .9f : 1.1f), 90f, 330f); }
             }
-            if (kb != null && kb.tKey.wasPressedThisFrame && !day) TacToggle(!tac);
+            if (kb != null && kb.tKey.wasPressedThisFrame && !day && !RealmWave) TacToggle(!tac);
         }
         tacPivot = float3(clamp(tacPivot.x, -180f, 180f), 0, clamp(tacPivot.z, 40f, 240f));
     }
@@ -276,8 +276,8 @@ public partial class BattleView
     void TacGui()
     {
         float U = Ui;
-        if (!day) Fill(TacR, tac ? new Color(.85f, .65f, .15f, .9f) : new Color(0, 0, 0, .55f));
-        if (!day) Lb(TacR, tac ? "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">back to the lord</size>" : "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">view from above</size>", stTag);
+        if (!day && !RealmWave) Fill(TacR, tac ? new Color(.85f, .65f, .15f, .9f) : new Color(0, 0, 0, .55f));
+        if (!day && !RealmWave) Lb(TacR, tac ? "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">back to the lord</size>" : "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">view from above</size>", stTag);
         if (tacK < .5f || (day && dayStage != 2)) return;
         // squad tags
         foreach (int s in cards)
