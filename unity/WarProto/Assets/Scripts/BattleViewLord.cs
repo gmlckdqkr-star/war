@@ -18,7 +18,9 @@ using TPhase = UnityEngine.InputSystem.TouchPhase;
 public partial class BattleView
 {
     // camera and feel
-    bool fp = true;
+    bool fp = false;   // gate 1c: high third-person chase by default (VIEW switches to the saddle)
+    int offFx; const int FxMax = 220; int lastWaveSeen; float waveMsgT = -10; int waveMsg;
+    float overviewT; const float OverviewDur = 4.5f;
     float camYaw = 180f, lookYaw, lookPitch, hitstop, shake, flash, hornMsgT = -10, gallopPh, chargeKick, fovNow = 60f;
     int lastImpacts, lastKnocks, lastBump, lastChargeId;
     // input
@@ -50,6 +52,7 @@ public partial class BattleView
             return g.transform;
         }
         towerT = Prim(PrimitiveType.Cube, wood, "SiegeTower");
+        if (HasArt) { towerT.GetComponent<MeshFilter>().sharedMesh = Art("SiegeTower"); towerT.GetComponent<MeshRenderer>().sharedMaterial = ArtMat(Color.white); }
         tunnelT = Prim(PrimitiveType.Cylinder, dirt, "TunnelMound"); tunnelRim = Prim(PrimitiveType.Cylinder, dark, "TunnelMouth");
         for (int k = 0; k < 32; k++) ring.Add(Prim(PrimitiveType.Cube, gold, "Aura"));
         // first-person rig, riding on the horse: ears and mane at the end of the neck, the banner lance in the right hand
@@ -105,8 +108,8 @@ public partial class BattleView
     Rect CmdR(int k) { float gap = 6 * Ui, w = (Screen.width - 12 * Ui - 2 * gap) / 3f; return new Rect(6 * Ui + k * (w + gap), CardsTop - CmdH - 8 * Ui, w, CmdH); }
     Rect ChargeR { get { float d = max(128 * Ui, Mm(20f)); return new Rect(Screen.width - d - 14 * Ui, MenuTop - d - 12 * Ui, d, d); } }
     Rect HornR { get { var c = ChargeR; float h = max(60 * Ui, Mm(9f)); return new Rect(c.x + c.width * .1f, c.y - h - 10 * Ui, c.width * .8f, h); } }
-    Rect ViewR => new Rect(Screen.width - 116 * Ui, 104 * Ui, 110 * Ui, max(50 * Ui, Mm(9f)));
-    Rect MapR => new Rect(4, 102 * Ui, 200 * Ui, 92 * Ui);
+    Rect ViewR => new Rect(Screen.width - 116 * Ui, 114 * Ui, 110 * Ui, max(50 * Ui, Mm(9f)));
+    Rect MapR => new Rect(4, 112 * Ui, 200 * Ui, 92 * Ui);
     static Vector2 G(Vector2 screen) => new Vector2(screen.x, Screen.height - screen.y);   // screen (y up) -> GUI (y down)
     bool StickZone(Vector2 gp) => gp.x < Screen.width * .5f && gp.y > Screen.height * .42f && gp.y < MenuTop - 4 * Ui;
 
@@ -217,6 +220,7 @@ public partial class BattleView
         if (sim.lordU < 0) { UpdateCamera(); return; }
         var a = sim.u[sim.lordU];
         float dt = Time.deltaTime, spd = sim.lordSpeed, sp01 = saturate(spd / BattleSim.LordMax);
+        if (overviewT > 0) overviewT -= dt;
         if (lookId == -99) { float k = 1f - Mathf.Exp(-dt * 10f); lookYaw -= lookYaw * k; lookPitch -= lookPitch * k; }   // let go: back behind the head in ~0.4 s
         gallopPh += dt * (spd > .4f ? lerp(6f, 14f, sp01) : 0f);
         float yawDeg = degrees(sim.lordYaw);
@@ -227,22 +231,31 @@ public partial class BattleView
         float bob = Mathf.Sin(gallopPh) * (.025f + .07f * sp01), hoof = Mathf.Abs(Mathf.Sin(gallopPh * 2f)) * .012f * sp01;
         float roll = clamp(-sim.lordYawRate * 5f, -8f, 8f);
         Vector3 cp; Quaternion rot;
-        if (fp)
+        if (overviewT > 0)
+        {   // recorded demo: a slow pass over the castle before the ride
+            float k = 1f - overviewT / OverviewDur, ang = radians(lerp(205f, 160f, k));
+            Vector3 c0 = new Vector3(20f, 0, 150f);
+            cp = c0 + new Vector3(sin(ang) * 120f, lerp(95f, 60f, k), cos(ang) * 120f);
+            rot = Quaternion.LookRotation(c0 + new Vector3(0, 8f, 30f) - cp);
+        }
+        else if (fp)
         {   // the lord's eyes: the neck, the ears, the lance point ahead
             cp = new Vector3(a.pos.x, a.pos.y + 2.78f + bob + hoof, a.pos.z) + hf * (.15f + chargeKick * .45f);
-            float pitch = 9f + lookPitch + Mathf.Sin(gallopPh) * .9f * sp01 + chargeKick * 7f;
+            float wd = abs(cp.z - W.WallZ), pull = abs(cp.x) < W.WallHX + 2f ? saturate((3.8f - wd) / 3.8f) : 0;   // nose to the wall: step the eye back
+            cp += -hf * pull * 2.6f + Vector3.up * pull * 1.1f;
+            float pitch = 9f + lookPitch + Mathf.Sin(gallopPh) * .9f * sp01 + chargeKick * 7f + pull * 8f;
             rot = Quaternion.Euler(pitch, camYaw + lookYaw, roll);
         }
         else
-        {
-            float pr = radians(24f + lookPitch), dist = 13f + spd * .25f;
-            Vector3 tgt = new Vector3(a.pos.x, a.pos.y + 2.4f, a.pos.z);
-            cp = tgt + new Vector3(-fwd.x * cos(pr), sin(pr), -fwd.z * cos(pr)) * dist;
+        {   // gate 1c: high chase, 8 m behind, 5 m up, looking 20 degrees down
+            Vector3 hp = new Vector3(a.pos.x, a.pos.y, a.pos.z);
+            cp = hp - fwd * (8f + spd * .18f) + Vector3.up * 5f;
             bool lin = a.pos.z > W.WallZ;
-            if (lin && cp.z < W.WallZ + 4f) { cp.y += 4f + (W.WallZ + 4f - cp.z) * 1.2f; cp.z = W.WallZ + 4f; }   // look down over the wall, not into it
-            if (!lin && cp.z > W.WallZ - 4f) { cp.y += 4f + (cp.z - (W.WallZ - 4f)) * 1.2f; cp.z = W.WallZ - 4f; }
+            if (lin && cp.z < W.WallZ + 4f) { cp.y += 3f + (W.WallZ + 4f - cp.z) * 1.2f; cp.z = W.WallZ + 4f; }   // look down over the wall, not into it
+            if (!lin && cp.z > W.WallZ - 4f) { cp.y += 3f + (cp.z - (W.WallZ - 4f)) * 1.2f; cp.z = W.WallZ - 4f; }
             cp.y = Mathf.Max(cp.y, W.Height(cp.x, cp.z) + 1.5f) + bob * .4f;
-            rot = Quaternion.LookRotation((tgt + fwd * 6f) - cp) * Quaternion.Euler(chargeKick * 4f, 0, roll * .4f);
+            float lift = cp.y - (a.pos.y + 5f);   // raised over a wall: tip down to keep him in view
+            rot = Quaternion.Euler(20f + lookPitch + chargeKick * 4f + Mathf.Atan2(Mathf.Max(0, lift), 9f) * Mathf.Rad2Deg, camYaw + lookYaw, roll * .4f);
         }
         if (shake > 0) { float s = shake * shake * (fp ? .22f : .5f); cp += new Vector3(UnityEngine.Random.Range(-s, s), UnityEngine.Random.Range(-s, s), UnityEngine.Random.Range(-s, s)); }
         cam.transform.SetPositionAndRotation(cp, rot);
@@ -267,7 +280,8 @@ public partial class BattleView
         bannerFlag.localRotation = bannerPole.localRotation * Quaternion.Euler(0, Mathf.Sin(Time.time * (6f + 6f * sp01)) * (6f + 6f * sp01), 0); bannerFlag.localScale = new Vector3(.025f, .4f, .65f);
         // world props: the siege tower, the tunnel, the banner's reach
         towerT.gameObject.SetActive(sim.time > 20f);
-        towerT.position = new Vector3(BattleSim.TowerX, W.Height(BattleSim.TowerX, sim.towerZ) + 7.5f, sim.towerZ); towerT.localScale = new Vector3(7f, 15f, 7f);
+        if (HasArt) { towerT.position = new Vector3(BattleSim.TowerX, W.Height(BattleSim.TowerX, sim.towerZ), sim.towerZ); towerT.localScale = Vector3.one; }
+        else { towerT.position = new Vector3(BattleSim.TowerX, W.Height(BattleSim.TowerX, sim.towerZ) + 7.5f, sim.towerZ); towerT.localScale = new Vector3(7f, 15f, 7f); }
         float tp = sim.tunnelOpen ? 1f : sim.tunnelProg; float2 tm = BattleSim.TunnelMouth; float th = W.Height(tm.x, tm.y);
         tunnelT.gameObject.SetActive(tp > 0); tunnelRim.gameObject.SetActive(sim.tunnelOpen);
         tunnelT.position = new Vector3(tm.x, th + .2f * tp, tm.y); tunnelT.localScale = new Vector3(2f + 6f * tp, .25f * tp + .01f, 2f + 6f * tp);
@@ -294,8 +308,16 @@ public partial class BattleView
             if (age < 0 || age > dur) continue;
             float p = age / dur, e = 1f - (1f - p) * (1f - p);
             float3 off = -dir * 3.6f * (1f - e) + float3(0, 2.4f * length(dir) * sin(PI * p), 0);
+            if (HasArt) { int s = unitSlot[i]; var am = artM[s]; if (am.c3.w != 0) { am.c3.xyz += off; artM[s] = am; } continue; }
             var m = capM[i]; if (m.c3.w != 0) { m.c3.xyz += off; capM[i] = m; }
             for (int k = 0; k < 6; k++) { var b = boxM[i * 6 + k]; if (b.c3.w != 0) { b.c3.xyz += off; boxM[i * 6 + k] = b; } }
+        }
+        LordFx();
+        if (HasArt && sim.lordU >= 0)
+        {   // the model carries the great banner; in the saddle the rig stands in for him
+            if (sim.lordSq >= 0) { boxM[offBanner + sim.lordSq * 2] = Unity.Mathematics.float4x4.zero; boxM[offBanner + sim.lordSq * 2 + 1] = Unity.Mathematics.float4x4.zero; }
+            if (fp && overviewT <= 0) artM[unitSlot[sim.lordU]] = Unity.Mathematics.float4x4.zero;
+            return;
         }
         if (sim.lordU >= 0 && sim.lordSq >= 0 && !sim.LordDown)
         {
@@ -314,6 +336,77 @@ public partial class BattleView
                 boxC[bb + 1] = float4(1f, .8f, .15f, 1);
             }
         }
+    }
+
+    // world markers: a tall column over each threat (yellow -> red), the enemy's way in before each wave, sword cuts
+    void LordFx()
+    {
+        int n = 0;
+        void P(float3 c, Unity.Mathematics.quaternion r, float3 s, float4 col) { if (n < FxMax) { boxM[offFx + n] = Unity.Mathematics.float4x4.TRS(c, r, s); boxC[offFx + n] = col; n++; } }
+        float now = Time.time, t = sim.time;
+        for (int k = 0; k < 3; k++)
+        {
+            float sv = sim.sev[k]; if (sv < .12f || sim.outcome != 0) continue;
+            float2 p = BattleSim.ThreatAt[k]; float h = W.Height(p.x, p.y);
+            var c = Sev(sv); float pulse = sv > .6f ? .75f + .25f * sin(now * 9f) : 1f;
+            float4 col = float4(c.r, c.g, c.b, 1) * pulse; col.w = 1;
+            float wdt = .7f + .9f * sv;
+            P(float3(p.x, h + 35f, p.y), Unity.Mathematics.quaternion.identity, float3(wdt, 70f, wdt), col);
+            P(float3(p.x, h + 70.5f, p.y), Unity.Mathematics.quaternion.RotateY(now), float3(wdt * 3f, 1.2f, wdt * 3f), col);
+            for (int j = 0; j < 10; j++)
+            {
+                float a = j * PI * .2f + now * .5f, rr = 6f + 2f * sv;
+                P(float3(p.x + cos(a) * rr, h + .3f, p.y + sin(a) * rr), Unity.Mathematics.quaternion.RotateY(-a), float3(.35f, .2f, 2.6f), col);
+            }
+        }
+        // the way they will come: for the first 10 s, and again 10 s before each later wave arrives
+        float lead = t < 10f ? 1f : 0f;
+        foreach (float wt in new[] { 110f, 200f }) if (t > wt - 10f && t < wt + 2f) lead = 1f;
+        if (lead > 0 && sim.outcome == 0)
+        {
+            var paths = new[] { (float2(20, 98), float2(20, 176)), (float2(124, 62), float2(124, 176)), (float2(-100, 46), float2(-100, 172)) };
+            for (int k = 0; k < 3; k++)
+            {
+                if (k == 2 && t < BattleSim.TunnelStart - 10f) continue;   // the sappers come later
+                var (a, b) = paths[k]; float L = distance(a, b); float2 d = (b - a) / L;
+                float yaw = atan2(d.x, d.y);
+                for (float s = (now * 9f) % 8f; s < L; s += 8f)
+                {
+                    float2 q = a + d * s; float h = W.Height(q.x, q.y) + .35f; float fade = saturate(s / 10f) * saturate((L - s) / 6f);
+                    float4 col = float4(1f, lerp(.55f, .2f, s / L), .1f, 1);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                        P(float3(q.x, h, q.y) + float3(cos(yaw), 0, -sin(yaw)) * sd * .9f * fade, Unity.Mathematics.quaternion.RotateY(yaw + sd * .7f), float3(.45f, .25f, 2.4f) * fade, col);
+                }
+            }
+        }
+        foreach (var (sp, dir, st) in sim.slashes)
+        {
+            float age = t - st; if (age < 0 || age > .2f) continue;
+            float k = age / .2f; float yaw = atan2(dir.x, dir.z);
+            for (int j = 0; j < 5; j++)
+            {
+                float a = yaw + (j - 2) * .35f + k * .8f;
+                float3 c = sp + float3(0, 1.3f + (j - 2) * .12f, 0) - dir * .6f + float3(sin(a), 0, cos(a)) * .9f;
+                P(c, Unity.Mathematics.quaternion.RotateY(a + PI * .5f), float3(.06f, .06f, .55f) * (1f - k * .6f), float4(1, 1, .95f, 1));
+            }
+        }
+        for (; n < FxMax; n++) boxM[offFx + n] = Unity.Mathematics.float4x4.zero;
+    }
+
+    // a small class sign on each squad card: spear, shield, bow, lance
+    void ClassIcon(Rect r, Squad q, bool knights)
+    {
+        Color c = new Color(1, 1, 1, .9f); var m = new Vector2(r.center.x, r.center.y);
+        float s = r.width * .5f;
+        if (knights || q.cls == (byte)Cls.Cavalry)
+        {   // horse head and lance
+            Line(m + new Vector2(-s * .6f, s * .8f), m + new Vector2(-s * .1f, -s * .5f), 3 * Ui, c);
+            Line(m + new Vector2(-s * .1f, -s * .5f), m + new Vector2(s * .5f, -s * .2f), 3 * Ui, c);
+            Line(m + new Vector2(-s, s * .2f), m + new Vector2(s, -s), 1.5f * Ui, new Color(1, .85f, .3f));
+        }
+        else if (q.cls == (byte)Cls.Spear) { Line(m + new Vector2(0, s), m + new Vector2(0, -s), 2 * Ui, c); Line(m + new Vector2(-s * .3f, -s * .5f), m + new Vector2(0, -s), 2 * Ui, c); Line(m + new Vector2(s * .3f, -s * .5f), m + new Vector2(0, -s), 2 * Ui, c); }
+        else if (q.cls == (byte)Cls.Archer) { Line(m + new Vector2(-s * .2f, -s), m + new Vector2(s * .4f, 0), 2 * Ui, c); Line(m + new Vector2(s * .4f, 0), m + new Vector2(-s * .2f, s), 2 * Ui, c); Line(m + new Vector2(-s * .2f, -s), m + new Vector2(-s * .2f, s), 1 * Ui, c); }
+        else { Fill(new Rect(m.x - s * .6f, m.y - s * .8f, s * 1.2f, s * 1.1f), c); Line(m + new Vector2(-s * .6f, s * .3f), m + new Vector2(0, s), 2 * Ui, c); Line(m + new Vector2(s * .6f, s * .3f), m + new Vector2(0, s), 2 * Ui, c); }
     }
 
     // ---------------- HUD ----------------
@@ -359,17 +452,31 @@ public partial class BattleView
             if (fp) foreach (var d in dust) Disc(new Vector2(d.x * W0, d.y * H0), (2 + 4 * d.y) * U, new Color(.45f, .35f, .22f, wa * 1.4f * (1.1f - d.y)));
         }
         if (flash > 0) Fill(new Rect(0, 0, W0, H0), new Color(1, 1, .85f, flash * .5f));
-        // time to dawn + the lord's strength
+        // the wave, the enemies still standing (break all three to win), dawn as the cap, the lord's strength
         float left = max(0, BattleSim.LordTime - sim.time);
-        var tr = new Rect(W0 * .5f - 85 * U, 4, 170 * U, 30 * U);
-        Fill(tr, new Color(0, 0, 0, .5f)); GUI.Label(tr, $"DAWN IN {(int)left / 60}:{(int)left % 60:00}", stBig2);
-        Fill(new Rect(tr.x, 36 * U, tr.width, 8 * U), new Color(0, 0, 0, .5f));
-        Fill(new Rect(tr.x, 36 * U, tr.width * sim.LordHpFrac, 8 * U), Color.Lerp(new Color(1, .2f, .2f), new Color(1, .85f, .25f), sim.LordHpFrac));
+        var tr = new Rect(W0 * .5f - 120 * U, 4, 240 * U, 28 * U);
+        int wn = sim.WaveNow;
+        Fill(tr, new Color(0, 0, 0, .5f)); GUI.Label(tr, (wn < BattleSim.Waves ? $"WAVE {wn + 1}/{BattleSim.Waves}" : "ALL WAVES BROKEN") + $"   <size={(int)(11 * U)}>dawn {(int)left / 60}:{(int)left % 60:00}</size>", stBig2);
+        float ef = sim.enemyTotal > 0 ? (float)sim.enemyLeft / sim.enemyTotal : 0;
+        Fill(new Rect(tr.x, 33 * U, tr.width, 11 * U), new Color(0, 0, 0, .55f));
+        Fill(new Rect(tr.x, 33 * U, tr.width * ef, 11 * U), new Color(.85f, .2f, .15f, .95f));
+        for (int w = 1; w < BattleSim.Waves; w++) { float x = 0; for (int k = 0; k < w; k++) x += sim.waveSize[k]; Fill(new Rect(tr.x + tr.width * x / max(1, sim.enemyTotal), 33 * U, 2, 11 * U), new Color(0, 0, 0, .8f)); }
+        GUI.Label(new Rect(tr.x, 31 * U, tr.width, 14 * U), $"<size={(int)(9 * U)}>ENEMIES LEFT {sim.enemyLeft}</size>", stTag);
+        Fill(new Rect(tr.x, 46 * U, tr.width, 7 * U), new Color(0, 0, 0, .5f));
+        Fill(new Rect(tr.x, 46 * U, tr.width * sim.LordHpFrac, 7 * U), Color.Lerp(new Color(1, .2f, .2f), new Color(1, .85f, .25f), sim.LordHpFrac));
+        for (int w = 0; w < BattleSim.Waves; w++) if (sim.waveDoneT[w] >= 0 && w >= lastWaveSeen) { lastWaveSeen = w + 1; waveMsg = w; waveMsgT = Time.time; }
+        if (Time.time - waveMsgT < 3.2f)
+        {
+            float k = Time.time - waveMsgT, sc = k < .25f ? 1.6f - 2.4f * k : 1f;
+            var mr = new Rect(0, H0 * .24f, W0, 70 * U);
+            Fill(new Rect(0, mr.y, W0, mr.height), new Color(0, 0, 0, .45f));
+            GUI.Label(mr, $"<size={(int)(26 * U * sc)}><b>WAVE {waveMsg + 1} BROKEN</b></size>\n<size={(int)(13 * U)}>they run for their camp</size>", stBig2);
+        }
         // threat cards
         float cw = (W0 - 16) / 3f;
         for (int k = 0; k < 3; k++)
         {
-            float sv = sim.sev[k]; var r = new Rect(4 + k * (cw + 4), 48 * U, cw, 50 * U);
+            float sv = sim.sev[k]; var r = new Rect(4 + k * (cw + 4), 58 * U, cw, 50 * U);
             Fill(r, new Color(0, 0, 0, .55f));
             float pulse = sv > .6f ? .55f + .45f * Mathf.Sin(Time.time * 10f) : 1f;
             Fill(new Rect(r.x, r.yMax - 7 * U, r.width * max(.04f, sv), 7 * U), Sev(sv) * new Color(1, 1, 1, pulse));
@@ -381,7 +488,7 @@ public partial class BattleView
         Fill(ViewR, new Color(0, 0, 0, .55f)); GUI.Label(ViewR, fp ? "VIEW\n<size=" + (int)(10 * U) + ">1st person</size>" : "VIEW\n<size=" + (int)(10 * U) + ">3rd person</size>", stBig2);
         // edge markers
         var ctr = new Vector2(W0 * .5f, H0 * .5f);
-        var inner = new Rect(36 * U, 205 * U, W0 - 72 * U, MenuTop - 205 * U - 40 * U);
+        var inner = new Rect(36 * U, 215 * U, W0 - 72 * U, MenuTop - 215 * U - 40 * U);
         for (int k = 0; k < 3; k++)
         {
             float sv = sim.sev[k]; if (sv < .12f) continue;
@@ -444,6 +551,7 @@ public partial class BattleView
             if (fl > 0) bg = Color.Lerp(bg, new Color(1, .9f, .35f, .95f), fl * (.5f + .5f * Mathf.Sin(Time.time * 30f)));
             Fill(r, bg);
             Fill(new Rect(r.x, r.y, r.width, 5 * U), IconC(q, kn));
+            ClassIcon(new Rect(r.x + 3 * U, r.y + 7 * U, 18 * U, 18 * U), q, kn);
             string state = sim.Following(s) || (kn && !sim.guardHold) ? "following" : q.order == (byte)Ord.Attack ? "fighting" : q.order == (byte)Ord.Rout ? "RUNNING" : "holding";
             float dm = distance(q.centroid, sim.LordPos);
             GUI.Label(new Rect(r.x, r.y + 4 * U, r.width, r.height), $"<b><size={(int)(11 * U)}>{Icon(q, kn)}</size></b>\n{q.alive}  <size={(int)(10 * U)}>{dm:0}m</size>\n<size={(int)(9 * U)}>{state}</size>", stTag);
@@ -464,7 +572,7 @@ public partial class BattleView
         if (sim.outcome != 0)
         {
             Fill(new Rect(0, H0 * .3f - 10 * U, W0, 90 * U), new Color(0, 0, 0, .6f));
-            string why = sim.outcome == 1 ? "DAWN — THE CASTLE HOLDS" : sim.LordDown ? "THE LORD HAS FALLEN" : "THE KEEP HAS FALLEN";
+            string why = sim.repelledAll ? "VICTORY — ALL THREE WAVES BROKEN" : sim.outcome == 1 ? "DAWN — THE CASTLE HOLDS" : sim.LordDown ? "THE LORD HAS FALLEN" : "THE KEEP HAS FALLEN";
             GUI.Label(new Rect(0, H0 * .3f, W0, 40 * U), why, stBig);
             if (lordBot < 0) GUI.Label(new Rect(0, H0 * .3f + 44 * U, W0, 30 * U), "tap to ride again", stBig2);
         }
@@ -494,14 +602,15 @@ public partial class BattleView
     // ---------------- recorded demo: gallop, turn, charge, then orders by the cards ----------------
     IEnumerator LordRecord()
     {
-        Begin(null); fp = Arg("-warView", "1") == "1"; lordBot = 2; LordSetup();
-        float ff = float.Parse(Arg("-warFF", "93"), System.Globalization.CultureInfo.InvariantCulture);
+        Begin(null); fp = Arg("-warView", "3") == "1"; lordBot = 2; LordSetup();
+        float ff = float.Parse(Arg("-warFF", "74"), System.Globalization.CultureInfo.InvariantCulture);
         while (sim.time < ff && sim.outcome == 0) { sim.LordBot(2); sim.Step(.05f); }   // off camera, exactly as the bot test plays it
         lastImpacts = sim.lordImpacts; lastKnocks = sim.lordKnocks; lastBump = sim.lordBump; lastChargeId = sim.chargeId;
         camYaw = degrees(sim.lordYaw);
         Time.captureFramerate = 30;
         if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
-        yield return Wait(21f);   // the bot rides: gallops, turns, charges what it meets
+        overviewT = OverviewDur;   // the castle from above first, threats marked, then down behind the lord
+        yield return Wait(float.Parse(Arg("-warOrderAt", "12"), System.Globalization.CultureInfo.InvariantCulture));   // the bot rides: gallops, turns, charges what it meets
         RefreshCards();
         int pick = cards.Count > 1 ? 1 : 0;
         if (cards.Count > 0)

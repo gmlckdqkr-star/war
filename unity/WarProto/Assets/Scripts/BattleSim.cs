@@ -257,7 +257,7 @@ public partial class BattleSim : IDisposable
             if (q.alive > 0 && q.order != (byte)Ord.Rout && q.morale < 18f) { q.order = (byte)Ord.Rout; q.wall = 0; q.fire = 0; }
             // defenders who ran back behind the wall are safe there: they rally even with the enemy just outside
             float calm = q.team == 1 && q.centroid.y > W.WallZ + 8f ? 15f : 40f;
-            if (q.order == (byte)Ord.Rout && q.morale > 50f && ne > calm && q.alive > q.size * .15f)
+            if (q.order == (byte)Ord.Rout && q.morale > 50f && ne > calm && q.alive > q.size * .15f && !(lordMode && q.team == 0 && lwave != null && waveDoneT[lwave[s]] >= 0))   // a broken wave does not come back
             { q.order = (byte)Ord.Idle; q.anchor = q.dest = q.centroid; }
             if (q.order == (byte)Ord.Rout && ne > calm) q.morale += 4f * dt;
             if (q.brace != 0 && q.order != (byte)Ord.Rout) TurnTo(ref q, q.braceDir, dt * 3f);   // braced: stands, faces the horse

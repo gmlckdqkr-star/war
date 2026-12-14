@@ -34,6 +34,17 @@ public partial class BattleSim
     int[] chargeHit; bool[] atGate, follow; float2[] home; Random lrng;
     public const float LordFear = 5f;
     public bool guardHold;
+    // gate 1c: three waves; break each (its fighting strength under RepelFrac of what it brought) and it flees.
+    // All three broken = victory. Dawn (LordTime) is the cap: a castle still standing then is held, a lesser win.
+    public const int Waves = 3; public const float RepelFrac = .6f;   // a wave breaks when its foot is down to 60 % (archers and crews do not count; they run with it)
+    static bool Fighting(byte cls) => cls != (byte)Cls.Archer && cls != (byte)Cls.Crew;
+    public byte[] lwave; public readonly int[] waveSize = new int[Waves], waveLeft = new int[Waves];
+    public readonly float[] waveDoneT = { -1, -1, -1 }; public readonly bool[] waveStarted = new bool[Waves];
+    public int enemyTotal, enemyLeft, fled; public bool repelledAll;
+    public int WaveNow { get { for (int w = 0; w < Waves; w++) if (waveDoneT[w] < 0) return w; return Waves; } }
+    // gate 1c: the lord cuts down men near him as he rides (1-2 a second), harder the faster he goes
+    public int lordSlashes; float slashCd;
+    public readonly List<(float3 p, float3 dir, float t)> slashes = new List<(float3, float3, float)>();
 
     // threats: 0 gate (ram), 1 east wall (siege tower + ladders), 2 west wall (tunnel, from 3:00)
     public static readonly string[] ThreatName = { "GATE", "EAST", "WEST" };
@@ -105,6 +116,47 @@ public partial class BattleSim
         for (int s = 0; s < S; s++) if (Array.IndexOf(tunnelSq, s) >= 0) { var q = sq[s]; q.alive = 0; sq[s] = q; }
         // the ram's crew work under its roof and the tower's inside it: arrows barely reach them
         for (int i = 0; i < N; i++) { var a = u[i]; if (a.team == 0 && a.cls == (byte)Cls.Crew) { a.hp *= 4f; u[i] = a; } }
+        lwave = new byte[S];
+        for (int s = 0; s < S; s++)
+        {
+            if (sq[s].team != 0) continue;
+            bool tun = Array.IndexOf(tunnelSq, s) >= 0;
+            int w = tun || waveT[s] >= 160f ? 2 : waveT[s] >= 60f ? 1 : 0;
+            lwave[s] = (byte)w; if (Fighting(sq[s].cls)) { waveSize[w] += sq[s].size; enemyTotal += sq[s].size; }
+        }
+    }
+
+    bool Pending(int s) => waveT[s] > time && !(tunnelDone && Array.IndexOf(tunnelSq, s) >= 0);
+
+    void LordWaves()
+    {
+        for (int w = 0; w < Waves; w++) { waveLeft[w] = 0; waveStarted[w] = false; }
+        bool[] pend = new bool[Waves];
+        for (int s = 0; s < S; s++)
+        {
+            var q = sq[s]; if (q.team != 0 || !Fighting(q.cls)) continue; int w = lwave[s];
+            if (Pending(s)) { waveLeft[w] += q.size; pend[w] = true; continue; }
+            waveStarted[w] = true;
+            if (q.order != (byte)Ord.Rout) waveLeft[w] += q.alive;
+        }
+        enemyLeft = 0;
+        for (int w = 0; w < Waves; w++)
+        {
+            if (waveDoneT[w] < 0 && waveStarted[w] && !pend[w] && waveLeft[w] <= waveSize[w] * RepelFrac)
+            {
+                waveDoneT[w] = time;   // broken: whatever is left of it runs
+                for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && lwave[s] == w && q.alive > 0) { q.order = (byte)Ord.Rout; q.morale = 0; q.wall = 0; q.fire = 0; sq[s] = q; } }
+                waveLeft[w] = 0;
+            }
+            if (waveDoneT[w] < 0) enemyLeft += waveLeft[w];
+        }
+        // the fleeing leave the field
+        for (int i = 0; i < N; i++)
+        {
+            var a = u[i]; if (a.team != 0 || a.state == 2 || sq[a.squad].order != (byte)Ord.Rout) continue;
+            if (a.pos.z < 55f || a.pos.x < -230f || a.pos.x > 230f) { a.state = 2; a.deadT = -1f; u[i] = a; fled++; }
+        }
+        if (outcome == 0 && waveDoneT[0] >= 0 && waveDoneT[1] >= 0 && waveDoneT[2] >= 0) { repelledAll = true; outcome = 1; }
     }
 
     // ---------------- the horse (every step, after the jobs) ----------------
@@ -152,7 +204,8 @@ public partial class BattleSim
         }
         if (chargeT > 0) ChargeHits(np, f);
         else if (lordSpeed > 5.5f) Trample(np, f);   // at a gallop he rides men down
-        else { int crowd = Ahead(np, f, 2.2f, .3f); if (crowd > 0) { float ns = min(lordSpeed, max(1.2f, 5.5f - crowd * 1.2f)); if (ns < lordSpeed - .4f) lordBump++; lordSpeed = ns; } }   // a press of men stops a walking horse
+        if (chargeT <= 0) Slash(np, f, dt);
+        if (chargeT <= 0 && lordSpeed <= 5.5f) { int crowd = Ahead(np, f, 2.2f, .3f); if (crowd > 0) { float ns = min(lordSpeed, max(1.2f, 5.5f - crowd * 1.2f)); if (ns < lordSpeed - .4f) lordBump++; lordSpeed = ns; } }   // a press of men stops a walking horse
         lordYawRate = Delta(yaw0, lordYaw) / max(dt, 1e-4f);
         chargeT = max(0, chargeT - dt);
         a.pos = float3(np.x, W.Height(np.x, np.y), np.y); a.yaw = lordYaw; a.vel = f * lordSpeed; a.onWall = 0; a.climb = 0;
@@ -185,9 +238,10 @@ public partial class BattleSim
             chargeHit[i] = chargeId; hits++;
             float2 side = dd > .1f ? d / dd : f;
             float2 dir = normalizesafe(f * .9f + side * .7f, f);
-            bool kill = lrng.NextFloat() < (b.cls == (byte)Cls.Archer || b.cls == (byte)Cls.Crew ? .45f : .22f);
-            if (kill) b.hp = -1f; else { b.hp -= 22f; b.stun = max(b.stun, 1.7f + lrng.NextFloat() * .8f); }
-            float2 tp = b.pos.xz + dir * (2.5f + lrng.NextFloat() * 3f);
+            float pw = .4f + 1.0f * saturate((lordSpeed - 6f) / (LordChargeSpeed - 6f));   // gate 1c: the faster he hits, the harder
+            bool kill = lrng.NextFloat() < (b.cls == (byte)Cls.Archer || b.cls == (byte)Cls.Crew ? .45f : .22f) * pw;
+            if (kill) b.hp = -1f; else { b.hp -= 22f * pw; b.stun = max(b.stun, (1.7f + lrng.NextFloat() * .8f) * min(1f, pw)); }
+            float2 tp = b.pos.xz + dir * (2.5f + lrng.NextFloat() * 3f) * pw;
             if (!W.Blocked(tp, 0, 0, lvl, gateOpen)) b.pos = float3(tp.x, W.Height(tp.x, tp.y), tp.y);
             if (b.hp <= 0) { b.state = 2; b.deadT = 0; loss[b.squad] += 1; kills[2] += 1; lordKills++; }
             flank[b.squad] += 3;
@@ -196,6 +250,31 @@ public partial class BattleSim
             lordSpeed = max(7f, lordSpeed - .4f);
         }
         if (hits > 0 && chargeHit[lordU] != chargeId) { chargeHit[lordU] = chargeId; lordImpacts++; }   // first contact of this charge: the view freezes a beat
+    }
+
+    // as he rides he cuts at the nearest man within reach of his sword, left or right
+    void Slash(float2 p, float2 f, float dt)
+    {
+        slashCd -= dt;
+        float sp = saturate(lordSpeed / LordMax);
+        if (slashCd > 0 || lordSpeed < 1.5f) return;
+        int best = -1; float bd = 3.3f * 3.3f;
+        for (int i = 0; i < N; i++)
+        {
+            var b = u[i]; if (b.team != 0 || b.state != 0 || b.onWall != 0) continue;
+            float2 d = b.pos.xz - p; float dd = lengthsq(d); if (dd > bd || dd < 1e-4f) continue;
+            if (dot(d, f) < -.35f * sqrt(dd)) continue;   // not behind him
+            best = i; bd = dd;
+        }
+        if (best < 0) return;
+        slashCd = 1f / lerp(1.3f, 2.2f, sp);
+        var e = u[best]; float2 dir = normalizesafe(e.pos.xz - p, f);
+        e.hp -= 70f + 50f * sp; e.stun = max(e.stun, .5f);
+        float2 tp = e.pos.xz + dir * (.6f + 1.2f * sp);
+        if (!W.Blocked(tp, 0, 0, lvl, gateOpen)) e.pos = float3(tp.x, W.Height(tp.x, tp.y), tp.y);
+        if (e.hp <= 0) { e.state = 2; e.deadT = 0; loss[e.squad] += 1; kills[2] += 1; lordKills++; }
+        u[best] = e; flank[e.squad] += 1; lordSlashes++;
+        slashes.Add((e.pos, float3(dir.x, 0, dir.y), time)); if (slashes.Count > 16) slashes.RemoveAt(0);
     }
 
     void Trample(float2 p, float2 f)
@@ -302,8 +381,8 @@ public partial class BattleSim
             else if (distance(q.centroid, hp0) > 6f && (q.order != (byte)Ord.Move || distance(q.dest, hp0) > 1f)) OrderMove(s, hp0, float2(0, -1), q.files, false);
         }
         // engine crews do not run: the ram's roof and the tower's walls are all the courage they need
-        for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && q.cls == (byte)Cls.Crew && q.alive > 0) { q.morale = 100f; if (q.order == (byte)Ord.Rout) { q.order = (byte)Ord.Idle; q.anchor = q.dest = q.centroid; } sq[s] = q; } }
-        Tower(.5f); Tunnel(.5f); Severity();
+        for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && q.cls == (byte)Cls.Crew && q.alive > 0 && waveDoneT[lwave[s]] < 0) { q.morale = 100f; if (q.order == (byte)Ord.Rout) { q.order = (byte)Ord.Idle; q.anchor = q.dest = q.centroid; } sq[s] = q; } }
+        Tower(.5f); Tunnel(.5f); Severity(); LordWaves();
     }
 
     void LordLost()

@@ -180,6 +180,7 @@ public partial class BattleView
         float3 p = float3(g.pos.x, W.Height(g.pos.x, g.pos.y), g.pos.y);
         float4 w = dead ? Burnt : Wood, dw = dead ? Burnt : DarkWood;
         Q tilt = dead ? Q.RotateZ(.12f) : Q.identity;
+        bool art = HasArt; if (art) ArtEngine(e, p, dead);
         Put(o, F4.TRS(p + float3(0, .45f, 0), tilt, float3(3f, .5f, 4.4f)), w);
         for (int s = 0; s < 2; s++) Put(o + 1 + s, F4.TRS(p + float3(s == 0 ? -1.1f : 1.1f, 1.6f, .5f), tilt, float3(.3f, 2.3f, .3f)), dw);
         // the arm: rests low behind, whips over the top when it throws (swing 1 -> 0 over a second), creeps back
@@ -192,6 +193,7 @@ public partial class BattleView
         Put(o + 5, F4.TRS(ax + d * 4.3f, r, float3(.7f, .35f, .7f)), dw);
         Put(o + 6, F4.TRS(p + float3(0, 2.1f, 2f), tilt, float3(2.5f, .25f, .25f)), w);   // stop beam the arm slaps against
         boxM[o + 7] = F4.zero;
+        if (art) { boxM[o] = F4.zero; boxM[o + 1] = F4.zero; boxM[o + 2] = F4.zero; boxM[o + 6] = F4.zero; }   // the model is the frame
     }
 
     void Ram(int e)
@@ -205,6 +207,7 @@ public partial class BattleView
         float sw = saturate(g.swing / .6f), dz = dead ? -.5f : lerp(-1f, .7f, sw * sw);   // driven forward on each blow, hauled back
         Put(o + 6, F4.TRS(p + float3(0, 1.35f, dz), Q.identity, float3(.6f, .6f, 6.6f)), dw);
         Put(o + 7, F4.TRS(p + float3(0, 1.35f, dz + 3.45f), Q.identity, float3(.78f, .78f, .5f)), dead ? Burnt : Iron);
+        if (HasArt) { ArtEngine(e, p, dead); for (int s = 0; s < 6; s++) boxM[o + s] = F4.zero; }   // the model is the shed
     }
 
     void RenderStones()

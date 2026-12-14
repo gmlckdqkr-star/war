@@ -250,6 +250,8 @@ public static class WarEditor
         v.lordMode = true;
         v.instShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarInstanced.shader");
         v.flatShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarFlat.shader");
+        v.modelShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WarModel.shader");
+        v.art = WarModelImport.Meshes();   // gate 1c: the Blender models
         EditorSceneManager.SaveScene(scene, LordScene);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(LordScene, true), new EditorBuildSettingsScene(Scene, true) };
         AssetDatabase.SaveAssets();
@@ -266,7 +268,7 @@ public static class WarEditor
         string outPath = Arg("-warOut", "lord_test.txt");
         string modes = Arg("-warModes", "012");
         string[] names = { "no input", "stays at the gate", "rides to the worst threat" };
-        var table = new List<string>(); int[] wins = new int[3], runs = new int[3];
+        var table = new List<string>(); int[] wins = new int[3], runs = new int[3], repel = new int[3];
         float[] sumBreak = new float[3]; int[] nBreak = new int[3]; float sumHot = 0; int nHot = 0;
         foreach (char mc in modes)
         {
@@ -276,24 +278,26 @@ public static class WarEditor
                 var s = new BattleSim { lordMode = true, botHorn = false };
                 s.Build(1f, seed);
                 while (s.outcome == 0 && s.time < 330f) { s.LordBot(mi); s.Step(.05f); }
-                runs[mi]++; if (s.outcome == 1) wins[mi]++;
-                string res = s.outcome == 1 ? "HELD (dawn)" : s.LordDown ? "**LORD FELL**" : s.outcome == 2 ? "**KEEP FELL**" : "unfinished";
+                runs[mi]++; if (s.outcome == 1) wins[mi]++; if (s.repelledAll) repel[mi]++;
+                string res = s.repelledAll ? "VICTORY (waves broken)" : s.outcome == 1 ? "HELD (dawn)" : s.LordDown ? "**LORD FELL**" : s.outcome == 2 ? "**KEEP FELL**" : "unfinished";
+                string WB() { var w = new List<string>(); for (int k = 0; k < BattleSim.Waves; k++) w.Add(s.waveDoneT[k] < 0 ? "-" : $"{s.waveDoneT[k]:0}"); return string.Join("/", w); }
                 string B(int k) => s.breakT[k] < 0 ? "-" : $"{s.breakT[k]:0}s";
                 if (mi == 0) for (int k = 0; k < 2; k++) if (s.breakT[k] >= 0) { sumBreak[k] += s.breakT[k]; nBreak[k]++; }
                 sumHot += s.hot2T; nHot++;
-                table.Add($"| {seed} | {names[mi]} | {res} | {s.time:0} | {s.LordHpFrac * 100:0}% | {B(0)} | {B(1)} | {B(2)}{(s.tunnelDone ? " (collapsed)" : "")} | {s.hot2T:0}s | {s.lordImpacts}/{s.lordKnocks}/{s.lordKills} | {(s.hornCalls > 0 ? $"{s.hornT[0]:0}s" : "-")} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.maxInKeep} | {s.GateHpFrac * 100:0}% |");
+                table.Add($"| {seed} | {names[mi]} | {res} | {s.time:0} | {s.LordHpFrac * 100:0}% | {B(0)} | {B(1)} | {B(2)}{(s.tunnelDone ? " (collapsed)" : "")} | {s.hot2T:0}s | {WB()} | {s.enemyLeft} | {s.lordSlashes} | {s.lordImpacts}/{s.lordKnocks}/{s.lordKills} | {(s.hornCalls > 0 ? $"{s.hornT[0]:0}s" : "-")} | {s.alive[0]}/{s.start[0]} | {s.alive[1]}/{s.start[1]} | {s.maxInKeep} | {s.GateHpFrac * 100:0}% |");
                 s.Dispose();
             }
         }
         var head = new List<string>
         {
-            $"# Gate 1 (lord banner) bot check  seeds={seeds}  battle={BattleSim.LordTime:0}s",
+            $"# Gate 1c (lord banner) bot check  seeds={seeds}  battle={BattleSim.LordTime:0}s",
             $"defender wins: no input {wins[0]}/{runs[0]}, stays at the gate {wins[1]}/{runs[1]}, rides to the worst threat {wins[2]}/{runs[2]}",
+            $"of those, all three waves broken before dawn: no input {repel[0]}, stays at the gate {repel[1]}, rides to the worst threat {repel[2]}",
             $"unattended (no input): gate broke at avg {(nBreak[0] > 0 ? sumBreak[0] / nBreak[0] : -1):0}s (ram starts at 4 s), east broke at avg {(nBreak[1] > 0 ? sumBreak[1] / nBreak[1] : -1):0}s (ladders start ~10 s); tunnel opens at {BattleSim.TunnelStart + BattleSim.TunnelDig:0}s by design",
             $"two or more threats past half way after 2:00: avg {(nHot > 0 ? sumHot / nHot : 0):0} s per battle",
             "",
-            "| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | charges hit/knocked/killed | horn | attackers | defenders | max in keep | gate hp |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | waves broken at (s) | enemies left | sword cuts | charges hit/knocked/killed | horn | attackers | defenders | max in keep | gate hp |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         };
         head.AddRange(table);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));

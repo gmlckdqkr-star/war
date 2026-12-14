@@ -88,14 +88,16 @@ public partial class BattleView : MonoBehaviour
         var tmp = GameObject.CreatePrimitive(PrimitiveType.Capsule); capMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
         tmp = GameObject.CreatePrimitive(PrimitiveType.Cube); boxMesh = tmp.GetComponent<MeshFilter>().sharedMesh; Destroy(tmp);
         instMat = new Material(instShader);
-        offArrow = sim.N * 6; offLadder = offArrow + BattleSim.A; offBanner = offLadder + 40; offPreview = offBanner + sim.S * 2;
+        offArrow = HasArt ? 0 : sim.N * 6; offLadder = offArrow + BattleSim.A; offBanner = offLadder + 40; offPreview = offBanner + sim.S * 2;
         boxCount = SiegeLayout(offPreview + PreviewMax);
+        if (lordMode) { offFx = boxCount; boxCount += FxMax; }   // gate 1c world markers
         capM = new NativeArray<float4x4>(sim.N, Allocator.Persistent); capC = new NativeArray<float4>(sim.N, Allocator.Persistent);
         boxM = new NativeArray<float4x4>(boxCount, Allocator.Persistent); boxC = new NativeArray<float4>(boxCount, Allocator.Persistent);
         capMB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, sim.N, 64); capCB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, sim.N, 16);
         boxMB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, boxCount, 64); boxCB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, boxCount, 16);
         capP = new MaterialPropertyBlock(); capP.SetBuffer("_M", capMB); capP.SetBuffer("_C", capCB);
         boxP = new MaterialPropertyBlock(); boxP.SetBuffer("_M", boxMB); boxP.SetBuffer("_C", boxCB);
+        if (HasArt) ArtBegin();
         if (c != null) CampaignView(c);
     }
 
@@ -104,6 +106,7 @@ public partial class BattleView : MonoBehaviour
         sim?.Dispose();
         if (capM.IsCreated) { capM.Dispose(); capC.Dispose(); boxM.Dispose(); boxC.Dispose(); }
         capMB?.Release(); capCB?.Release(); boxMB?.Release(); boxCB?.Release();
+        ArtDispose();
     }
 
     // ---------------- world ----------------
@@ -121,6 +124,8 @@ public partial class BattleView : MonoBehaviour
             int a = z * n + x; idx[t++] = a; idx[t++] = a + n; idx[t++] = a + 1; idx[t++] = a + 1; idx[t++] = a + n; idx[t++] = a + n + 1;
         }
         var mesh = new Mesh { name = "Terrain", vertices = v, triangles = idx }; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        bool art = HasArt; var artMat = art ? ArtMat(Color.white) : null;
+        if (art) { PaintTerrain(mesh, grass); stone.SetFloat("_VC", 1); stone2.SetFloat("_VC", 1); }
         var tg = new GameObject("Terrain"); tg.AddComponent<MeshFilter>().sharedMesh = mesh; tg.AddComponent<MeshRenderer>().sharedMaterial = grass; tg.AddComponent<MeshCollider>().sharedMesh = mesh;
         var root = new GameObject("Castle").transform;
         GameObject Box(Vector3 p, Vector3 s, Material m, PrimitiveType pt = PrimitiveType.Cube)
@@ -128,27 +133,42 @@ public partial class BattleView : MonoBehaviour
             var g = GameObject.CreatePrimitive(pt); g.transform.SetParent(root); g.transform.position = p; g.transform.localScale = s;
             g.GetComponent<MeshRenderer>().sharedMaterial = m; g.isStatic = true; return g;
         }
+        GameObject Model(string name, Vector3 p)
+        {
+            var g = new GameObject(name); g.transform.SetParent(root); g.transform.position = p; g.isStatic = true;
+            g.AddComponent<MeshFilter>().sharedMesh = Art(name); g.AddComponent<MeshRenderer>().sharedMaterial = artMat; return g;
+        }
+        void Dress(GameObject g, string name) { if (art) g.GetComponent<MeshFilter>().sharedMesh = Art(name); }
         // curtain wall from 2 x 1.5 x 3 m blocks (later stages can make these fall)
         int col = 0;
         for (col = 0; col < W.Cols; col++)
         {
             float xc = W.ColX(col);
             if (W.SolidCol(col)) continue;
-            for (int r = 0; r < 5; r++) { var b = Box(new Vector3(xc, .75f + r * 1.5f, W.WallZ), new Vector3(W.ColW, 1.5f, 3f), (col + r) % 2 == 0 ? stone : stone2); b.name = "WallBlock"; b.isStatic = false; wallBlk[col, r] = b; }
-            { var m = Box(new Vector3(xc, W.WallTop + .6f, W.WallZ - 1.1f), new Vector3(1.4f, 1.2f, .8f), stone2); m.name = "Merlon"; m.isStatic = false; merlon[col] = m; }
+            for (int r = 0; r < 5; r++) { var b = Box(new Vector3(xc, .75f + r * 1.5f, W.WallZ), new Vector3(W.ColW, 1.5f, 3f), (col + r) % 2 == 0 ? stone : stone2); b.name = "WallBlock"; b.isStatic = false; wallBlk[col, r] = b; Dress(b, "WallBlock"); }
+            { var m = Box(new Vector3(xc, W.WallTop + .6f, W.WallZ - 1.1f), new Vector3(1.4f, 1.2f, .8f), stone2); m.name = "Merlon"; m.isStatic = false; merlon[col] = m; Dress(m, "Merlon"); }
         }
-        for (int k = 0; k < 5; k++)
+        for (int k = 0; k < 5 && art; k++) Model("Tower", new Vector3(W.TowerX(k), 0, W.WallZ));
+        for (int k = 0; k < 5 && !art; k++)
         {
             float tx = W.TowerX(k);
             Box(new Vector3(tx, 6f, W.WallZ), new Vector3(10f, 6f, 10f), stone, PrimitiveType.Cylinder).name = "Tower";
             Box(new Vector3(tx, 12.3f, W.WallZ), new Vector3(11f, .3f, 11f), stone2, PrimitiveType.Cylinder);
         }
-        Box(new Vector3(15f, 5.5f, W.WallZ), new Vector3(2f, 11f, 5f), stone2).name = "Gatehouse";
-        Box(new Vector3(25f, 5.5f, W.WallZ), new Vector3(2f, 11f, 5f), stone2).name = "Gatehouse";
-        Box(new Vector3(20f, 9.5f, W.WallZ), new Vector3(8f, 3f, 5f), stone).name = "Gatehouse";
+        if (art) Model("Gatehouse", new Vector3(W.GateX, 0, W.WallZ));
+        else
+        {
+            Box(new Vector3(15f, 5.5f, W.WallZ), new Vector3(2f, 11f, 5f), stone2).name = "Gatehouse";
+            Box(new Vector3(25f, 5.5f, W.WallZ), new Vector3(2f, 11f, 5f), stone2).name = "Gatehouse";
+            Box(new Vector3(20f, 9.5f, W.WallZ), new Vector3(8f, 3f, 5f), stone).name = "Gatehouse";
+        }
         gateObj = Box(new Vector3(20f, 6.4f, W.WallZ - 1.8f), new Vector3(8f, 3.2f, .3f), wood); gateObj.name = "Gate"; gateObj.isStatic = false; gatePos = gateObj.transform.position;
-        Box(new Vector3(W.KeepX, 9f, W.KeepZ), new Vector3(24f, 18f, 24f), keepM).name = "Keep";
-        Box(new Vector3(W.KeepX, 21f, W.KeepZ), new Vector3(10f, 6f, 10f), stone2).name = "KeepTop";
+        if (art) { Model("Keep", new Vector3(W.KeepX, 0, W.KeepZ)); Scenery(root, artMat); }
+        else
+        {
+            Box(new Vector3(W.KeepX, 9f, W.KeepZ), new Vector3(24f, 18f, 24f), keepM).name = "Keep";
+            Box(new Vector3(W.KeepX, 21f, W.KeepZ), new Vector3(10f, 6f, 10f), stone2).name = "KeepTop";
+        }
         foreach (var sx in new[] { -120f, -40f, 8f, 32f, 120f })
             for (int s = 0; s < 5; s++) Box(new Vector3(sx, .75f + s * 1.5f, W.WallZ + 2.2f + (4 - s) * .9f), new Vector3(2.4f, 1.5f, .9f), stone2).name = "Stair";
     }
@@ -184,7 +204,8 @@ public partial class BattleView : MonoBehaviour
 
     void Render()
     {
-        new RenderJob { u = sim.u, sq = sim.sq, capM = capM, capC = capC, boxM = boxM, boxC = boxC, time = Time.time }.Schedule(sim.N, 64).Complete();
+        if (HasArt) ArtUnits();
+        else new RenderJob { u = sim.u, sq = sim.sq, capM = capM, capC = capC, boxM = boxM, boxC = boxC, time = Time.time }.Schedule(sim.N, 64).Complete();
         new ArrowRenderJob { ar = sim.ar, m = boxM, c = boxC, off = offArrow }.Schedule(BattleSim.A, 256).Complete();
         RenderSiege();   // ladders, wrecks, engines, stones, dust
         // banners (tap targets)
@@ -220,7 +241,8 @@ public partial class BattleView : MonoBehaviour
 
         capMB.SetData(capM); capCB.SetData(capC); boxMB.SetData(boxM); boxCB.SetData(boxC);
         var bounds = new Bounds(Vector3.zero, Vector3.one * 1200f);
-        Graphics.RenderMeshPrimitives(new RenderParams(instMat) { worldBounds = bounds, matProps = capP }, capMesh, 0, sim.N);
+        if (HasArt) ArtDraw();
+        else Graphics.RenderMeshPrimitives(new RenderParams(instMat) { worldBounds = bounds, matProps = capP }, capMesh, 0, sim.N);
         Graphics.RenderMeshPrimitives(new RenderParams(instMat) { worldBounds = bounds, matProps = boxP }, boxMesh, 0, boxCount);
     }
 
