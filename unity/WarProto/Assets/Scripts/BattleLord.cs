@@ -111,14 +111,23 @@ public partial class BattleSim
     public static readonly float2[] GroundPost = { float2(W.GateX, 194f), float2(120f, 194f), float2(-100f, 200f), float2(0f, 212f), float2(60f, 200f), float2(-50f, 205f), float2(90f, 205f), float2(-130f, 200f), float2(140f, 200f), float2(30f, 215f), float2(-20f, 200f) };
     void LordGarrison(AddFn Add, Action<int, byte, float> Mark)
     {
-        int wk = 0, gk = 0, ok = 0, bk = 0, ek = 0;
+        int wk = 0, gk = 0, ok = 0, bk = 0, ek = 0; var wused = new bool[WallPostX.Length];
         foreach (var g in camp.squads)
         {
             byte t = g.typ;
+            if (g.bld > 0 && camp.blds != null && g.bld - 1 < camp.blds.Count)
+            {   // gate 5: out of its building. Bows of a building inside the walls go up on the wall walk nearest it
+                var bp = Realm.BldPos(camp.blds[g.bld - 1]); bool inside = !Realm.Outside(bp);
+                int wp = -1; if (W.WallTroop(t) && inside && !g.yard) for (int k = 0; k < WallPostX.Length; k++) if (!wused[k] && (wp < 0 || abs(WallPostX[k] - bp.x) < abs(WallPostX[wp] - bp.x))) wp = k;
+                if (wp >= 0) { wused[wp] = true; float x = WallPostX[wp]; Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), x, x, W.WallZ - .9f, -1, true); }
+                else if (g.yard) Add(1, (Cls)t, 1, g.size, 10, W.KeepX + 10f, W.KeepX + 10f, W.KeepZ - 20f, -1);
+                else { float2 p = bp + float2(0, inside ? -9f : -11f); Add(1, (Cls)t, 1, g.size, W.Base(t) == 3 ? 8 : 10, p.x, p.x, p.y, -1); }
+                continue;
+            }
             float cx = t == (byte)Tp.Oil && ok < OilPostX.Length ? OilPostX[ok++] : t == (byte)Tp.Ballista && bk < BallPostX.Length ? BallPostX[bk++] : t == (byte)Tp.Engineer && ek < EngPostX.Length ? EngPostX[ek++] : float.NaN;
             if (!float.IsNaN(cx)) { Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), cx, cx, W.WallZ - .9f, -1, true); continue; }
             if (g.guard) { Add(1, Cls.Cavalry, 1, g.size, 10, 6, 6, 198, -1); Mark(1, SpGuard, 0); }
-            else if (W.WallTroop(t) && !g.yard && wk < WallPostX.Length) { float x = WallPostX[wk++]; Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), x, x, W.WallZ - .9f, -1, true); }
+            else if (W.WallTroop(t) && !g.yard && wk < WallPostX.Length) { while (wk < WallPostX.Length - 1 && wused[wk]) wk++; wused[wk] = true; float x = WallPostX[wk++]; Add(1, (Cls)t, 1, g.size, max(10, g.size / 2), x, x, W.WallZ - .9f, -1, true); }
             else if (g.yard) { Add(1, (Cls)t, 1, g.size, 10, W.KeepX + 10f, W.KeepX + 10f, W.KeepZ - 20f, -1); }   // gate 3: bowmen in the yard, by the keep door
             else { var p = GroundPost[gk++ % GroundPost.Length]; Add(1, (Cls)t, 1, g.size, W.Base(t) == 3 ? 8 : 10, p.x, p.x, p.y, -1); }
         }
@@ -160,7 +169,7 @@ public partial class BattleSim
             int w = tun || waveT[s] >= 160f ? 2 : waveT[s] >= 60f ? 1 : 0;
             lwave[s] = (byte)w; if (Fighting(sq[s].cls)) { waveSize[w] += sq[s].size; enemyTotal += sq[s].size; }
         }
-        GeneralInit();
+        GeneralInit(); TroopInit();
         if (Fantasy) FantasyInit();
     }
 
@@ -212,14 +221,15 @@ public partial class BattleSim
         lordHpPrev = hp; a.hp = hp;
         if (hp <= 0) { a.state = 2; a.deadT = 0; lordDead = true; u[lordU] = a; return; }
         a.state = 0; a.deadT = 0; a.stun = 0;   // a blow that would have killed a man on foot does not unhorse him
-        if (lordChargeReq) { lordChargeReq = false; if (chargeCd <= 0 && outcome == 0 && stam >= ChargeStam) { stam -= ChargeStam; chargeT = ChargeDur; chargeCd = ChargeCd * pChargeCd; chargeId++; lordSpeed = max(lordSpeed, 6f); GuardCharge(); } }
+        if (lordChargeReq) { lordChargeReq = false; if (chargeCd <= 0 && outcome == 0 && stam >= ChargeStam) { stam -= ChargeStam; chargeT = ChargeDur; chargeCd = ChargeCd * pChargeCd; chargeId++; lordSpeed = max(lordSpeed, 6f); GuardCharge(); ChargeArmy(); } }
         float inMag = min(1f, length(lordIn));
-        float target = chargeT > 0 ? LordChargeSpeed : inMag * LordMax;
+        float top = chargeT > 0 ? LordChargeSpeed : lordSprint ? LordMax : min(LordMax, marchCap);   // gate 5: with squads he rides at their pace
+        float target = chargeT > 0 ? LordChargeSpeed : inMag * top;
         float yaw0 = lordYaw;
         if (lordTank)
         {   // reins: up urges him on, down pulls him up; the stick sideways turns him, fast on the spot, wide at a gallop
             inMag = max(0, lordThrottle);
-            target = chargeT > 0 ? LordChargeSpeed : inMag * LordMax;
+            target = chargeT > 0 ? LordChargeSpeed : inMag * top;
             float rate = chargeT > 0 ? 1.0f : lerp(3.4f, 1.0f, saturate(lordSpeed / LordMax));
             lordYaw += clamp(lordTurn, -1f, 1f) * rate * dt;
             if (lordThrottle < -.2f) inMag = 0;
@@ -394,6 +404,7 @@ public partial class BattleSim
         {
             var g = sq[guardSq];
             int t = NearestSquad(0, lp, r => r.cy < 5f && r.alive > 0, 16f);
+            if (t < 0) t = NearestSquad(0, g.centroid, r => Ground(r) && In(r.centroid) == In(g.centroid), SlotEngageR);   // gate 5: nor ride past a foe beside them
             if (t >= 0 && distance(g.centroid, lp) < 30f) { if (g.order != (byte)Ord.Attack || g.target != t) OrderAttack(guardSq, t); }
             else if (g.order != (byte)Ord.Attack || distance(g.centroid, lp) > 30f)
             {
@@ -401,15 +412,7 @@ public partial class BattleSim
                 if (distance(g.dest, post) > 4f || g.order != (byte)Ord.Move) OrderMove(guardSq, post, LordFwd, 6, false);
             }
         }
-        for (int s = 0; s < S; s++)
-        {
-            if (!follow[s] || s == guardSq) continue;
-            var q = sq[s]; if (q.alive == 0 || q.order == (byte)Ord.Rout) { follow[s] = false; continue; }
-            int t = NearestSquad(0, q.centroid, r => r.cy < 5f && r.alive > 0, 12f);
-            if (t >= 0) { if (q.order != (byte)Ord.Attack) OrderAttack(s, t); continue; }
-            float2 post = lp - LordFwd * 12f;
-            if (distance(q.dest, post) > 5f) OrderMove(s, post, LordFwd, q.files, false);
-        }
+        FollowThink(lp);   // gate 5: a formation round the lord, not a line behind him
         // the garrison holds its post: it goes for whoever gets inside near it, then comes back
         for (int s = 0; s < S; s++)
         {
@@ -422,10 +425,9 @@ public partial class BattleSim
                 int h = NearestSquad(0, hp0, r => r.typ == (byte)Tp.Harpy && r.alive > 0 && r.order != (byte)Ord.Rout && r.centroid.y > W.WallZ - 25f, W.RangeOf(q.typ));
                 if (h >= 0) { if (q.order != (byte)Ord.Attack || q.target != h) OrderAttack(s, h); continue; }
             }
-            int t = NearestSquad(0, hp0, r => r.cy < 5f && r.alive > 0 && (realmPrep || r.centroid.y > W.WallZ - 2f), realmPrep ? 40f : 32f);   // gate 3: in the preparation a squad sent out fights the raiders there
-            if (t >= 0) { if (q.order != (byte)Ord.Attack || q.target != t) OrderAttack(s, t); }
-            else if (distance(q.centroid, hp0) > 6f && (q.order != (byte)Ord.Move || distance(q.dest, hp0) > 1f)) OrderMove(s, hp0, float2(0, -1), q.files, false);
+            GuardThink(s, hp0);   // gate 5: it guards the ground round its post (inside or outside the walls) and comes back
         }
+        TroopCount();
         // engine crews do not run: the ram's roof and the tower's walls are all the courage they need
         for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && q.cls == (byte)Cls.Crew && q.alive > 0 && waveDoneT[lwave[s]] < 0) { q.morale = 100f; if (q.order == (byte)Ord.Rout) { q.order = (byte)Ord.Idle; q.anchor = q.dest = q.centroid; } sq[s] = q; } }
         Tower(.5f); Tunnel(.5f); Severity(); LordWaves();
@@ -607,6 +609,7 @@ public partial class BattleSim
         }
         float2 d = goal - p; float dist = length(d);
         lordIn = dist > 2f ? d / dist * (dist > 6f ? 1f : .5f) : 0;
+        lordSprint = dist > 45f;   // gate 5: far to go: he leaves the squads with him to catch up
         if (chargeCd <= 0 && Ahead(p, LordFwd, 10f, .7f) >= 5) lordChargeReq = true;
     }
 

@@ -86,8 +86,8 @@ public partial class BattleView
                 if (cd > 0) Fill(new Rect(r.x, r.y, r.width * saturate(cd / cdMax), r.height), new Color(0, 0, 0, .35f));
                 Lb(r, cd > 0 ? $"{name}\n<size={(int)(10 * U)}>{cd:0}s</size>" : $"<b>{name}</b>\n<size={(int)(9 * U)}>{sub}</size>", stTag);
             }
-            Ab(RallyR, "WAR CRY", "rally, +morale", sim.rallyCd, sim.RallyCdMax, new Color(.25f, .45f, .8f, .9f));
-            Ab(FlagR, sim.FlagUp ? $"BANNER {sim.flagT:0}s" : "BANNER", "plant: a post", sim.FlagUp ? 0 : sim.flagCd, BattleSim.FlagCdBase, new Color(.75f, .55f, .12f, .9f));
+            if (!realmPrepView) Ab(RallyR, "WAR CRY", "rally, +morale", sim.rallyCd, sim.RallyCdMax, new Color(.25f, .45f, .8f, .9f));   // gate 5: night tools only
+            if (!realmPrepView) Ab(FlagR, sim.FlagUp ? $"BANNER {sim.flagT:0}s" : "BANNER", "plant: a post", sim.FlagUp ? 0 : sim.flagCd, BattleSim.FlagCdBase, new Color(.75f, .55f, .12f, .9f));
         }
         if (Time.time - rallyMsgT < 1.6f) Lb(new Rect(0, H0 * .36f, W0, 40 * U), $"<b><size={(int)(24 * U)}>FOR THE CASTLE!</size></b>", stBig2);
         if (Time.time - flagMsgT < 2f) Lb(new Rect(0, H0 * .36f, W0, 40 * U), $"<b>BANNER PLANTED</b> — hold this ground {sim.FlagDur:0}s", stBig2);

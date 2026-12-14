@@ -75,6 +75,7 @@ public partial class BattleView : MonoBehaviour
         if (demo == "gate2" && lordMode) { StartCoroutine(Gate2Record()); return; }
         if (demo == "gate2b" && lordMode) { StartCoroutine(Gate2bRecord()); return; }
         if (demo == "gate3" && lordMode) { StartCoroutine(Gate3Record()); return; }
+        if (demo == "gate5shot" && lordMode) { StartCoroutine(Gate5Shots()); return; }
         if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
         if (demo == "lordfps" && lordMode) { StartCoroutine(LordFps()); return; }
         if (lordMode) { LordStart(); return; }

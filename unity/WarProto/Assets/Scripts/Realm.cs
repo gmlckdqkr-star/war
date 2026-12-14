@@ -116,8 +116,8 @@ public static class Realm
         var s = LordCampaign.New(); s.mode = 2;
         s.gold = 320; s.food = 220; s.wood = 200; s.stone = 120;
         s.prod = new int[Plots]; s.prod[Farm] = 1; s.prod[Lumber] = 1; s.prodHp = Ones(Plots); s.watch = new bool[Plots]; s.acc = new float[4];
-        s.prepLeft = -1; s.inWave = false;
-        Campaign.Derive(s); return s;
+        s.prepLeft = -1; s.inWave = false; s.blds = new List<RealmBld>();
+        Campaign.Derive(s); AutoCastle(s); return s;
     }
     public static void Normalize(CampaignState s)
     {
@@ -128,6 +128,7 @@ public static class Realm
         if (s.prodHp == null || s.prodHp.Length < Plots) { var n = Ones(Plots); if (s.prodHp != null) System.Array.Copy(s.prodHp, n, min(s.prodHp.Length, Plots)); s.prodHp = n; }
         if (s.watch == null || s.watch.Length < Plots) { var n = new bool[Plots]; if (s.watch != null) System.Array.Copy(s.watch, n, s.watch.Length); s.watch = n; }
         if (s.acc == null || s.acc.Length != 4) s.acc = new float[4];
+        if (s.blds == null) s.blds = new List<RealmBld>();
     }
 
     static float[] Ones(int n) { var a = new float[n]; for (int k = 0; k < n; k++) a[k] = 1f; return a; }
@@ -144,10 +145,16 @@ public static class Realm
     }
 
     // a band at a work: it stops producing, its stock is carried off and the work burns down slowly
-    static readonly float[] stealAcc = new float[Plots];
+    static readonly float[] stealAcc = new float[Plots + MaxBldAll];
     public const float StealRate = 1.6f, BurnRate = .009f;
     public static void Plunder(CampaignState s, float dt, bool[] pl)
     {
+        for (int p = Plots; p < Targets(s) && pl != null && p < pl.Length; p++)
+        {   // gate 5: a band at one of the army's buildings outside: its men are cut down or run off, one every 3 s
+            if (!pl[p]) continue;
+            stealAcc[p] += dt / 3f; int whole = (int)stealAcc[p]; if (whole <= 0) continue;
+            stealAcc[p] -= whole; int g = SquadOf(s, p - Plots); if (g >= 0) s.squads[g].men = max(0, s.squads[g].men - whole);
+        }
         for (int p = 0; p < Plots; p++)
         {
             if (pl == null || !pl[p]) continue;
@@ -190,14 +197,18 @@ public static class Realm
     // they come for what is there, and most for the rich works far out (a watchtower puts them off a little)
     static int RaidTarget(CampaignState s, float roll)
     {
-        float sum = 0; for (int p = 0; p < Plots; p++) sum += RaidWant(s, p);
+        int n = Targets(s); float sum = 0; for (int p = 0; p < n; p++) sum += RaidWant(s, p);
         if (sum <= 0) return 0;
         float x = roll * sum;
-        for (int p = 0; p < Plots; p++) { x -= RaidWant(s, p); if (x <= 0 && RaidWant(s, p) > 0) return p; }
-        for (int p = Plots - 1; p >= 0; p--) if (RaidWant(s, p) > 0) return p;
+        for (int p = 0; p < n; p++) { x -= RaidWant(s, p); if (x <= 0 && RaidWant(s, p) > 0) return p; }
+        for (int p = n - 1; p >= 0; p--) if (RaidWant(s, p) > 0) return p;
         return 0;
     }
-    static float RaidWant(CampaignState s, int p) => s.prod[p] == 0 ? 0 : PlotRich[p] * PlotRich[p] * (s.watch[p] ? .6f : 1f);
+    // gate 5: a raid target k is a plot (k < Plots) or one of the army's buildings outside the walls (Plots + its index)
+    public static int Targets(CampaignState s) => Plots + (s.blds == null ? 0 : min(s.blds.Count, MaxBldAll));
+    public static float2 TargetPos(CampaignState s, int k) => k < Plots ? PlotPos[k] : BldPos(s.blds[k - Plots]);
+    public static bool TargetUp(CampaignState s, int k) => k < Plots ? s.prod[k] > 0 : k - Plots < s.blds.Count && Outside(BldPos(s.blds[k - Plots]));
+    static float RaidWant(CampaignState s, int p) => p >= Plots ? (TargetUp(s, p) ? 1.2f : 0) : s.prod[p] == 0 ? 0 : PlotRich[p] * PlotRich[p] * (s.watch[p] ? .6f : 1f);
 
     // what the next wave brings (the HUD)
     public static string Preview(int w)
@@ -213,9 +224,95 @@ public static class Realm
     {
         LordCampaign.AfterNight(s, sim);   // the garrison, the walls, the perk offer, results and the wave count
         s.inWave = false; s.prepLeft = -1f; s.lastProduced = 0; s.lastStolen = 0;
+        if (!s.Over) AutoCastle(s);   // gate 5
     }
     public static int WaveReward(CampaignState s, BattleSim sim, int killed, int byLord)
         => 110 + 20 * s.battle + killed / 6 + (sim.repelledAll ? 120 : 0) + byLord * 60;
+
+
+    // ---- gate 5: the army's buildings, anywhere on the grid round the castle ----
+    // BARRACKS (spearmen, then pikes), ARCHERY RANGE (bows, crossbows, longbows), STABLES (horse, then heavy horse).
+    // Each is one squad that comes out of it, guards the ground round it, and rides with the lord when he calls.
+    // Inside the walls the bows go up on the wall walk nearest it. Outside: 10 more men (room to drill) but raiders come for it.
+    public const int Barracks = 0, Range = 1, Stables = 2, BldKinds = 3, MaxBldAll = 8;
+    public static readonly string[] BldName = { "BARRACKS", "ARCHERY RANGE", "STABLES" };
+    public static readonly string[] BldMesh = { "Barracks", "Smithy", "Infirmary" };
+    static readonly byte[][] BldTroop =
+    {
+        new[] { (byte)Tp.Spear, (byte)Tp.Pike }, new[] { (byte)Tp.Archer, (byte)Tp.Crossbow, (byte)Tp.Longbow }, new[] { (byte)Tp.Cavalry, (byte)Tp.HeavyCav },
+    };
+    public static int BldMax(int kind) => BldTroop[kind].Length;
+    public static byte BldTroopOf(int kind, int lvl) => BldTroop[kind][clamp(lvl, 1, BldMax(kind)) - 1];
+    public static int MaxBlds(CampaignState s) => 2 + 2 * s.wallStage;   // 2, 4, 6: the castle's rank
+    public const float CellSz = 16f;
+    public static float2 Snap(float2 p) => float2(round((p.x - 8f) / CellSz) * CellSz + 8f, round(p.y / CellSz) * CellSz);
+    public static float2 BldPos(RealmBld b) => float2(b.x, b.z);
+    public static bool Outside(float2 p) => p.y < W.WallZ;
+    // 0 free; 1 off the ground; 2 the wall; 3 the keep; 4 a work's plot; 5 the gate road; 6 another building
+    public static int CellWhy(CampaignState s, float2 p)
+    {
+        if (abs(p.x) > 152f || p.y < -80f || p.y > 236f) return 1;
+        if (abs(p.y - W.WallZ) < 10f) return 2;
+        if (distance(p, float2(W.KeepX, W.KeepZ)) < 22f) return 3;
+        for (int k = 0; k < Plots; k++) if (distance(p, PlotPos[k]) < 15f) return 4;
+        if (abs(p.x - W.GateX) < 9f && p.y < W.WallZ + 20f) return 5;
+        if (s.blds != null) foreach (var b in s.blds) if (distance(p, BldPos(b)) < 12f) return 6;
+        return 0;
+    }
+    public static int BldAt(CampaignState s, float2 p, float r = 10f)
+    {
+        if (s.blds == null) return -1;
+        for (int k = 0; k < s.blds.Count; k++) if (distance(p, BldPos(s.blds[k])) < r) return k;
+        return -1;
+    }
+    public static int SquadOf(CampaignState s, int b) { for (int k = 0; k < s.squads.Length; k++) if (s.squads[k].bld == b + 1) return k; return -1; }
+    public static int BldSize(CampaignState s, float2 p) => LordCampaign.Cap(s) + (Outside(p) ? 10 : 0);
+    public static Price BldCost(CampaignState s, int kind)
+    {
+        if (s.blds != null && s.blds.Count >= MaxBlds(s)) return new Price { gold = -2 };
+        return kind == Barracks ? new Price { wood = 140, gold = 110, food = 80 } : kind == Range ? new Price { wood = 170, gold = 130, food = 80 } : new Price { wood = 120, gold = 300, food = 100 };
+    }
+    public static bool Build(CampaignState s, int kind, float2 p)
+    {
+        var c = BldCost(s, kind); if (c.gold < 0 || CellWhy(s, p) != 0 || !Pay(s, c)) return false;
+        s.blds.Add(new RealmBld { kind = kind, lvl = 1, x = p.x, z = p.y });
+        byte t = BldTroopOf(kind, 1); int n = BldSize(s, p);
+        var l = new List<CampaignSquad>(s.squads); int at = l.FindIndex(g => g.guard); if (at < 0) at = l.Count;
+        l.Insert(at, new CampaignSquad { cls = W.Base(t), typ = t, size = n, men = n, bld = s.blds.Count });
+        s.squads = l.ToArray(); LordCampaign.InsertPost(s, at); return true;
+    }
+    public static Price BldUpCost(CampaignState s, int b)
+    {
+        var x = s.blds[b]; if (x.lvl >= BldMax(x.kind)) return new Price { gold = -1 };
+        return new Price { wood = 100 * x.lvl, stone = 90 * x.lvl, gold = 140 * x.lvl };
+    }
+    public static bool BldUp(CampaignState s, int b)
+    {
+        var c = BldUpCost(s, b); if (c.gold < 0 || !Pay(s, c)) return false;
+        var x = s.blds[b]; x.lvl++; int g = SquadOf(s, b);
+        if (g >= 0) { var q = s.squads[g]; q.typ = BldTroopOf(x.kind, x.lvl); q.cls = W.Base(q.typ); q.vet = max(0, q.vet - 1); }
+        return true;
+    }
+
+    // ---- gate 5: the castle grows by itself (stone wall from wave 4, the outer wall from 7); the ballista and the oil
+    // crews come with the trolls (wave 2) and the dead (wave 3). The player's choices are the army's buildings.
+    public static void AutoCastle(CampaignState s)
+    {
+        int st = s.battle >= 7 ? 2 : s.battle >= 4 ? 1 : 0;
+        int g0 = s.gold; s.gold = 1 << 20;
+        while (s.wallStage < st && LordCampaign.Build(s, (int)LordCampaign.Site.Wall)) { }
+        while (s.gateLvl < st && LordCampaign.Build(s, (int)LordCampaign.Site.Gate)) { }
+        while (s.barracks < st && LordCampaign.Build(s, (int)LordCampaign.Site.Barracks)) { }
+        while (s.smithy < st && LordCampaign.Build(s, (int)LordCampaign.Site.Smithy)) { }
+        if (st >= 1) for (int k = 1; k <= 3; k++) if (!s.tower[k - 1]) LordCampaign.Build(s, k);
+        s.gold = g0;
+        int ball = 0, oil = 0; foreach (var g in s.squads) { if (g.typ == (byte)Tp.Ballista) ball++; if (g.typ == (byte)Tp.Oil) oil++; }
+        void Crew(Tp t) { var l = new List<CampaignSquad>(s.squads); int at = l.FindIndex(g => g.guard); if (at < 0) at = l.Count; l.Insert(at, new CampaignSquad { cls = W.Base((byte)t), typ = (byte)t, size = 30, men = 30 }); s.squads = l.ToArray(); LordCampaign.InsertPost(s, at); }
+        if (s.battle >= 2 && ball < 1) Crew(Tp.Ballista);
+        if (s.battle >= 3 && oil < 1) Crew(Tp.Oil);
+        if (s.battle >= 6 && ball < 2) Crew(Tp.Ballista);
+        Campaign.Derive(s);
+    }
 
     // ---- the bots (headless test) ----
     // 0 no input. 1 builds but the lord never moves. 2 plays well: builds, new troops against what is coming, the lord
@@ -231,18 +328,25 @@ public static class Realm
         // the works first: every kind at once (the mid plots), then more where the castle's rank allows; the good bots
         // go far out for the rich ground (and ride to keep it), the others stay near
         foreach (int p in policy >= 2 && policy != 4 ? FarFirst : NearFirst) if (s.prod[p] == 0 && (p < 4 || Works(s) < MaxWorks(s)) && BuildProd(s, p)) did.Add($"build {PlotName(p)} ({RingName[Ring(p)]})");
-        int[] site = { (int)LordCampaign.Site.Wall, (int)LordCampaign.Site.Barracks, (int)LordCampaign.Site.TowerEast, (int)LordCampaign.Site.TowerGate, (int)LordCampaign.Site.Smithy,
-                       (int)LordCampaign.Site.Gate, (int)LordCampaign.Site.Infirmary, (int)LordCampaign.Site.Barracks, (int)LordCampaign.Site.Smithy, (int)LordCampaign.Site.TowerWest };
-        int built = 0;
-        var wallP = SiteCost(s, (int)LordCampaign.Site.Wall); int reserve = wallP.gold >= 0 ? wallP.stone : 0;   // the good bots save stone for the next wall
-        bool Spare(Price p) => policy < 2 || p.stone == 0 || s.stone - p.stone >= reserve;
-        foreach (int k in site) { if (built >= 2) break; var p = SiteCost(s, k); if (k != (int)LordCampaign.Site.Wall && !Spare(p)) continue; if (BuildSite(s, k)) { did.Add("build " + LordCampaign.SiteName[k]); built++; if (k == (int)LordCampaign.Site.Wall) { wallP = SiteCost(s, k); reserve = wallP.gold >= 0 ? wallP.stone : 0; } } }
-        for (int p = 0; p < Plots; p++) { int k = PlotKind[p]; if (s.prod[p] < MaxProd(s) && s.prod[p] > 0 && (k != Farm || s.food < 400) && (k == Quarry || Spare(ProdCost(s, p))) && BuildProd(s, p)) did.Add($"{PlotName(p)} Lv{s.prod[p]}"); }
-        if (policy >= 2 && policy != 4 && s.wallStage >= 1) for (int p = 0; p < Plots; p++) if (Ring(p) == 2 && s.prod[p] > 0 && Spare(WatchCost(s, p)) && BuildWatch(s, p)) did.Add("watchtower " + PlotName(p));
+        // gate 5: the castle grows by itself; the bots put the army's buildings where the fight is: inside the walls by
+        // the gate and the east wall, the horse to the west (the bows go up on the wall walk nearest them)
+        if (policy >= 1)
+            foreach (var (kind, cell) in BotPlan)
+            {
+                if (s.blds.Count >= MaxBlds(s)) break;
+                if (BldAt(s, cell, 4f) >= 0) continue;
+                if (Build(s, kind, cell)) did.Add($"build {BldName[kind]} ({cell.x:0},{cell.y:0})"); else break;
+            }
+        if (policy == 2 || policy == 4)
+            for (int k = 0; k < s.blds.Count; k++)
+            {   // bows to crossbows at once (the trolls come in wave 2); spears and horse once the stone wall stands
+                var x = s.blds[k]; if (x.kind != Range && s.wallStage < 1) continue;
+                if (x.kind == Range && x.lvl >= 2 && s.wallStage < 2) continue;
+                if (BldUp(s, k)) did.Add($"{BldName[x.kind]} Lv{x.lvl}");
+            }
+        for (int p = 0; p < Plots; p++) { int k = PlotKind[p]; if (s.prod[p] < MaxProd(s) && s.prod[p] > 0 && (k != Farm || s.food < 400) && BuildProd(s, p)) did.Add($"{PlotName(p)} Lv{s.prod[p]}"); }
         if (policy >= 2 && s.heroLvl <= s.wallStage + 1 && Hero(s)) did.Add("hero Lv" + s.heroLvl);   // the lord early (one level per castle rank): if he falls the chapter ends
         if (Recruit(s)) did.Add("recruit");
-        if (NewTroops(policy)) Reform(s, did);
-        while (LordCampaign.Squads(s) < LordCampaign.Slots(s) && Form(s, LordCampaign.Squads(s) % 2 == 0 ? (byte)Tp.Militia : (byte)Tp.Archer)) did.Add("form first troops");
         // a bow squad in the yard once harpies come (wave 4); the good bots know it
         if (policy >= 2 && s.battle >= 4) { bool any = false; foreach (var g in s.squads) any |= g.yard; if (!any) foreach (var g in s.squads) if (!g.guard && W.Shoots(g.typ)) { g.yard = true; did.Add("yard " + (Tp)g.typ); break; } }
         if (policy >= 2 && Hero(s)) did.Add("hero Lv" + s.heroLvl);
@@ -250,22 +354,10 @@ public static class Realm
         foreach (var g in s.squads) if (!g.guard && LordCampaign.Armour(s, g.typ)) did.Add("armour " + (Tp)g.typ);
         return did;
     }
+    static readonly (int, float2)[] BotPlan =
+    {
+        (Barracks, float2(40f, 192f)), (Range, float2(104f, 192f)), (Range, float2(-24f, 192f)), (Stables, float2(-56f, 208f)),
+        (Barracks, float2(-104f, 192f)), (Range, float2(136f, 192f)),
+    };
     static readonly int[] FarFirst = { 0, 1, 2, 3, 9, 7, 8, 10, 4, 5, 6 }, NearFirst = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
-    static void Reform(CampaignState s, List<string> did)
-    {   // in squad order: the wall posts gate, east, west, then the ground. Against trolls bolts, against orcs a spear wall,
-        // against the dead swords and oil, against the dragon ballistae.
-        byte[][] want =
-        {
-            new byte[0],
-            new byte[] { (byte)Tp.Crossbow, (byte)Tp.Archer, (byte)Tp.Crossbow, (byte)Tp.Spear, (byte)Tp.Sword, (byte)Tp.Spear, (byte)Tp.Militia, (byte)Tp.Crossbow, (byte)Tp.Spear },
-            new byte[] { (byte)Tp.Crossbow, (byte)Tp.Longbow, (byte)Tp.Crossbow, (byte)Tp.Pike, (byte)Tp.Sword, (byte)Tp.Pike, (byte)Tp.Spear, (byte)Tp.Ballista, (byte)Tp.Oil, (byte)Tp.Ballista, (byte)Tp.Crossbow },
-        };
-        var w = want[s.wallStage]; int gk = 0;
-        for (int k = 0; k < w.Length; k++)
-        {
-            while (gk < s.squads.Length && s.squads[gk].guard) gk++;
-            if (gk < s.squads.Length) { if (s.squads[gk].typ != w[k] && s.gold >= LordCampaign.RetrainCost(s, gk, w[k]) + 60 && Retrain(s, gk, w[k])) did.Add($"retrain {(Tp)w[k]}"); gk++; }
-            else if (Form(s, w[k])) { did.Add($"form {(Tp)w[k]}"); gk++; }
-        }
-    }
 }

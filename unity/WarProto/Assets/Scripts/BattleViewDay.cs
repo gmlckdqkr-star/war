@@ -100,7 +100,8 @@ public partial class BattleView
             Put(Realm.ProdMesh[Realm.PlotKind[k]], Realm.PlotPos[k].x, Realm.PlotPos[k].y, 180f, .8f + .2f * camp.prod[k]);
             if (camp.watch != null && k < camp.watch.Length && camp.watch[k]) Put("PalisadeBlock", Realm.PlotPos[k].x + 9f, Realm.PlotPos[k].y + 9f, 0f, 1.4f);
         }
-        if (!stakes) return;
+        if (camp.mode == 2 && camp.blds != null) foreach (var b in camp.blds) Put(Realm.BldMesh[b.kind], b.x, b.z, 180f, .9f + .15f * b.lvl);   // gate 5
+        if (!stakes || camp.mode == 2) return;
         for (int k = 0; k < LordCampaign.SiteCount; k++)
         {
             if (k == (int)LordCampaign.Site.Wall || k == (int)LordCampaign.Site.Gate || LordCampaign.Cost(camp, k) < 0) continue;

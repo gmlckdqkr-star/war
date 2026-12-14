@@ -194,6 +194,7 @@ public partial class BattleSim : IDisposable
         new ApplyJob { fastLad = towerUp ? TowerLad : -1, u = u2, ar = ar, hitT = hitT, hitD = hitD, hitF = hitF, arHit = arHit, arDmg = arDmg, fire = fire, loss = loss, flank = flank, cursor = cursor, kills = kills, lad = lad, ladBusy = ladBusy, time = time }
             .Schedule(JobHandle.CombineDependencies(uj, aj)).Complete();
         (u, u2) = (u2, u);
+        if (lordMode) CountDealt();   // gate 5: who dealt the blows (the army's numbers)
         if (lordMode) LordStep(dt);
         if (lordMode && Fantasy) { FantasyStep(dt); FantasyCount(); }
         Siege(dt);
@@ -398,7 +399,7 @@ public partial class BattleSim : IDisposable
         if (d < .1f) { q.anchor = dest; return true; }
         float depth = (q.alive / max(1, q.files)) * q.spacing;
         float lag = distance(q.centroid, q.anchor - q.fwd * depth * .5f);
-        float v = q.speed * (lag > 12f ? .35f : 1f);
+        float v = q.speed * (q.run > 0 ? q.run : 1f) * (lag > 12f ? .35f : 1f);
         q.anchor += to / d * min(v * dt, d);
         if (d > 8f) TurnTo(ref q, to / d, dt);
         return false;
@@ -882,7 +883,8 @@ public partial class BattleSim : IDisposable
                 }
             }
 
-            bool fighting = false, tele = false; float2 wp; float spd = st.speed;
+            float rn = q.run > 0 ? q.run : 1f;   // gate 5: keeping up with the lord, or charging
+            bool fighting = false, tele = false; float2 wp; float spd = st.speed * rn;
             if (best >= 0)
             {
                 var e = u[best]; float2 toE = e.pos.xz - p;
@@ -932,7 +934,7 @@ public partial class BattleSim : IDisposable
                 if (W.Flies(a.typ)) { wp = goal; tele = false; }   // gate 3: straight over the wall
                 else wp = W.Route(ref a, p, goal, gWall, q.ladder, lad, pass, lvl, q.gap != 0, !ladderBusy, out tele);
                 if (rout) spd *= 1.15f;
-                else if (q.order != (byte)Ord.Assault) spd = min(st.speed, q.speed * (distance(p, goal) > 2.5f ? 1.5f : 1f));
+                else if (q.order != (byte)Ord.Assault) spd = min(st.speed * rn, q.speed * rn * (distance(p, goal) > 2.5f ? 1.5f : 1f));
                 spd *= (.9f + .2f * h2) * max(go, distance(p, goal) > 30f ? 1f : 0f);   // a ripple from the front rank back; stragglers far behind just come
                 if (rubble) spd *= .28f;   // clambering over a slope of loose masonry
                 if (outer && a.team == 0 && abs(p.y - (W.WallZ - OuterGap)) < 1.4f && abs(p.x - W.GateX) > 6f && abs(p.x) < 152f) spd *= .22f;   // over the outer wall
@@ -1121,7 +1123,7 @@ public partial class BattleSim : IDisposable
                 float3 t = float3(f.x, f.y + .9f, f.z);
                 float T = clamp(distance(o.xz, t.xz) / 38f, .6f, 3.2f);
                 float2 vxz = (t.xz - o.xz) / T;
-                ar[c] = new Arrow { mul = f.w, pos = o, vel = float3(vxz.x, (t.y - o.y + .5f * 9.81f * T * T) / T, vxz.y), team = u[i].team, typ = u[i].typ, state = 1 };
+                ar[c] = new Arrow { mul = f.w, pos = o, vel = float3(vxz.x, (t.y - o.y + .5f * 9.81f * T * T) / T, vxz.y), team = u[i].team, typ = u[i].typ, state = 1, sq = (short)(u[i].squad + 1) };
                 c = (c + 1) % ar.Length;
             }
             cursor[0] = c;

@@ -364,6 +364,7 @@ public static class WarEditor
         foreach (char pc in pols)
         {
             int b = pc - '0'; int full = 0; float wavesSum = 0, prodSum = 0, stolenSum = 0, burntSum = 0, plunderSum = 0, endRes = 0, mendSum = 0;
+            float idleS = 0, nearS = 0, fDmg = 0, fFree = 0; int wavesRun = 0;
             for (uint seed = 1; seed <= seeds; seed++)
             {
                 var c = Realm.New(); var res = new List<string>(); int produced = 0; float plunderSec = 0; int mendWood = 0;
@@ -390,7 +391,11 @@ public static class WarEditor
                     var s = new BattleSim { lordMode = true, botHorn = false };
                     s.Build(1f, seed * 10u + (uint)w, c);
                     int lm = b == 0 || b == 1 ? 0 : 2;
+                    if (lm == 2)   // gate 5: the good bots lead the foot and horse of their buildings (the bows keep the wall)
+                        for (int q = 0; q < s.S; q++) { int gi = s.GarrisonIndex(q); if (gi >= 0 && c.squads[gi].bld > 0 && s.sq[q].wall == 0 && !c.squads[gi].yard) s.LordOrder(q, 0); }
                     while (s.outcome == 0 && s.time < 330f) { s.LordBot(lm); s.Step(.05f); }
+                    idleS += s.idleNearT; nearS += s.nearT; fDmg += s.follDmg; fFree += s.follDmgFree; wavesRun++;
+                    if (Arg("-warIdle", "") != "") { var who = new List<string>(); for (int q = 0; q < s.S; q++) if (s.idleWho[q] >= 5f) { var x = s.sq[q]; int gi = s.GarrisonIndex(q); who.Add($"{(Tp)x.typ}{(gi >= 0 && c.squads[gi].bld > 0 ? "#" : "")}{(s.Following(q) ? "F" : "")} {s.idleWho[q]:0}s int{s.intent[q]} ord{x.order} at {x.centroid.x:0},{x.centroid.y:0}"); } Debug.Log($"[Idle] pol{b} seed{seed} wave{w}: " + string.Join(" | ", who)); }
                     res.Add((s.outcome == 1 ? (s.repelledAll ? "W" : "D") : s.LordDown ? "Ll" : "Lk") + (w == 10 ? (s.dragonDown ? "+" : "-") : ""));
                     Realm.AfterWave(c, s); s.Dispose();
                 }
@@ -398,17 +403,19 @@ public static class WarEditor
                 wavesSum += held; if (held == Realm.Waves) full++;
                 prodSum += produced; stolenSum += c.stolen; burntSum += c.burnt; plunderSum += plunderSec; endRes += c.gold + c.food + c.wood + c.stone;
                 var mix = new List<string>(); foreach (var g in c.squads) mix.Add(((Tp)g.typ).ToString() + (g.guard ? "*" : g.yard ? "^" : ""));
-                rows.Add($"| {pol[b]} | {seed} | {string.Join(" ", res)} | {held}/{Realm.Waves} | {produced} | {c.stolen} | {plunderSec:0} | {c.burnt} | {c.raidsBeaten}/{c.raidsTotal} | {c.gold}/{c.food}/{c.wood}/{c.stone} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} B{c.barracks} S{c.smithy} hero{c.heroLvl} works{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => c.prod[k] > 0)} far{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => Realm.Ring(k) == 2 && c.prod[k] > 0)} watch{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => c.watch[k])} | {string.Join(" ", mix)} |");
+                rows.Add($"| {pol[b]} | {seed} | {string.Join(" ", res)} | {held}/{Realm.Waves} | {produced} | {c.stolen} | {plunderSec:0} | {c.burnt} | {c.raidsBeaten}/{c.raidsTotal} | {c.gold}/{c.food}/{c.wood}/{c.stone} | {new[] { "palisade", "stone", "stone + outer" }[c.wallStage]} hero{c.heroLvl} blds{string.Join("", System.Linq.Enumerable.Select(c.blds, x => "BRS"[x.kind].ToString() + x.lvl))} works{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => c.prod[k] > 0)} far{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => Realm.Ring(k) == 2 && c.prod[k] > 0)} watch{System.Linq.Enumerable.Count(System.Linq.Enumerable.Range(0, Realm.Plots), k => c.watch[k])} | {string.Join(" ", mix)} |");
             }
-            sum.Add($"| {pol[b]} | {full}/{seeds} | {wavesSum / seeds:0.0} | {prodSum / seeds:0} | {stolenSum / seeds:0} | {plunderSum / seeds:0} | {burntSum / seeds:0.0} |");
+            sum.Add($"| {pol[b]} | {full}/{seeds} | {wavesSum / seeds:0.0} | {prodSum / seeds:0} | {stolenSum / seeds:0} | {plunderSum / seeds:0} | {burntSum / seeds:0.0} | {idleS / System.Math.Max(1, wavesRun):0.0} / {nearS / System.Math.Max(1, wavesRun):0} | {(fDmg > 0 ? $"{100f * fFree / fDmg:0}% of {fDmg / System.Math.Max(1, wavesRun):0}" : "-")} |");
         }
         var head = new List<string>
         {
-            $"# Gate 3 realm check: 10 waves, seeds={seeds}. Each wave: a real-time preparation (raiders at the works) then the wave from the lord.",
+            $"# Gate 5 realm check: 10 waves, seeds={seeds}. Each wave: a real-time preparation (raiders at the works) then the wave from the lord.",
+            "Gate 5: the castle grows by itself; the bots build barracks / archery ranges / stables on grid cells; the good bots lead the foot and horse of them (follow = formation).",
+            "idle: squad-seconds a wave that a ground squad stood without fighting while a foe was within 20 m / squad-seconds with a foe within 20 m. free blows: share of the following squads' damage dealt without a charge order (of the damage per wave).",
             "waves: W all three parts broken, D held to the end, L fell (the chapter ends: Ll the lord fell, Lk the keep was taken). On wave 10: + the dragon was brought down, - it was not.",
             "",
-            "| policy | won the chapter (10/10) | waves held (avg) | produced (avg) | stolen by raiders (avg) | seconds a work was plundered (avg) | works burnt out (avg) |",
-            "|---|---|---|---|---|---|---|",
+            "| policy | won the chapter (10/10) | waves held (avg) | produced (avg) | stolen by raiders (avg) | seconds a work was plundered (avg) | works burnt out (avg) | idle near a foe (squad-s per wave) | free blows of the following squads |",
+            "|---|---|---|---|---|---|---|---|---|",
         };
         head.AddRange(sum);
         head.Add("");

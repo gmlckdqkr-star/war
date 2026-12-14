@@ -17,7 +17,7 @@ public partial class BattleView
     bool DayBtnOpen(int k) => k == 3 || Unlock >= 3 || (Unlock >= 2 && k <= 1);
     bool SitesOpen => Unlock >= 2;
     Rect GuideR => new Rect(Screen.width - 74 * Ui - 100 * Ui, 4 * Ui, 94 * Ui, 22 * Ui);
-    Rect GuideBarR => new Rect(Screen.width * .2f, 64 * Ui, Screen.width * .6f, 34 * Ui);
+    Rect GuideBarR => new Rect(Screen.width * .2f, (RealmWave ? 112f : realmPrepView ? 78f : 64f) * Ui, Screen.width * .6f, 34 * Ui);
 
     int Works0 { get { if (works0 < 0) works0 = Realm.Works(Realm.New()); return works0; } }
 
@@ -73,8 +73,8 @@ public partial class BattleView
         if (!GuideOn || !RealmWave || sim == null || sim.lordU < 0 || lordBot >= 0 || sim.outcome != 0) return;
         if (sim.time < .1f) guideLord0 = sim.LordPos;
         if (!guideMoved && distance(sim.LordPos, guideLord0) > 20f) guideMoved = true;
-        if (!guideMoved) { GuideBar("STEP 3/4 — push the circle at the bottom left: the lord rides that way"); Pulse(new Rect(StickBase.x - StickRad, StickBase.y - StickRad, StickRad * 2, StickRad * 2)); return; }
-        if (!guideCalled) { GuideBar("STEP 4/4 — ALL FOLLOW calls the squads to you · CHARGE rides into the foe"); Pulse(FollowR); Pulse(ChargeR); return; }
+        if (!guideMoved) { GuideBar("STEP 4/5 — push the circle at the bottom left: the lord rides that way"); Pulse(new Rect(StickBase.x - StickRad, StickBase.y - StickRad, StickRad * 2, StickRad * 2)); return; }
+        if (!guideCalled) { GuideBar("STEP 5/5 — ALL FOLLOW forms the squads round you · CHARGE sends them all at the foe"); Pulse(FollowR); Pulse(ChargeR); return; }
         if (guideDoneT < 0) guideDoneT = Time.time;
         if (Time.time - guideDoneT < 5f) GuideBar("Hold the castle until dawn. Break all three attacks to win the wave");
     }

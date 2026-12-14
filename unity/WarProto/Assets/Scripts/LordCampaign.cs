@@ -90,7 +90,7 @@ public static class LordCampaign
         }
         return true;
     }
-    static void InsertPost(CampaignState s, int at)
+    public static void InsertPost(CampaignState s, int at)
     {
         if (s.posted == null) return;
         if (at > s.posted.Length) at = s.posted.Length;

@@ -122,7 +122,7 @@ public partial class BattleView
     float StickRad => max(66 * Ui, Mm(11f));
     Vector2 StickBase => new Vector2(18 * Ui + StickRad * 1.25f, CardsTop - 14 * Ui - StickRad * 1.25f);
     Rect FollowR { get { var h = HornR; return new Rect(h.x, h.y - h.height - 10 * Ui, h.width, h.height); } }
-    float stickRefYaw;
+    float stickRefYaw, stickDownT = -9f; bool sprintHeld, sprintKey;
     bool StickZone(Vector2 gp) => gp.x < Screen.width * .5f && gp.y > Screen.height * .42f && gp.y < MenuTop - 4 * Ui;
 
     void RefreshCards()
@@ -146,12 +146,13 @@ public partial class BattleView
     bool LordPress(Vector2 gp, int id)
     {
         if (sim.outcome != 0) { LordNightOver(); return true; }
-        if (!RealmWave && TacR.Contains(gp)) { TacToggle(true); return true; }   // gate 3: no view from above in a wave
-        if (RallyR.Contains(gp)) { DoRally(); return true; }
-        if (FlagR.Contains(gp)) { DoFlag(); return true; }
+        if (realmPrepView && dayStage == 2 && PrepPress(gp)) return true;   // gate 5: the day's buttons
+        if (!RealmWave && !realmPrepView && TacR.Contains(gp)) { TacToggle(true); return true; }   // gate 3: no view from above in a wave (gate 5: nor in the day)
+        if (!realmPrepView && RallyR.Contains(gp)) { DoRally(); return true; }
+        if (!realmPrepView && FlagR.Contains(gp)) { DoFlag(); return true; }
         if (ChargeR.Contains(gp)) { sim.lordChargeReq = true; guideCalled = true; return true; }
         if (FollowR.Contains(gp)) { if (sim.LordFollowAll() > 0) foreach (var s in cards) if (sim.Following(s)) ack[s] = Time.time; lordSel = -1; guideCalled = true; return true; }
-        if (HornR.Contains(gp)) { if (sim.LordHorn()) hornMsgT = Time.time; return true; }
+        if (!realmPrepView && HornR.Contains(gp)) { if (sim.LordHorn()) hornMsgT = Time.time; return true; }
         if (ViewR.Contains(gp)) { fp = !fp; return true; }
         if (lordSel >= 0) for (int k = 0; k < 3; k++) if (CmdR(k).Contains(gp)) { Order(lordSel, k); lordSel = -1; return true; }
         if (AllR.Contains(gp)) { if (sim.LordFollowAll() > 0) foreach (var s in cards) if (sim.Following(s)) ack[s] = Time.time; lordSel = -1; return true; }
@@ -180,7 +181,7 @@ public partial class BattleView
             if (t.phase == TPhase.Began)
             {
                 if (LordPress(gp, id)) continue;
-                if (StickZone(gp) && stickId == -99) { stickId = id; stickO = StickBase; stickP = gp; stickRefYaw = camYaw + lookYaw; }
+                if (StickZone(gp) && stickId == -99) { stickId = id; stickO = StickBase; stickP = gp; stickRefYaw = camYaw + lookYaw; sprintHeld = Time.time - stickDownT < .35f; stickDownT = Time.time; }
                 else if (lookId == -99) lookId = id;
             }
             else if (t.phase == TPhase.Moved || t.phase == TPhase.Stationary)
@@ -191,7 +192,7 @@ public partial class BattleView
             }
             else if (t.phase == TPhase.Ended || t.phase == TPhase.Canceled)
             {
-                if (id == stickId) stickId = -99;
+                if (id == stickId) { stickId = -99; sprintHeld = false; }
                 if (id == lookId) lookId = -99;
                 if (id == cardId) CardUp(gp);
             }
@@ -203,9 +204,9 @@ public partial class BattleView
             if (m != null)
             {
                 Vector2 gp = G(m.position.ReadValue());
-                if (m.leftButton.wasPressedThisFrame) { if (!LordPress(gp, -1)) { if (StickZone(gp)) { stickId = -1; stickO = StickBase; stickP = gp; stickRefYaw = camYaw + lookYaw; } else lookId = -1; } }
+                if (m.leftButton.wasPressedThisFrame) { if (!LordPress(gp, -1)) { if (StickZone(gp)) { stickId = -1; stickO = StickBase; stickP = gp; stickRefYaw = camYaw + lookYaw; sprintHeld = Time.time - stickDownT < .35f; stickDownT = Time.time; } else lookId = -1; } }
                 else if (m.leftButton.isPressed) { if (stickId == -1) stickP = gp; if (lookId == -1) Look(m.delta.ReadValue()); if (cardId == -1) CardMove(gp); }
-                else if (m.leftButton.wasReleasedThisFrame) { if (cardId == -1) CardUp(gp); stickId = lookId = -99; }
+                else if (m.leftButton.wasReleasedThisFrame) { if (cardId == -1) CardUp(gp); stickId = lookId = -99; sprintHeld = false; }
                 if (m.rightButton.isPressed) { Look(m.delta.ReadValue()); lookId = -2; } else if (lookId == -2) lookId = -99;
             }
             if (kb != null)
@@ -218,7 +219,8 @@ public partial class BattleView
                 if (kb.hKey.wasPressedThisFrame && sim.LordHorn()) hornMsgT = Time.time;
                 if (kb.vKey.wasPressedThisFrame) fp = !fp;
                 if (kb.fKey.wasPressedThisFrame) { sim.LordFollowAll(); guideCalled = true; }
-                if (kb.tKey.wasPressedThisFrame && !RealmWave) TacToggle(true);
+                if (kb.tKey.wasPressedThisFrame && !RealmWave && !realmPrepView) TacToggle(true);
+                sprintKey = kb.leftShiftKey.isPressed;
                 if (kb.rKey.wasPressedThisFrame) DoRally();
                 if (kb.bKey.wasPressedThisFrame) DoFlag();
                 if (lordSel >= 0) { if (kb.digit1Key.wasPressedThisFrame) Order(lordSel, 0); if (kb.digit2Key.wasPressedThisFrame) Order(lordSel, 1); if (kb.digit3Key.wasPressedThisFrame) Order(lordSel, 2); }
@@ -235,6 +237,7 @@ public partial class BattleView
         float2 fw = float2(sin(yr), cos(yr)), rt = float2(cos(yr), -sin(yr));
         float2 dir = mag > 0 ? normalizesafe(rt * stick.x + fw * stick.y) * mag : 0;
         sim.lordTank = false; sim.lordIn = dir; sim.lordTurn = 0; sim.lordThrottle = 0;
+        sim.lordSprint = sprintHeld || sprintKey;   // gate 5: a double tap on the circle (or Shift): gallop, the squads left behind
     }
 
     // ---------------- camera ----------------
@@ -508,7 +511,6 @@ public partial class BattleView
 
     void LordGui()
     {
-        if (realmPrepView && !tac) RealmTimerGui();
         if (day && (tac || !realmPrepView)) { DayGui(); TacGui(); if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * Ui, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * Ui, new Color(1, 1, 1, .8f)); } return; }
         if (lordBot >= 0) RefreshCards();
         float U = Ui, W0 = Screen.width, H0 = Screen.height;
@@ -522,6 +524,7 @@ public partial class BattleView
             if (fp) foreach (var d in dust) Disc(new Vector2(d.x * W0, d.y * H0), (2 + 4 * d.y) * U, new Color(.45f, .35f, .22f, wa * 1.4f * (1.1f - d.y)));
         }
         if (flash > 0) Fill(new Rect(0, 0, W0, H0), new Color(1, 1, .85f, flash * .5f));
+        if (realmPrepView) PrepHud(); else {   // gate 5: the day in the lord's view
         // the wave, the enemies still standing (break all three to win), dawn as the cap, the lord's strength
         float left = max(0, BattleSim.LordTime - sim.time);
         var tr = new Rect(W0 * .5f - 120 * U, 4, 240 * U, 28 * U);
@@ -559,7 +562,9 @@ public partial class BattleView
             float eta = distance(sim.LordPos, BattleSim.ThreatAt[k]) / BattleSim.LordMax;
             Lb(new Rect(r.x + 4, r.y + 1, r.width - 8, r.height), $"<b>{BattleSim.ThreatName[k]}</b>  <size={(int)(10 * U)}>{eta:0}s ride</size>\n<size={(int)(11 * U)}>{ThreatInfo(k)}</size>", st);
         }
+        }
         LordMinimap(MapR);
+        IntentMarks();   // gate 5: what each squad near him is doing
         // view switch
         Fill(ViewR, new Color(0, 0, 0, .55f)); Lb(ViewR, fp ? "VIEW\n<size=" + (int)(10 * U) + ">1st person</size>" : "VIEW\n<size=" + (int)(10 * U) + ">3rd person</size>", stBig2);
         // edge markers
@@ -609,14 +614,15 @@ public partial class BattleView
             Disc(so, 66 * U, new Color(1, 1, 1, .14f)); Disc(kn, 28 * U, new Color(1, 1, 1, .5f));
         }
         else { Disc(so, sr, new Color(1, 1, 1, .16f)); Disc(so, sr * .42f, new Color(1, 1, 1, .45f)); if (sim.time < 12f) Lb(new Rect(so.x - 80 * U, so.y - sr - 34 * U, 160 * U, 30 * U), "push: ride that way", stTag); }
+        if (lordBot < 0 && sim.marchCap < BattleSim.LordMax - .1f) Lb(new Rect(so.x - 110 * U, so.y + sr + 2 * U, 220 * U, 26 * U), sim.lordSprint ? "<color=#ffd34a><b>GALLOP</b> — the squads fall behind</color>" : "<b>at the squads' pace</b>\n<size=" + (int)(9 * U) + ">double-tap the circle: gallop</size>", stTag);
         // charge, horn
         var cr = ChargeR; float cd = sim.chargeCd / BattleSim.ChargeCd;
         Disc(cr.center, cr.width * .5f, sim.chargeT > 0 ? new Color(1, .85f, .3f, .95f) : cd <= 0 ? new Color(.85f, .25f, .15f, .9f) : new Color(.3f, .3f, .3f, .7f));
         if (cd > 0) Disc(cr.center, cr.width * .5f * cd, new Color(0, 0, 0, .35f));
         Lb(cr, cd > 0 ? $"{sim.chargeCd:0.0}" : "CHARGE", stBig2);
         var hr = HornR; bool canHorn = sim.CanHorn;
-        Fill(hr, canHorn ? new Color(.2f, .35f, .8f, .85f) : new Color(.25f, .25f, .25f, .6f));
-        Lb(hr, $"HORN\n<size={(int)(10 * U)}>{(canHorn ? "120 horse" : sim.hornCalls > 0 ? "used" : "-")}</size>", stBig2);
+        if (!realmPrepView) Fill(hr, canHorn ? new Color(.2f, .35f, .8f, .85f) : new Color(.25f, .25f, .25f, .6f));
+        if (!realmPrepView) Lb(hr, $"HORN\n<size={(int)(10 * U)}>{(canHorn ? "120 horse" : sim.hornCalls > 0 ? "used" : "-")}</size>", stBig2);
         { var fr = FollowR; Fill(fr, new Color(.15f, .35f, .7f, .9f)); Lb(fr, $"ALL FOLLOW\n<size={(int)(10 * U)}>squads to me</size>", stBig2); }   // gate 4b
         if (Time.time - hornMsgT < 3f || (lordBot >= 0 && sim.hornCalls > 0 && sim.time - sim.hornT[0] < 3f)) Lb(new Rect(0, H0 * .3f, W0, 40 * U), "The relief horse rides out of the gate!", stBig2);
         }
@@ -647,7 +653,7 @@ public partial class BattleView
         TacGui(); GeneralGui(); GuideNightGui();
         // demo finger
         if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * U, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * U, new Color(1, 1, 1, .8f)); }
-        if (sim.time < 8f && lordBot < 0 && tacK < .5f)
+        if (sim.time < 8f && lordBot < 0 && tacK < .5f && !realmPrepView && !GuideOn)
             Lb(new Rect(0, H0 * .30f, W0, 80 * U), "LEFT circle: push and the lord rides that way\nRIGHT side: drag to turn the view\nCHARGE into them — ride to the RED markers", stBig2);
         if (sim.outcome != 0)
         {

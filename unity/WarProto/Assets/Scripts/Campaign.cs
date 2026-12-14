@@ -18,6 +18,15 @@ public class CampaignSquad
     public int size;     // full strength
     public int men;      // standing now (losses carry over until recruits fill them)
     public int vet;      // battles survived, 0..3
+    public int bld;      // gate 5: the building it comes out of, + 1 (0: the castle's own men)
+}
+
+// gate 5: a building the lord put down on the grid: barracks (spears), archery range (bows), stables (horse)
+[Serializable]
+public class RealmBld
+{
+    public int kind, lvl;   // Realm.Barracks.., level 1..
+    public float x, z;
 }
 
 [Serializable]
@@ -57,6 +66,7 @@ public class CampaignState
     public int heroLvl;                             // the lord: HP and sword
     public int stolen, burnt, raidsBeaten, raidsTotal;   // the whole chapter: produce lost to raiders, works burnt down, bands driven off
     public int lastProduced, lastStolen;
+    public List<RealmBld> blds = new List<RealmBld>();   // gate 5: the production buildings, in the order they were put down
     public bool Over => battle > (mode == 2 ? Realm.Waves : mode == 1 ? LordCampaign.Nights : Campaign.Battles) || (results.Count > 0 && results[results.Count - 1] == 2);
 }
 

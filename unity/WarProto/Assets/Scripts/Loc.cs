@@ -58,7 +58,6 @@ public static class Loc
         { "{0} inside", "{0}명 들어옴" },
         { "tower {0}%", "공성탑 {0}%" },
         { "gate {0}%", "성문 {0}%" },
-        { "{0} ride", "{0} 거리" },
         { "not enough gold ({0})", "골드 부족 ({0})" },
         { "retrained as {0}", "{0}(으)로 재훈련" },
         { "{0} formed", "{0} 편성 완료" },
@@ -292,6 +291,50 @@ public static class Loc
         { "ORCS", "오크" }, { "GOBLINS", "고블린" }, { "TROLLS", "트롤" }, { "SKELETONS", "해골병" }, { "HARPIES", "하피" }, { "TROLL CHIEF", "트롤 족장" }, { "DRAGON", "드래곤" }, { "CHIEF", "족장" },
         { "FARM", "농장" }, { "LUMBER CAMP", "벌목장" }, { "QUARRY", "채석장" }, { "GOLD MINE", "금광" },
         { "not built", "미건설" }, { "PLUNDERED!", "약탈당함!" },
+        // gate 5: the day in the lord's view, the army's buildings, the squads' intent
+        { "ARMY", "군대" },
+        { "raiders at {0} of your works", "약탈대가 작업장 {0}곳을 털고 있음" },
+        { "when you are ready", "준비되면" },
+        { "ARCHERY RANGE", "사격장" },
+        { "STABLES", "마구간" },
+        { "stop on open ground to build", "빈 땅에 멈추면 건설할 수 있습니다" },
+        { "OPEN GROUND", "빈 땅" },
+        { "outside the walls: 10 more men, but raiders come for it", "성 밖: 병사 10명 더, 대신 약탈대가 노림" },
+        { "inside the walls: safe; bows go up on the wall walk", "성 안: 안전함, 궁수는 성벽 위로 올라감" },
+        { "max {0} buildings now", "지금은 최대 {0}채" },
+        { "cannot build here:", "여기엔 지을 수 없음:" },
+        { "too far out", "너무 멂" },
+        { "too close to the wall", "성벽에 너무 가까움" },
+        { "too close to the keep", "본성에 너무 가까움" },
+        { "a work's plot", "작업장 터" },
+        { "the gate road", "성문 길" },
+        { "another building", "다른 건물" },
+        { "empty: put a work here", "빈 터: 작업장을 지으세요" },
+        { "RAISE TO Lv{0}", "Lv{0}로 올리기" },
+        { "no room for another work ({0}/{1})", "작업장 자리가 없음 ({0}/{1})" },
+        { "at its best", "최고 단계" },
+        { "it is at its best", "이미 최고 단계" },
+        { "RAISE →", "강화 →" },
+        { "THE KEEP", "본성" },
+        { "the lord's level and armour open from wave 2", "영주 레벨과 갑옷은 웨이브 2부터" },
+        { "HP and sword", "체력과 검" },
+        { "armour: nothing to buy", "갑옷: 더 살 것 없음" },
+        { "+25 % HP", "체력 +25%" },
+        { "the castle allows {0} buildings now (more from waves 4 and 7)", "지금 성에는 건물을 {0}채까지 (웨이브 4·7에 늘어남)" },
+        { "{0} built: its men muster at dusk", "{0} 완공: 병사는 해질녘에 모입니다" },
+        { "GUARD", "경계" },
+        { "WITH YOU", "동행" },
+        { "FIGHTING", "교전" },
+        { "BACK", "복귀" },
+        { "STEP 1/5 — push the circle at the bottom left: ride to the glowing square and stop", "1/5단계 — 왼쪽 아래 원을 밀어 빛나는 칸까지 달린 뒤 멈추세요" },
+        { "STEP 2/5 — press BARRACKS: its spearmen guard this ground and ride with you", "2/5단계 — '병영'을 누르세요: 창병이 이곳을 지키고 영주와 함께 싸웁니다" },
+        { "STEP 3/5 — press WAVE NOW: night falls and you lead them out", "3/5단계 — '웨이브 시작'을 누르면 밤이 되고 군대를 이끌고 나갑니다" },
+        { "STEP 4/5 — push the circle at the bottom left: the lord rides that way", "4/5단계 — 왼쪽 아래 원을 밀면 영주가 그 방향으로 달립니다" },
+        { "STEP 5/5 — ALL FOLLOW forms the squads round you · CHARGE sends them all at the foe", "5/5단계 — '모두 따라와'로 분대가 영주 곁에 진을 짜고, '돌격'으로 모두 적에게 돌진합니다" },
+        { "at the squads' pace", "분대 속도로 이동" },
+        { "double-tap the circle: gallop", "원을 두 번 탭: 질주" },
+        { "GALLOP", "질주" },
+        { "— the squads fall behind", "— 분대가 뒤처짐" },
         // gate 4b: the first-run guide and the night stick
         { "no time limit", "시간 제한 없음" },
         { "HOW TO PLAY", "도움말" },
@@ -333,6 +376,7 @@ public static class Loc
     };
 
     static Regex words; static Dictionary<string, string> map;
+    static readonly Regex whole = new Regex("(?<=^|>|\n)[^<>\n]+(?=$|<|\n)", RegexOptions.CultureInvariant);
     static List<KeyValuePair<Regex, string>> pats;
     static readonly Dictionary<string, string> cache = new Dictionary<string, string>();
 
@@ -360,11 +404,14 @@ public static class Loc
             else if (!map.ContainsKey(en)) { map[en] = ko; keys.Add(en); }
         }
         keys.Sort((a, b) => b.Length.CompareTo(a.Length));
+        pats.Sort((a, b) => Lit(b.Key).CompareTo(Lit(a.Key)));   // gate 5: the most specific (longest) pattern first
         var sb = new StringBuilder("(?<![A-Za-z.])(?:");
         for (int i = 0; i < keys.Count; i++) { if (i > 0) sb.Append('|'); sb.Append(Regex.Escape(keys[i])); }
         sb.Append(")(?![A-Za-z])");
         words = new Regex(sb.ToString(), RegexOptions.CultureInvariant);
     }
+
+    static int Lit(Regex r) { var t = r.ToString(); return t.Length - 40 * (t.Split('?').Length - 1); }   // a pattern's length less its holes
 
     // English in, the player's language out (tags like <b> and <size=12> pass through untouched)
     public static string T(string s)
@@ -373,6 +420,9 @@ public static class Loc
         if (cache.TryGetValue(s, out var r)) return r;
         Init();
         r = s;
+        // gate 5: a run of text (between tags and line breaks) that is a whole phrase of the table is taken as it is first,
+        // so a short pattern cannot eat into a long line (e.g. "{0} ride" in a guide step)
+        r = whole.Replace(r, m => map.TryGetValue(m.Value, out var k) ? k : m.Value);
         foreach (var p in pats) r = p.Key.Replace(r, p.Value);
         r = words.Replace(r, m => map[m.Value]);
         if (cache.Count > 4000) cache.Clear();

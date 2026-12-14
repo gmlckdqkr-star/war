@@ -36,16 +36,19 @@ public partial class BattleView
         Begin(camp); LordSetup();
         CastleDress(realmPrepView);
         if (!realmPrepView) { day = false; return; }
-        day = true; TacToggle(true); tacPivot = tacPv = float3(0, 0, 25f); tacDist = tacDv = 380f; tacK = 1f;   // gate 4a: back far enough to see the castle and the far plots (240-260 m out) at once daySite = -1; tacNoSlow = true;
+        day = true; daySite = -1; tacNoSlow = true;
         prepSquads = (CampaignSquad[])camp.squads.Clone(); prepSimT = 0; prepSaveT = 0;
         if (camp.prepLeft < 0) camp.prepLeft = Realm.PrepTime(camp.battle);
         dayStage = camp.Over ? 3 : realmReport && camp.results.Count > 0 ? 0 : camp.offer != null && camp.offer.Length > 0 ? 1 : 2;
         realmReport = false;
+        TacToggle(dayStage != 2);   // gate 5: the report, the perk and the end are read from above; the day itself is ridden
+        if (dayStage != 2) { tacPivot = tacPv = float3(0, 0, 120f); tacDist = tacDv = 260f; tacK = 1f; }
     }
 
     // every frame of a preparation (after the sim stepped)
     void RealmPrepTick()
     {
+        if (realmPrepView && dayStage == 2 && tac) TacToggle(false);   // gate 5: off the report: into the saddle
         if (!realmPrepView || sim == null || dayStage != 2) { if (sim != null) prepSimT = sim.time; return; }
         float d = sim.time - prepSimT; prepSimT = sim.time;
         if (d <= 0) return;
@@ -58,6 +61,7 @@ public partial class BattleView
     void RealmStartWave()
     {
         Realm.AfterPrep(camp, sim, prepSquads);
+        Realm.Recruit(camp);   // gate 5: the gaps are filled at dusk, with what food and gold there is
         camp.inWave = true; camp.prepLeft = -1f;
         if (demo != "") return;
         SaveRealm(camp); SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
