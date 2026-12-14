@@ -12,12 +12,14 @@ public partial class BattleSim
     public const float OilCd = 6.5f, OilReach = 10f, OilDmg = 60f, OilClimb = 140f, OilRam = 220f;
     public const float OilBurn = 12f, OilPoolDps = 10f;   // gate 3+: the poured oil burns on the ground for 12 s (what lies in it burns, the dead for good)
     // where a pour lands: the wall foot within reach of the crew; over the gate the murder holes reach the passage too
+    public const float PotReach = 45f, PotR = 5f;   // gate 3: how far out the oil crew throws a fire pot, and how wide it burns
+    public static bool InFire((float2 at, float t, bool pot) f, float3 p) => f.pot ? distancesq(f.at, p.xz) < PotR * PotR : InPool(f.at.x, p);
     public static bool InPool(float cx, float3 p) => abs(p.x - cx) <= OilReach && p.z > W.WallZ - 8f && (p.z < W.WallZ - 1.2f || (abs(p.x - W.GateX) < W.GateHW + 1f && p.z < W.WallZ + 5f));
     public const float BoltCd = 7f, BoltRange = 190f, BoltCrew = 420f, BoltMan = 170f, BoltChamp = 320f;
     public const float RepairRate = .9f, RepairReach = 14f;   // wall HP a second per engineer at work
     public struct Bolt { public float3 from, to; public float t0; }
     public readonly List<Bolt> bolts = new List<Bolt>();                       // the view draws these
-    public readonly List<(float2 at, float t)> pours = new List<(float2, float)>();
+    public readonly List<(float2 at, float t, bool pot)> pours = new List<(float2, float, bool)>();   // pot: a fire pot thrown onto a heap of the fallen dead (gate 3)
     public readonly List<int2> rebuilt = new List<int2>();                      // (column,row) blocks put back: the view drains this
     public int oilPours, oilKills, boltsShot, boltKills, ladBurnt, oilOnDead; public float wallMended, poolDmg;
     float[] crewT; float crewThink; Random crng;
@@ -65,9 +67,9 @@ public partial class BattleSim
         }
         int ram = -1;
         for (int e = 0; e < eng.Length; e++) if (eng[e].kind == 2 && eng[e].state == 0 && abs(sq[eng[e].squad].centroid.x - cx) < OilReach + 2f && sq[eng[e].squad].centroid.y > W.WallZ - 9f) ram = eng[e].squad;
-        if (hits + climb * 3 + dead * 5 < 5 && ram < 0) return false;   // gate 3: one of the dead at the foot is worth a pour
+        if (hits + climb * 3 + dead * 5 < 5 && ram < 0) return fantasy && Pot(cx);   // gate 3: one of the dead at the foot is worth a pour; else a fire pot onto a heap of them further out
         if (dead > 0) oilOnDead++;
-        oilPours++; pours.Add((float2(cx, W.WallZ - 3.5f), time));
+        oilPours++; pours.Add((float2(cx, W.WallZ - 3.5f), time, false));
         int budget = 36, k0 = kills[0];
         for (int i = 0; i < N && budget > 0; i++)
         {
@@ -82,6 +84,26 @@ public partial class BattleSim
         return true;
     }
 
+    // ---- gate 3: a fire pot (a jar of the boiling oil with a burning rag) thrown onto the thickest heap of the fallen dead
+    // in front of the crew's stretch of wall, so they do not get up again ----
+    public int potsThrown;
+    bool Pot(float cx)
+    {
+        int best = -1, bn = 0;
+        for (int i = 0; i < N; i++)
+        {
+            if (!RisesAgain(i)) continue; var a = u[i];
+            if (u[i].team != 0 || abs(a.pos.x - cx) > PotReach || a.pos.z > W.WallZ - 1f || a.pos.z < W.WallZ - PotReach || a.deadT > 6f) continue;
+            int n = 0;
+            for (int j = 0; j < N; j++) if (RisesAgain(j) && distancesq(u[j].pos.xz, a.pos.xz) < PotR * PotR) n++;
+            if (n > bn) { bn = n; best = i; }
+        }
+        if (bn < 3) return false;
+        potsThrown++; oilPours++; oilOnDead++;
+        pours.Add((u[best].pos.xz, time, true));
+        return true;
+    }
+
     // ---- gate 3: the oil still burns where it fell; whoever stands in it is scorched (the dead lying in it: FantasyStep) ----
     void BurnPools(float dt)
     {
@@ -91,7 +113,7 @@ public partial class BattleSim
             float age = time - p.t; if (age < 1f || age > OilBurn) continue;   // the splash itself already hurt them
             for (int i = 0; i < N; i++)
             {
-                var a = u[i]; if (a.team != 0 || a.state != 0 || a.onWall != 0 || W.Flies(a.typ) || !InPool(p.at.x, a.pos)) continue;
+                var a = u[i]; if (a.team != 0 || a.state != 0 || a.onWall != 0 || W.Flies(a.typ) || !InFire(p, a.pos)) continue;
                 float d = OilPoolDps * dt * (1 - W.S(a.typ).armor * .4f); Kill(i, d); poolDmg += d;
             }
         }
@@ -221,7 +243,7 @@ public partial class BattleSim
                 if ((qt == (byte)Tp.Archer || qt == (byte)Tp.Hunter) && e.typ == (byte)Tp.Heavy) sc -= 40f;                 // arrows glance off plate
                 if (e.cls == (byte)Cls.Crew) sc -= 30f;
                 if (qt == (byte)Tp.Crossbow && W.Big(e.typ)) sc += 80f;                                                       // gate 3: bolts for the trolls
-                if (e.typ == (byte)Tp.Harpy && e.centroid.y > W.WallZ) sc -= 200f;                                            // gate 3: over the wall already: the yard's                                                                       // under a roof
+                if (e.typ == (byte)Tp.Harpy) continue;   /* gate 3: harpies fly too high over the field for the wall walk; once they drop into the yard they are the yard's */                                            // gate 3: over the wall already: the yard's                                                                       // under a roof
                 if (sc > bs) { bs = sc; t = o; }
             }
             if (t >= 0 && (q.order != (byte)Ord.Attack || q.target != t)) OrderAttack(s, t);

@@ -275,14 +275,15 @@ public partial class BattleView
             float age = pi < 0 ? 99f : now - sim.pours[pi].t, life = sim.lordMode && sim.Fantasy ? BattleSim.OilBurn : 1.8f;
             if (age > life || age < 0) { for (int j = 0; j < PourBits; j++) boxM[o + j] = F4.zero; continue; }
             float2 at = sim.pours[pi].at; float top = W.WallTop + .6f, foot = W.Height(at.x, at.y);
-            if (age > 1.8f)
-            {   // gate 3: the oil burns on where it fell (the dead lying in it do not get up)
-                float f = 1f - saturate((age - 1.8f) / (life - 1.8f));
+            bool pot = sim.pours[pi].pot;
+            if (age > 1.8f || pot)
+            {   // gate 3: the oil burns on where it fell, or where a fire pot broke (the dead lying in it do not get up)
+                float f = 1f - saturate((max(age, 1.8f) - 1.8f) / (life - 1.8f));
                 for (int j = 0; j < PourBits; j++)
                 {
                     float a = j * 2f * PI / PourBits + pi, r = 1f + .6f * (j * 37 % 5), fl = .5f + .5f * sin(now * 11f + j * 1.7f);
                     Put(o + j, F4.TRS(float3(at.x + cos(a) * r * 1.4f, foot + .3f + .4f * fl, at.y + sin(a) * r * .45f), Q.RotateY(a + now * 2f),
-                        float3(.7f, (.5f + .9f * fl) * f + .05f, .7f)), j % 3 == 0 ? smoke : oil);
+                        float3(.7f, (.5f + .9f * fl) * f * (pot ? saturate(age / .4f) : 1f) + .05f, .7f)), j % 3 == 0 ? smoke : oil);
                 }
                 continue;
             }

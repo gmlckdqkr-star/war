@@ -174,7 +174,7 @@ public partial class BattleSim
             var a = u[i]; if (a.typ != (byte)Tp.Skeleton || a.state != 2 || a.deadT < 0 || skelDone.Contains(i)) continue;
             if (a.deadT < 8f)
             {
-                bool fire = false; foreach (var p in pours) if (time - p.t < OilBurn && InPool(p.at.x, a.pos)) { fire = true; break; }
+                bool fire = false; foreach (var p in pours) if (time - p.t < OilBurn && InFire(p, a.pos)) { fire = true; break; }
                 if (a.deadT < .6f && DragonFlying && time - breathAtT < 2f && distancesq(breathAt, a.pos.xz) < 100f) fire = true;
                 if (fire) { skelDone.Add(i); burnt++; skelLay[LayZone(a)]++; }
                 continue;

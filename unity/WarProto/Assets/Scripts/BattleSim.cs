@@ -943,7 +943,7 @@ public partial class BattleSim : IDisposable
                 {
                     var e = u[mem[m0 + rng.NextInt(mc)]];
                     float d = distance(p, e.pos.xz);
-                    if (d < W.RangeOf(a.typ) * (a.onWall != 0 ? 1.3f : 1f) && !(a.onWall != 0 && e.pos.z > W.WallZ + 1.5f))   // gate 3: the wall walk faces out; what is already in the yard is for the yard
+                    if (d < W.RangeOf(a.typ) * (a.onWall != 0 ? 1.3f : 1f) && !(a.onWall != 0 && (e.pos.z > W.WallZ + 1.5f || e.typ == (byte)Tp.Harpy)))   // gate 3: the wall walk faces out; what is already in the yard is for the yard, and harpies fly too high for it
                     {
                         float spread = .6f + d * .022f;
                         float2 tp = e.pos.xz + (rng.NextFloat2() - .5f) * 2f * spread;
