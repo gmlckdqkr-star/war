@@ -10,13 +10,16 @@ using Random = Unity.Mathematics.Random;
 public partial class BattleSim
 {
     public const float OilCd = 6.5f, OilReach = 10f, OilDmg = 60f, OilClimb = 140f, OilRam = 220f;
+    public const float OilBurn = 8f, OilPoolDps = 10f;   // gate 3+: the poured oil burns on the ground for 8 s (what lies in it burns, the dead for good)
+    // where a pour lands: the wall foot within reach of the crew; over the gate the murder holes reach the passage too
+    public static bool InPool(float cx, float3 p) => abs(p.x - cx) <= OilReach && p.z > W.WallZ - 8f && (p.z < W.WallZ - 1.2f || (abs(p.x - W.GateX) < W.GateHW + 1f && p.z < W.WallZ + 5f));
     public const float BoltCd = 7f, BoltRange = 190f, BoltCrew = 420f, BoltMan = 170f, BoltChamp = 320f;
     public const float RepairRate = .9f, RepairReach = 14f;   // wall HP a second per engineer at work
     public struct Bolt { public float3 from, to; public float t0; }
     public readonly List<Bolt> bolts = new List<Bolt>();                       // the view draws these
     public readonly List<(float2 at, float t)> pours = new List<(float2, float)>();
     public readonly List<int2> rebuilt = new List<int2>();                      // (column,row) blocks put back: the view drains this
-    public int oilPours, oilKills, boltsShot, boltKills, ladBurnt; public float wallMended;
+    public int oilPours, oilKills, boltsShot, boltKills, ladBurnt, oilOnDead; public float wallMended, poolDmg;
     float[] crewT; float crewThink; Random crng;
 
     bool CrewOk(Squad q) => q.team == 1 && q.alive >= 3 && q.order != (byte)Ord.Rout;
@@ -25,6 +28,7 @@ public partial class BattleSim
     {
         if (crewT == null) { crewT = new float[S]; crng = new Random(seed * 13u + 7u); for (int s = 0; s < S; s++) crewT[s] = 2f + s % 4; }
         bool think = (crewThink -= dt) <= 0; if (think) crewThink = .5f;
+        if (think && lordMode && Fantasy) BurnPools(.5f);
         for (int s = 0; s < S; s++)
         {
             var q = sq[s]; if (!W.Crew(q.typ) || !CrewOk(q)) continue;
@@ -50,16 +54,19 @@ public partial class BattleSim
     // ---- boiling oil: everyone at the wall foot within reach, climbers burnt off their ladders, the ram's crew under its roof ----
     bool Pour(int s, Squad q)
     {
-        float cx = q.centroid.x; int hits = 0, climb = 0;
+        float cx = q.centroid.x; int hits = 0, climb = 0, dead = 0;
+        bool fantasy = lordMode && Fantasy;
         for (int i = 0; i < N; i++)
         {
-            var a = u[i]; if (a.team != 0 || a.state == 2 || abs(a.pos.x - cx) > OilReach) continue;
+            var a = u[i]; if (a.team != 0 || abs(a.pos.x - cx) > OilReach) continue;
+            if (a.state == 2) { if (fantasy && RisesAgain(i) && InPool(cx, a.pos)) dead++; continue; }   // the fallen dead, before they get up
             if (a.state == 1) climb++;
-            else if (a.onWall == 0 && a.pos.z > W.WallZ - 8f && a.pos.z < W.WallZ - 1.2f) hits++;
+            else if (a.onWall == 0 && InPool(cx, a.pos)) hits++;
         }
         int ram = -1;
         for (int e = 0; e < eng.Length; e++) if (eng[e].kind == 2 && eng[e].state == 0 && abs(sq[eng[e].squad].centroid.x - cx) < OilReach + 2f && sq[eng[e].squad].centroid.y > W.WallZ - 9f) ram = eng[e].squad;
-        if (hits + climb * 3 < 5 && ram < 0) return false;
+        if (hits + climb * 3 + dead * 2 < 5 && ram < 0) return false;
+        if (dead > 0) oilOnDead++;
         oilPours++; pours.Add((float2(cx, W.WallZ - 3.5f), time));
         int budget = 36, k0 = kills[0];
         for (int i = 0; i < N && budget > 0; i++)
@@ -67,7 +74,7 @@ public partial class BattleSim
             var a = u[i]; if (a.team != 0 || a.state == 2 || abs(a.pos.x - cx) > OilReach) continue;
             float arm = W.S(a.typ).armor * .4f;
             if (a.state == 1) { Kill(i, OilClimb * (1 - arm)); budget--; }
-            else if (a.onWall == 0 && a.pos.z > W.WallZ - 8f && a.pos.z < W.WallZ - 1.2f) { Kill(i, (a.squad == ram ? OilRam : OilDmg) * (1 - arm) * (.75f + .5f * crng.NextFloat())); budget--; }
+            else if (a.onWall == 0 && InPool(cx, a.pos)) { Kill(i, (a.squad == ram ? OilRam : OilDmg) * (1 - arm) * (.75f + .5f * crng.NextFloat())); budget--; }
         }
         for (int k = 0; k < lad.Length; k++)
             if (lad[k].y > 0 && abs(lad[k].x - cx) < OilReach && !(lordMode && towerUp && k == TowerLad) && crng.NextFloat() < .35f) { Topple(k, false); ladBurnt++; }
@@ -75,10 +82,27 @@ public partial class BattleSim
         return true;
     }
 
+    // ---- gate 3: the oil still burns where it fell; whoever stands in it is scorched (the dead lying in it: FantasyStep) ----
+    void BurnPools(float dt)
+    {
+        int k0 = kills[0];
+        foreach (var p in pours)
+        {
+            float age = time - p.t; if (age < 1f || age > OilBurn) continue;   // the splash itself already hurt them
+            for (int i = 0; i < N; i++)
+            {
+                var a = u[i]; if (a.team != 0 || a.state != 0 || a.onWall != 0 || W.Flies(a.typ) || !InPool(p.at.x, a.pos)) continue;
+                float d = OilPoolDps * dt * (1 - W.S(a.typ).armor * .4f); Kill(i, d); poolDmg += d;
+            }
+        }
+        oilKills += kills[0] - k0;
+    }
+
     // ---- ballista: one bolt, engines first ----
     bool Shoot(int s, Squad q)
     {
         float2 c = q.centroid; float r = BoltRange;
+        if (lordMode && Fantasy && BoltTroll(c, r, true)) return true;   // gate 3: a troll at the wall comes before the engines
         int crewSq = -1; float bd = r;
         if (lordMode && towerCrew >= 0 && !towerUp && sq[towerCrew].alive > 0) { float d = distance(sq[towerCrew].centroid, c); if (d < bd) { bd = d; crewSq = towerCrew; } }
         if (crewSq < 0)
@@ -97,12 +121,7 @@ public partial class BattleSim
             boltKills += kills[0] - k0; boltsShot++; bolts.Add(new Bolt { from = from, to = hit, t0 = time });
             return true;
         }
-        if (Fantasy)
-        {   // gate 3: a troll in reach is the first mark (a bolt is the one thing that hurts it)
-            int bt = -1; float bdd = r;
-            for (int i = 0; i < N; i++) { var a = u[i]; if (a.team != 0 || a.state != 0 || !W.Big(a.typ)) continue; float dd = distance(a.pos.xz, c); if (dd < bdd) { bdd = dd; bt = i; } }
-            if (bt >= 0) { Kill(bt, 320f); boltsShot++; bolts.Add(new Bolt { from = from, to = u[bt].pos + float3(0, 2.2f, 0), t0 = time }); return true; }
-        }
+        if (Fantasy && BoltTroll(c, r, false)) return true;   // gate 3: then any troll in reach
         for (int w = 0; w < 3 && lordMode; w++)
         {   // the champion, if he is in reach
             int ci = champU[w]; if (ci < 0 || u[ci].state != 0 || waveT[u[ci].squad] > time) continue;
@@ -130,6 +149,31 @@ public partial class BattleSim
             }
             boltKills += kills[0] - k0; boltsShot++; bolts.Add(new Bolt { from = from, to = t.pos + float3(dir.x * 5f, 1f, dir.y * 5f), t0 = time });
         }
+        return true;
+    }
+
+    // gate 3: a bolt is the one thing that really hurts a troll; it staggers him, and while he reels he does not beat the wall
+    public const float BoltTrollDmg = 420f, TrollStagger = 2.5f;
+    public int trollStuns; public float boltTrollDmg;
+    float[] trollStun;
+    public bool TrollReels(int i) => trollStun != null && i < trollStun.Length && time < trollStun[i];
+    bool BoltTroll(float2 c, float r, bool atWallOnly)
+    {
+        int bt = -1; float bdd = r;
+        for (int i = 0; i < N; i++)
+        {
+            var a = u[i]; if (a.team != 0 || a.state != 0 || !W.Big(a.typ) || (atWallOnly && a.pos.z < W.WallZ - 60f)) continue;
+            float dd = distance(a.pos.xz, c) + (TrollReels(i) ? 30f : 0f);   // one still reeling can wait for the next bolt
+            if (dd < bdd) { bdd = dd; bt = i; }
+        }
+        if (bt < 0) return false;
+        if (trollStun == null) trollStun = new float[N];
+        float hp0 = u[bt].hp; int k0 = kills[0];
+        Kill(bt, BoltTrollDmg); boltTrollDmg += hp0 - max(0, u[bt].hp);
+        trollStun[bt] = time + (u[bt].typ == (byte)Tp.TrollChief ? TrollStagger * .5f : TrollStagger); trollStuns++;
+        boltKills += kills[0] - k0; boltsShot++;
+        float3 from = float3(c.x, W.WallTop + 1.4f, W.WallZ - .5f);
+        bolts.Add(new Bolt { from = from, to = u[bt].pos + float3(0, 2.2f, 0), t0 = time });
         return true;
     }
 

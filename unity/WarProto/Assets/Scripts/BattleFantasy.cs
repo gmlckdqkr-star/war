@@ -6,8 +6,8 @@ using static Unity.Mathematics.math;
 // Gate 3: the enemy from beyond the hills. The lord's castle and men stay low-fantasy and real; what comes is not:
 //  ORCS      fast, many, slow to break           -> a braced spear wall (x1.35), boiling oil
 //  GOBLINS   tunnel under the west wall; bombers run at the wall foot and blow a hole -> the lord rides them down outside
-//  TROLLS    1,500 HP, smash the gate or a wall column with their fists -> ballista bolts (first mark), crossbows, the lord's duel
-//  SKELETONS never rout; every one that falls gets up again once after 8 s unless oil burnt it -> oil, horse, kill them fast
+//  TROLLS    2,500 HP, smash the gate or a wall column with their fists -> ballista bolts (first mark; a bolt staggers him 2.5 s), crossbows, the lord's duel
+//  SKELETONS never rout; every one that falls gets up again once after 8 s unless it lies in burning oil (8 s) -> oil, horse, kill them fast
 //  HARPIES   fly over the wall into the courtyard and go for the keep -> bowmen posted in the yard (the wall walk faces out)
 //  BOSSES    wave 5 the troll chief (their champion: the duel), wave 10 the dragon (breathes fire on the wall every 9 s;
 //            a timber palisade burns three times faster, stone towers shelter the men by them; only bolts and bows reach it)
@@ -24,6 +24,10 @@ public partial class BattleSim
     // trolls, goblins, the dead
     public float trollGateDmg, trollWallDmg, bombDmg; public int bombs, risen, burnt;
     readonly HashSet<int> skelDone = new HashSet<int>();
+    bool RisesAgain(int i) { var a = u[i]; return a.typ == (byte)Tp.Skeleton && a.state == 2 && a.deadT >= 0 && a.deadT < 8f && !skelDone.Contains(i); }
+    // where the dead lay when they rose or burnt: 0 out in the field, 1 the wall foot (oil reaches), 2 on the wall walk, 3 inside
+    public readonly int[] skelLay = new int[4];
+    public float harpyClearT = -1f;   // when the last harpy of the wave fell (-1: none came, or some still fly)
     // the dragon
     public int dragonU = -1; public float dragonHp, dragonMax, dragonArriveT = 60f, breathT, landUntil; public int breaths, dragonBurnt;
     public bool dragonDown; public float2 breathAt; public float breathAtT = -99f; float dragonAng;
@@ -150,7 +154,7 @@ public partial class BattleSim
         {
             var a = u[i]; if (a.team != 0 || a.state != 0) continue;
             byte t = a.typ;
-            if (W.Big(t) && a.pos.z > W.WallZ - 5f && a.pos.z < W.WallZ)
+            if (W.Big(t) && a.pos.z > W.WallZ - 5f && a.pos.z < W.WallZ && !TrollReels(i))
             {
                 float dps = t == (byte)Tp.TrollChief ? 150f : 85f;
                 if (abs(a.pos.x - W.GateX) < W.GateHW + 1.5f) { if (!gateOpen) { gateHp -= dps * dt; trollGateDmg += dps * dt; if (gateHp <= 0) OpenGate(); } }
@@ -164,25 +168,35 @@ public partial class BattleSim
                 for (int j = 0; j < N; j++) { var b = u[j]; if (b.team == 1 && b.state != 2 && distancesq(b.pos.xz, a.pos.xz) < 16f) Kill(j, 45f); }
             }
         }
-        // the dead get up again (once), unless boiling oil caught them
+        // the dead get up again (once), unless they lie in burning oil before they rise (or the dragon's fire caught them)
         for (int i = 0; i < N; i++)
         {
             var a = u[i]; if (a.typ != (byte)Tp.Skeleton || a.state != 2 || a.deadT < 0 || skelDone.Contains(i)) continue;
-            if (a.deadT < .6f)
+            if (a.deadT < 8f)
             {
-                bool fire = false; foreach (var p in pours) if (time - p.t < 3f && distancesq(p.at, a.pos.xz) < 64f) { fire = true; break; }
-                if (DragonFlying && time - breathAtT < 2f && distancesq(breathAt, a.pos.xz) < 100f) fire = true;
-                if (fire) { skelDone.Add(i); burnt++; }
+                bool fire = false; foreach (var p in pours) if (time - p.t < OilBurn && InPool(p.at.x, a.pos)) { fire = true; break; }
+                if (a.deadT < .6f && DragonFlying && time - breathAtT < 2f && distancesq(breathAt, a.pos.xz) < 100f) fire = true;
+                if (fire) { skelDone.Add(i); burnt++; skelLay[LayZone(a)]++; }
                 continue;
             }
-            if (a.deadT >= 8f && sq[a.squad].order != (byte)Ord.Rout && (lwave == null || waveDoneT[lwave[a.squad]] < 0))
+            if (sq[a.squad].order != (byte)Ord.Rout && (lwave == null || waveDoneT[lwave[a.squad]] < 0))
             {
-                skelDone.Add(i); risen++;
+                skelDone.Add(i); risen++; skelLay[LayZone(a)]++;
                 a.state = 0; a.hp = W.S(a.typ).hp * .6f; a.deadT = 0; u[i] = a; kills[0] = max(0, kills[0] - 1);
             }
         }
+        // the harpies: when the last of them fell
+        if (harpyClearT < 0)
+        {
+            bool came = false, flying = false;
+            for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team != 0 || q.typ != (byte)Tp.Harpy) continue; came = true; if (q.alive > 0 && q.order != (byte)Ord.Rout) flying = true; }
+            if (came && !flying) harpyClearT = time;
+        }
         DragonStep(dt);
     }
+
+    static int LayZone(Unit a) => a.onWall != 0 ? 2 : a.pos.z > W.WallZ ? 3 : a.pos.z > W.WallZ - 8f ? 1 : 0;
+    public bool HarpiesAlive() { for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && q.typ == (byte)Tp.Harpy && q.alive > 0 && q.order != (byte)Ord.Rout) return true; } return false; }
 
     void PrepStep(float dt)
     {

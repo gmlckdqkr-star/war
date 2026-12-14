@@ -416,6 +416,12 @@ public partial class BattleSim
             var q = sq[s];
             if (q.team != 1 || q.alive == 0 || q.wall != 0 || q.horn != 0 || (s == guardSq && !guardHold) || s == lordSq || follow[s] || q.order == (byte)Ord.Rout) continue;
             float2 hp0 = home[s];
+            if (YardBow(s))
+            {   // gate 3: the yard's bowmen shoot the harpies as they come over the wall; once the last has fallen they go up to the wall walk
+                if (!realmPrep && !HarpiesAlive()) { OrderMove(s, float2(YardUpX, W.WallZ), float2(0, -1), max(10, q.alive / 2), true); yardUp++; continue; }
+                int h = NearestSquad(0, hp0, r => r.typ == (byte)Tp.Harpy && r.alive > 0 && r.order != (byte)Ord.Rout && r.centroid.y > W.WallZ - 25f, W.RangeOf(q.typ));
+                if (h >= 0) { if (q.order != (byte)Ord.Attack || q.target != h) OrderAttack(s, h); continue; }
+            }
             int t = NearestSquad(0, hp0, r => r.cy < 5f && r.alive > 0 && (realmPrep || r.centroid.y > W.WallZ - 2f), realmPrep ? 40f : 32f);   // gate 3: in the preparation a squad sent out fights the raiders there
             if (t >= 0) { if (q.order != (byte)Ord.Attack || q.target != t) OrderAttack(s, t); }
             else if (distance(q.centroid, hp0) > 6f && (q.order != (byte)Ord.Move || distance(q.dest, hp0) > 1f)) OrderMove(s, hp0, float2(0, -1), q.files, false);
@@ -423,6 +429,15 @@ public partial class BattleSim
         // engine crews do not run: the ram's roof and the tower's walls are all the courage they need
         for (int s = 0; s < S; s++) { var q = sq[s]; if (q.team == 0 && q.cls == (byte)Cls.Crew && q.alive > 0 && waveDoneT[lwave[s]] < 0) { q.morale = 100f; if (q.order == (byte)Ord.Rout) { q.order = (byte)Ord.Idle; q.anchor = q.dest = q.centroid; } sq[s] = q; } }
         Tower(.5f); Tunnel(.5f); Severity(); LordWaves();
+    }
+
+    // gate 3: a bow squad the player posted in the yard (for the harpies)
+    const float YardUpX = 46f;   // where it climbs to when the harpies are down: the wall walk east of the gate
+    public int yardUp;
+    bool YardBow(int s)
+    {
+        if (!Fantasy || !W.Shoots(sq[s].typ)) return false;
+        int g = GarrisonIndex(s); return g >= 0 && camp.squads != null && g < camp.squads.Length && camp.squads[g].yard;
     }
 
     void LordLost()

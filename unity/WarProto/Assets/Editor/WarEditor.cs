@@ -462,15 +462,15 @@ public static class WarEditor
         Run("orc horde (wave 2)", "pikemen at the gate", 2, pikes, 2, orcM, false); Run("orc horde (wave 2)", "pikemen at the gate", 2, pikes, 2, orcM, true);
         // trolls: no ballista vs two
         System.Action<CampaignState> ball = c => { c.wallStage = 2; c.squads[7].typ = (byte)Tp.Ballista; c.squads[8].typ = (byte)Tp.Ballista; c.squads[8].cls = 2; };
-        System.Func<BattleSim, string> trM = s => $"trolls down {s.fantasyDead[ix(Tp.Troll)]}, troll dmg to gate/wall {s.trollGateDmg + s.trollWallDmg:0}";
+        System.Func<BattleSim, string> trM = s => $"trolls down {s.fantasyDead[ix(Tp.Troll)]}, troll dmg to gate/wall {s.trollGateDmg + s.trollWallDmg:0}, bolts into trolls {s.trollStuns} ({s.boltTrollDmg:0} HP)";
         Run("trolls (wave 8)", "two ballistae", 8, ball, 2, trM, false); Run("trolls (wave 8)", "two ballistae", 8, ball, 2, trM, true);
         // the dead: no oil vs oil
         System.Action<CampaignState> oil = c => { c.wallStage = 2; c.squads[7].typ = (byte)Tp.Oil; c.squads[8].typ = (byte)Tp.Oil; c.squads[8].cls = 2; };
-        System.Func<BattleSim, string> skM = s => $"rose again {s.risen}, burnt for good {s.burnt}";
+        System.Func<BattleSim, string> skM = s => $"rose again {s.risen}, burnt for good {s.burnt} (oil pours {s.oilPours}, on the dead {s.oilOnDead}, lay field/foot/walk/inside {s.skelLay[0]}/{s.skelLay[1]}/{s.skelLay[2]}/{s.skelLay[3]})";
         Run("the dead (wave 6)", "boiling oil", 6, oil, 2, skM, false); Run("the dead (wave 6)", "boiling oil", 6, oil, 2, skM, true);
         // harpies: no bowmen in the yard vs one squad there
         System.Action<CampaignState> yard = c => { c.squads[7].yard = true; };
-        System.Func<BattleSim, string> hpM = s => $"harpies killed {s.fantasyDead[ix(Tp.Harpy)]}";
+        System.Func<BattleSim, string> hpM = s => $"harpies killed {s.fantasyDead[ix(Tp.Harpy)]}, last fell at {(s.harpyClearT < 0 ? "never" : s.harpyClearT.ToString("0") + "s")}{(s.yardUp > 0 ? ", yard bowmen back on the wall" : "")}";
         Run("harpies (wave 9)", "bowmen in the yard", 9, yard, 2, hpM, false); Run("harpies (wave 9)", "bowmen in the yard", 9, yard, 2, hpM, true);
         // goblin bombers: the lord stays in vs rides out (lord idle vs roaming)
         System.Func<BattleSim, string> gbM = s => $"bombs at the wall {s.bombs}, wall HP blown {s.bombDmg:0}";
