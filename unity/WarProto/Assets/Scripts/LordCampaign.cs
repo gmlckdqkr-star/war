@@ -49,7 +49,7 @@ public static class LordCampaign
     {
         switch ((Site)k)
         {
-            case Site.Wall: return s.wallStage == 0 ? "STONE WALL: wall HP x2.2, gate HP x1.7" : s.wallStage == 1 ? "OUTER WALL: a low curtain 14 m out; climbers crawl over it under your arrows" : "stone wall with outer wall (max)";
+            case Site.Wall: return s.wallStage == 0 ? "STONE WALL: wall HP x3.3, gate HP x2" : s.wallStage == 1 ? "OUTER WALL: a low curtain 14 m out; climbers crawl over it under your arrows" : "stone wall with outer wall (max)";
             case Site.TowerGate: case Site.TowerEast: case Site.TowerWest: return s.tower[k - 1] ? "built: 25 archers on it" : "TOWER: 25 more archers, the wall there cannot be breached";
             case Site.Gate: return s.gateLvl >= 2 ? "gate at max" : $"IRON-BOUND GATE Lv{s.gateLvl + 1}: gate HP +50 %";
             case Site.Barracks: return s.barracks > 0 ? "built: 25 recruits free each day, recruits cost 1 gold" : "BARRACKS: 25 free recruits each day, recruiting costs half";

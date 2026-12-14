@@ -1,0 +1,38 @@
+# Gate 2 (lord banner) bot check  seeds=10  battle=300s
+defender wins: no input 0/10, stays at the gate 1/10, rides to the worst threat 10/10
+of those, all three waves broken before dawn: no input 0, stays at the gate 0, rides to the worst threat 8
+unattended (no input): gate broke at avg -1s (ram starts at 4 s), east broke at avg 68s (ladders start ~10 s); tunnel opens at 210s by design
+two or more threats past half way after 2:00: avg 49 s per battle
+
+| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | waves broken at (s) | enemies left | sword cuts | charges hit/knocked/killed | champions down (by lord) | war cries/banners | horn | attackers | defenders | max in keep | gate hp |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | no input | **LORD FELL** | 263 | 0% | - | 68s | 210s | 54s | 212/-/- | 492 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 540/1104 | 3/276 | 20 | 50% |
+| 2 | no input | **KEEP FELL** | 271 | 70% | - | 68s | 210s | 61s | 212/-/- | 438 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 498/1104 | 1/276 | 37 | 50% |
+| 3 | no input | **LORD FELL** | 295 | 0% | - | 68s | 210s | 85s | 213/-/- | 423 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 454/1104 | 11/276 | 13 | 50% |
+| 4 | no input | **LORD FELL** | 277 | 0% | - | 68s | 210s | 68s | 209/-/- | 446 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 486/1104 | 4/276 | 21 | 50% |
+| 5 | no input | **LORD FELL** | 285 | 0% | - | 67s | 210s | 75s | 215/-/- | 446 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 493/1104 | 0/276 | 41 | 50% |
+| 6 | no input | **LORD FELL** | 299 | 0% | - | 68s | 210s | 89s | 210/-/- | 444 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 473/1104 | 2/276 | 19 | 45% |
+| 7 | no input | **LORD FELL** | 275 | 0% | - | 68s | 210s | 65s | 211/-/- | 458 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 507/1104 | 2/276 | 23 | 50% |
+| 8 | no input | **LORD FELL** | 277 | 0% | - | 68s | 210s | 67s | 203/-/- | 452 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 491/1104 | 0/276 | 23 | 50% |
+| 9 | no input | **LORD FELL** | 272 | 0% | - | 69s | 210s | 62s | 208/-/- | 434 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 513/1104 | 1/276 | 27 | 50% |
+| 10 | no input | **LORD FELL** | 272 | 0% | - | 68s | 210s | 63s | 209/-/- | 437 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 516/1104 | 0/276 | 18 | 50% |
+| 1 | stays at the gate | **KEEP FELL** | 278 | 99% | - | 68s | 210s | 68s | 201/-/- | 445 | 12 | 2/28/14 | 1 (0) | 0/0 | - | 451/1104 | 18/276 | 23 | 75% |
+| 2 | stays at the gate | **KEEP FELL** | 278 | 100% | - | 69s | 210s | 68s | 205/-/- | 449 | 11 | 2/31/14 | 1 (0) | 0/0 | - | 451/1104 | 8/276 | 21 | 75% |
+| 3 | stays at the gate | **KEEP FELL** | 283 | 97% | - | 69s | 210s | 73s | 213/-/- | 437 | 0 | 0/0/0 | 1 (0) | 0/0 | - | 443/1104 | 14/276 | 29 | 70% |
+| 4 | stays at the gate | **KEEP FELL** | 278 | 100% | - | 68s | 210s | 69s | 205/-/- | 435 | 14 | 2/42/24 | 1 (0) | 0/0 | - | 440/1104 | 12/276 | 26 | 75% |
+| 5 | stays at the gate | **KEEP FELL** | 278 | 99% | - | 68s | 210s | 68s | 205/-/- | 444 | 8 | 4/50/25 | 1 (0) | 0/0 | - | 454/1104 | 11/276 | 23 | 75% |
+| 6 | stays at the gate | **KEEP FELL** | 263 | 100% | - | 68s | 210s | 53s | 212/-/- | 475 | 11 | 2/53/18 | 1 (0) | 0/0 | - | 495/1104 | 11/276 | 22 | 70% |
+| 7 | stays at the gate | **KEEP FELL** | 265 | 97% | - | 68s | 210s | 55s | 217/-/- | 472 | 17 | 4/55/22 | 1 (0) | 0/0 | - | 488/1104 | 12/276 | 28 | 75% |
+| 8 | stays at the gate | **KEEP FELL** | 280 | 100% | - | 68s | 210s | 70s | 208/-/- | 430 | 11 | 4/63/32 | 1 (0) | 0/0 | - | 430/1104 | 7/276 | 25 | 70% |
+| 9 | stays at the gate | HELD (dawn) | 300 | 76% | - | 69s | 210s | 90s | 200/-/- | 375 | 18 | 5/109/30 | 1 (0) | 0/0 | - | 427/1104 | 2/276 | 40 | 75% |
+| 10 | stays at the gate | **KEEP FELL** | 268 | 100% | - | 68s | 210s | 58s | 201/-/- | 460 | 10 | 2/26/11 | 1 (0) | 0/0 | - | 470/1104 | 16/276 | 28 | 70% |
+| 1 | rides to the worst threat | HELD (dawn) | 300 | 92% | - | 68s | 210s (collapsed) | 10s | 145/220/- | 193 | 63 | 5/123/51 | 2 (0) | 5/4 | 210s | 229/1104 | 108/396 | 0 | 75% |
+| 2 | rides to the worst threat | HELD (dawn) | 300 | 94% | - | 69s | 210s (collapsed) | 15s | 89/222/- | 201 | 39 | 6/101/33 | 2 (0) | 3/3 | 210s | 218/1104 | 118/396 | 0 | 80% |
+| 3 | rides to the worst threat | VICTORY (waves broken) | 294 | 84% | - | 69s | 210s (collapsed) | 6s | 95/269/294 | 0 | 54 | 7/130/50 | 2 (0) | 3/3 | 258s | 315/1104 | 122/396 | 0 | 70% |
+| 4 | rides to the worst threat | VICTORY (waves broken) | 291 | 82% | - | 68s | 210s (collapsed) | 8s | 85/220/291 | 0 | 41 | 4/76/37 | 2 (0) | 3/3 | 210s | 201/1104 | 131/396 | 0 | 80% |
+| 5 | rides to the worst threat | VICTORY (waves broken) | 291 | 85% | - | 67s | 210s (collapsed) | 17s | 89/221/291 | 0 | 47 | 7/106/41 | 2 (0) | 3/3 | 210s | 204/1104 | 133/396 | 0 | 80% |
+| 6 | rides to the worst threat | VICTORY (waves broken) | 281 | 89% | - | 68s | 210s (collapsed) | 10s | 91/224/281 | 0 | 31 | 2/47/24 | 2 (0) | 2/3 | 216s | 226/1044 | 143/396 | 0 | 70% |
+| 7 | rides to the worst threat | VICTORY (waves broken) | 278 | 90% | - | 68s | 210s (collapsed) | 12s | 86/226/278 | 0 | 26 | 2/49/23 | 2 (0) | 2/3 | 215s | 228/1044 | 140/396 | 0 | 80% |
+| 8 | rides to the worst threat | VICTORY (waves broken) | 299 | 92% | - | 68s | 210s (collapsed) | 6s | 86/223/299 | 0 | 53 | 6/126/57 | 2 (0) | 3/3 | 211s | 198/1104 | 152/396 | 0 | 80% |
+| 9 | rides to the worst threat | VICTORY (waves broken) | 294 | 84% | - | 69s | 210s (collapsed) | 2s | 88/220/294 | 0 | 47 | 6/108/43 | 2 (0) | 4/3 | 210s | 236/1104 | 137/396 | 0 | 80% |
+| 10 | rides to the worst threat | VICTORY (waves broken) | 299 | 91% | - | 68s | 210s (collapsed) | 19s | 89/229/299 | 0 | 57 | 4/115/56 | 2 (0) | 3/3 | 218s | 217/1104 | 110/396 | 0 | 70% |

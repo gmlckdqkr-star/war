@@ -30,7 +30,7 @@ public partial class BattleView
         while (b1.outcome == 0 && b1.time < 330f) { b1.LordBot(2); b1.Step(.05f); }
         LordCampaign.AfterNight(c, b1); b1.Dispose();
         LordCampaignOpen(c, false);
-        tacPivot = float3(0, 0, 192); tacDist = 215f;
+        tacPivot = tacPv = float3(0, 0, 192); tacDist = tacDv = 215f;
         Time.captureFramerate = 30;
         if (recDir != "") { Directory.CreateDirectory(recDir); StartCoroutine(Capture()); }
         // ---- A: the day ----
@@ -43,12 +43,14 @@ public partial class BattleView
         {
             int k = (int)site;
             if (LordCampaign.Cost(camp, k) < 0 || LordCampaign.Cost(camp, k) > camp.gold) continue;
+            if (site == LordCampaign.Site.Wall) { tacPivot = float3(-30f, 0, 186f); tacDist = 70f; yield return Wait(2.2f); }   // close on the palisade
             yield return Wait(.2f);
             var sr = siteR[k]; if (sr.width <= 0) continue;
             yield return Finger(sr.center); DayPress(sr.center);
             yield return Wait(.8f);
             yield return Finger(SiteBuildR.center); DayPress(SiteBuildR.center);
-            yield return Wait(1.6f);
+            yield return Wait(site == LordCampaign.Site.Wall ? 2.4f : 1.6f);
+            if (site == LordCampaign.Site.Wall) { daySite = -1; tacPivot = float3(20f, 0, 192f); tacDist = 200f; yield return Wait(1.4f); }
         }
         daySite = -1;
         RefreshCards();
@@ -64,7 +66,7 @@ public partial class BattleView
         yield return Wait(.4f);
         // ---- B: the night, from above at a quarter speed ----
         day = false; Rebegin(camp); CastleDress(false);
-        TacToggle(true); tacK = 1f; tacPivot = float3(W.GateX - 10f, 0, 200f); tacDist = 150f;
+        TacToggle(true); tacK = 1f; tacPivot = tacPv = float3(W.GateX - 10f, 0, 200f); tacDist = tacDv = 150f;
         RefreshCards();
         yield return Wait(.8f);
         if (cards.Count > 2)

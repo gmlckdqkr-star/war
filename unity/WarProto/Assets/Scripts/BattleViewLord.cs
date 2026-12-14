@@ -586,7 +586,7 @@ public partial class BattleView
         TacGui(); GeneralGui();
         // demo finger
         if (Time.time - demoFingerT < .6f) { Disc(demoFinger, 26 * U, new Color(1, 1, 1, .55f)); Disc(demoFinger, 16 * U, new Color(1, 1, 1, .8f)); }
-        if (sim.time < 8f && lordBot < 0)
+        if (sim.time < 8f && lordBot < 0 && tacK < .5f)
             GUI.Label(new Rect(0, H0 * .30f, W0, 80 * U), "LEFT thumb holds the reins: up rides on, sideways turns\nRIGHT thumb glances around\nCHARGE into them — ride to the RED markers", stBig2);
         if (sim.outcome != 0)
         {

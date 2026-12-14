@@ -15,11 +15,11 @@ using Q = Unity.Mathematics.quaternion;
 public partial class BattleView
 {
     bool tac; float tacK;                         // tactical view on; 0..1 blend of the camera
-    float3 tacPivot = float3(10, 0, 168); float tacDist = 250f;
+    float3 tacPivot = float3(10, 0, 168), tacPv = float3(10, 0, 168); float tacDist = 250f, tacDv = 250f;
     readonly List<int> tsel = new List<int>();
     readonly List<float2> tpath = new List<float2>();
     int tId = -99; Vector2 tDown, tNow; bool tMoved, tBox; float2 tGround0;
-    int t2a = -99, t2b = -99; float pinch0, pinchNow; Vector2 mid0; float3 pivot0; bool pinching;
+    int t2a = -99, t2b = -99; float pinch0, pinchNow, tacDist0; Vector2 mid0; float3 pivot0; bool pinching;
     float widthMul = 1f, widthShow = -10f;
     const float TacSlow = .25f;
 
@@ -28,7 +28,11 @@ public partial class BattleView
     Rect TacBtnR(int k, int n) { float gap = 6 * Ui, w = (Screen.width - 12 * Ui - gap * (n - 1)) / n; return new Rect(6 * Ui + k * (w + gap), CardsTop - TacBtnH - 8 * Ui, w, TacBtnH); }
     static readonly string[] TacBtn = { "HOLD\n<size=10>stand here</size>", "CHARGE\n<size=10>nearest foe</size>", "FOLLOW\n<size=10>the lord</size>", "WIDER", "DEEPER", "CLEAR" };
 
-    void TacToggle(bool on) { tac = on; tsel.Clear(); tpath.Clear(); tId = t2a = t2b = -99; if (on && sim != null && sim.lordU >= 0) tacPivot = float3(clamp(sim.LordPos.x, -120f, 140f), 0, 168f); }
+    void TacToggle(bool on)
+    {
+        tac = on; tsel.Clear(); tpath.Clear(); tId = t2a = t2b = -99;
+        if (on && sim != null && sim.lordU >= 0) { tacPivot = float3(clamp(sim.LordPos.x, -120f, 140f), 0, 168f); if (tacK < .05f) { tacPv = tacPivot; tacDv = tacDist; } }
+    }
 
     // ---- camera: blended from wherever the lord's camera is ----
     void TacBlend()
@@ -37,9 +41,10 @@ public partial class BattleView
         tacK = Mathf.MoveTowards(tacK, tac ? 1f : 0f, dt / .7f);
         if (tacK <= 0.0001f) return;
         float k = tacK * tacK * (3f - 2f * tacK);
+        float sm = 1f - Mathf.Exp(-dt * 4f); tacPv = lerp(tacPv, tacPivot, sm); tacDv = lerp(tacDv, tacDist, sm);   // pans and zooms ease in
         float pr = radians(56f);
-        Vector3 piv = new Vector3(tacPivot.x, 0, tacPivot.z);
-        Vector3 tp = piv + new Vector3(0, sin(pr), -cos(pr)) * tacDist;
+        Vector3 piv = new Vector3(tacPv.x, 0, tacPv.z);
+        Vector3 tp = piv + new Vector3(0, sin(pr), -cos(pr)) * tacDv;
         Quaternion tr = Quaternion.LookRotation(piv - tp);
         cam.transform.SetPositionAndRotation(Vector3.Lerp(cam.transform.position, tp, k), Quaternion.Slerp(cam.transform.rotation, tr, k));
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 50f, k);
@@ -197,10 +202,10 @@ public partial class BattleView
         {   // two fingers: pinch the picked squads' width, or zoom and pan
             var a = ts[0]; var b = ts[1];
             Vector2 pa = G(a.screenPosition), pb = G(b.screenPosition); float d = (pa - pb).magnitude; Vector2 mid = (pa + pb) * .5f;
-            if (!pinching || a.touchId != t2a || b.touchId != t2b) { pinching = true; t2a = a.touchId; t2b = b.touchId; pinch0 = d; mid0 = mid; pivot0 = tacPivot; tId = -99; tpath.Clear(); }
+            if (!pinching || a.touchId != t2a || b.touchId != t2b) { pinching = true; t2a = a.touchId; t2b = b.touchId; pinch0 = d; mid0 = mid; pivot0 = tacPivot; tacDist0 = tacDist; tId = -99; tpath.Clear(); }
             pinchNow = d;
             if (tsel.Count > 0) { widthShow = Time.time; }
-            else { tacDist = clamp(tacDist * (1f + (pinch0 - d) / max(1f, pinch0) * .05f), 90f, 330f); var dm = (mid - mid0) * tacDist / (Screen.height * .9f); tacPivot = pivot0 + float3(-dm.x, 0, dm.y); }
+            else { tacDist = clamp(tacDist0 * pinch0 / max(1f, d), 90f, 330f); var dm = (mid - mid0) * tacDist / (Screen.height * .9f); tacPivot = pivot0 + float3(-dm.x, 0, dm.y); }
             return;
         }
         if (pinching)
@@ -273,7 +278,7 @@ public partial class BattleView
         float U = Ui;
         if (!day) Fill(TacR, tac ? new Color(.85f, .65f, .15f, .9f) : new Color(0, 0, 0, .55f));
         if (!day) GUI.Label(TacR, tac ? "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">back to the lord</size>" : "<b>TACTIC</b>\n<size=" + (int)(10 * U) + ">view from above</size>", stTag);
-        if (tacK < .5f) return;
+        if (tacK < .5f || (day && dayStage != 2)) return;
         // squad tags
         foreach (int s in cards)
         {
@@ -296,6 +301,8 @@ public partial class BattleView
         string hint = day ? "DAY — tap squads (or drag a box), tap the ground to set them there. Tap a site to build."
             : tsel.Count == 0 ? "TACTIC — time runs at a quarter. Tap a squad or drag a box round them"
             : "tap the ground to send them · drag a line to walk it · pinch for a wider line";
-        GUI.Label(new Rect(0, Screen.height * .155f, Screen.width, 24 * U), $"<size={(int)(11 * U)}>{hint}</size>", stBig2);
+        float hy = CardsTop - (tsel.Count > 0 ? TacBtnH + 8 * U : 0) - 30 * U;
+        Fill(new Rect(0, hy, Screen.width, 24 * U), new Color(0, 0, 0, .35f));
+        GUI.Label(new Rect(0, hy, Screen.width, 24 * U), $"<size={(int)(11 * U)}>{hint}</size>", stBig2);
     }
 }
