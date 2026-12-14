@@ -686,10 +686,10 @@ public partial class BattleView : MonoBehaviour
 
     void Styles()
     {
-        Loc.Ko = Arg("-warLang", "ko") != "en";
+        Loc.Ko = Arg("-warLang", PlayerPrefs.GetString("lang", "ko")) != "en";   // Korean by default; English is picked on the day screen (saved)
         if (uiFont == null) uiFont = Resources.Load<Font>("Fonts/NotoSansKR-UI");
         st = new GUIStyle(GUI.skin.label) { fontSize = (int)(13 * Ui), richText = true, wordWrap = true }; st.normal.textColor = Color.white;
-        if (uiFont != null && Loc.Ko) st.font = uiFont;
+        if (uiFont != null) st.font = uiFont;   // its Latin letters serve the English too
         stBig = new GUIStyle(st) { fontSize = (int)(26 * Ui), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         stBtn = new GUIStyle(st) { alignment = TextAnchor.UpperCenter, fontSize = (int)(12 * Ui) };
         stTag = new GUIStyle(st) { alignment = TextAnchor.MiddleCenter, fontSize = (int)(10 * Ui) };

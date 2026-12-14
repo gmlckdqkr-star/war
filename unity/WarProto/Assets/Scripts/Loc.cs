@@ -111,6 +111,7 @@ public static class Loc
         { "BOX SELECT: drag over your squads", "묶어서 선택: 아군 분대 위로 끌기" },
         { "BREACHED", "돌파됨" },
         { "RAM", "충차" },
+        { "Korean", "한국어" },
         { "COLLAPSED", "붕괴" },
         { "TUNNEL OPEN", "땅굴 개통" },
         { "DIGGING", "굴착 중" },

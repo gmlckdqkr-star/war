@@ -739,11 +739,63 @@ def dragon():
     return m
 
 
+# ---------------- gate 3: the works outside the walls (raiders come for these) ----------------
+def farm():
+    m = Mesh("Farm")   # a cottage, a barn roof and striped crop fields, 18 x 14 m
+    for k in range(6):
+        m.box((-4 + k * 2.2, .08, 3), (1.8, .16, 8), (.75, .62, .22) if k % 2 == 0 else (.5, .58, .2))   # wheat and green rows
+    m.box((5.5, 1.4, -4), (5, 2.8, 4), (.82, .76, .62))
+    v = [(2.7, 2.8, -6.3), (8.3, 2.8, -6.3), (8.3, 4.6, -4), (2.7, 4.6, -4), (2.7, 2.8, -1.7), (8.3, 2.8, -1.7)]
+    m.poly(v, [(0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2)], (.78, .66, .38))
+    m.box((5.5, 1.0, -6.05), (1.0, 2.0, .1), DWOOD)
+    for x in (-8, 8):
+        m.box((x, .5, 0), (.12, 1.0, 14), DWOOD)   # fences
+    m.box((-6, .9, -5), (1.2, 1.8, 1.2), (.95, .85, .4))   # haystack
+    return m
+
+def lumber():
+    m = Mesh("Lumber")   # a sawpit shed, stacked logs, stumps
+    m.box((0, .15, 0), (12, .3, 9), (.45, .36, .24))
+    for k in range(4):
+        for j in range(3 - k // 2):
+            m.cyl((-5, .35 + k * .6, -2 + j * .65 + k * .3), (1, .35 + k * .6, -2 + j * .65 + k * .3), .3, .3, 6, WOOD)
+    for x in (2.5, 5.5):
+        for z in (1, 4): m.box((x, 1.5, z), (.25, 3.0, .25), DWOOD)
+    m.poly([(2.0, 3.0, .5), (6.0, 3.0, .5), (6.0, 3.6, 2.5), (2.0, 3.6, 2.5), (2.0, 3.0, 4.5), (6.0, 3.0, 4.5)], [(0, 1, 2, 3), (3, 2, 5, 4)], (.55, .42, .26))
+    m.box((4, .9, 2.5), (3.0, .2, .8), WOOD)   # the saw bench
+    for p in ((-4, 4), (-1, 3.5), (-3, -4.2)): m.cyl((p[0], 0, p[1]), (p[0], .5, p[1]), .4, .38, 7, WOOD)
+    m.box((-1, 1.4, 4.2), (.08, 1.6, .08), DWOOD); m.box((-1, 2.1, 4.35), (.6, .25, .05), IRON)   # an axe in a stump
+    return m
+
+def quarry():
+    m = Mesh("Quarry")   # a cut rock face, cut blocks, a timber crane
+    for k, (x, z, s) in enumerate(((-3, 2, 3.2), (1, 3, 2.6), (4, 1.5, 2.2), (-1, 4.5, 2.8))):
+        m.sphere((x, s * .45, z), s, (.62, .6, .56), seg=7, rings=4, scale=(1, .7, .8), jitter=.15, seed=k)
+    for p in ((-4, -2), (-2.6, -2.4), (-3.3, -1.0), (2, -3), (3.2, -2.2)): m.box((p[0], .45, p[1]), (1.1, .9, .8), (.78, .76, .7))
+    m.cyl((5, 0, -1), (5, 5.5, -1), .18, .16, 5, DWOOD)
+    m.cyl((5, 5.2, -1), (1.5, 4.2, -1), .12, .1, 5, DWOOD)
+    m.cyl((1.6, 4.2, -1), (1.6, 1.6, -1), .02, .02, 3, (.3, .25, .2))
+    m.box((1.6, 1.3, -1), (1.0, .6, .8), (.78, .76, .7))
+    return m
+
+def mine():
+    m = Mesh("Mine")   # a timber-framed adit in a hillock, a cart on rails, a gold-flecked spoil heap
+    m.sphere((0, 0, 3), 6, (.46, .42, .36), seg=8, rings=4, scale=(1.2, .6, .9), jitter=.1, seed=5)
+    m.box((0, 1.3, -1.6), (2.6, 2.6, .5), (.08, .06, .05))
+    for x in (-1.4, 1.4): m.box((x, 1.4, -1.9), (.3, 2.8, .3), DWOOD)
+    m.box((0, 2.9, -1.9), (3.4, .35, .35), DWOOD)
+    for x in (-.6, .6): m.box((x, .05, -5), (.1, .1, 7), IRON)   # rails
+    m.box((0, .7, -5.5), (1.4, .8, 1.8), DWOOD); m.box((0, 1.15, -5.5), (1.2, .2, 1.6), GOLD)
+    m.sphere((4, .5, -4), 1.6, (.5, .45, .36), scale=(1, .5, 1), seed=6)
+    for p in ((3.6, -4.4), (4.5, -3.5), (4.1, -3.9)): m.box((p[0], 1.0, p[1]), (.3, .3, .3), GOLD)
+    return m
+
+
 BUILDERS = [spearman, swordsman, archer, knight, ladder_carrier, commander, crew, lord,
             ram, catapult, siege_tower, tower, gatehouse, keep, pine, oak, rock, tent, tent_round,
             champion, palisade_block, palisade_top, outer_wall, outer_post, barracks, smithy, infirmary, build_stake,
             militia, hunter, crossbowman, pikeman, longbowman, heavy_horse, oil_crew, engineer, ballista_crew, ballista, heavy_foot,
-            orc, goblin, troll, troll_chief, skeleton, harpy, dragon]
+            orc, goblin, troll, troll_chief, skeleton, harpy, dragon, farm, lumber, quarry, mine]
 
 for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
 objs = [b().finish() for b in BUILDERS]

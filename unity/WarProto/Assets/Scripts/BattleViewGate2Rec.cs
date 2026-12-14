@@ -162,12 +162,13 @@ public partial class BattleView
         yield return Wait(.8f);
         yield return Finger(DayBtnR(3).center);
         yield return Wait(.3f);
-        // ---- the night: fast-forward (not recorded) until the oil is poured at the gate ----
+        // ---- the night: fast-forward (not recorded) until the oil is poured, then look there ----
         day = false; Rebegin(camp); CastleDress(false);
         TacToggle(true); tacK = 1f; tacNoSlow = true; lordBot = 2;
         recPause = true;
         while (sim.outcome == 0 && sim.time < 200f && sim.oilPours == 0) { for (int k = 0; k < 20; k++) { sim.LordBot(2); sim.Step(.05f); } yield return null; }
-        tacPivot = tacPv = float3(W.GateX, 0, W.WallZ - 6f); tacDist = tacDv = 62f;
+        float2 pourAt = sim.pours.Count > 0 ? sim.pours[sim.pours.Count - 1].at : float2(W.GateX, W.WallZ - 3.5f);   // the oil crew stands over the east ladders
+        tacPivot = tacPv = float3(pourAt.x, 0, pourAt.y - 4f); tacDist = tacDv = 58f;
         yield return null; recPause = false;
         yield return Wait(6f);
         // ---- the ballista at the siege tower ----

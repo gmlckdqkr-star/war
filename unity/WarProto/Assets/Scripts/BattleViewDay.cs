@@ -159,8 +159,11 @@ public partial class BattleView
     }
     Rect DisbandR { get { var p = FormPanel; return new Rect(p.x + 8 * Ui, p.yMax - FormRowH - 8 * Ui, p.width - 16 * Ui, FormRowH); } }
 
+    Rect LangR => new Rect(Screen.width - 74 * Ui, 4 * Ui, 68 * Ui, 22 * Ui);
+    void LangToggle() { PlayerPrefs.SetString("lang", Loc.Ko ? "en" : "ko"); PlayerPrefs.Save(); st = null; }   // Styles() runs again next frame
     bool DayPress(Vector2 gp)
     {
+        if (LangR.Contains(gp)) { LangToggle(); return true; }
         if (dayStage == 0) { if (DayCenterBtn.Contains(gp)) dayStage = camp.Over ? 3 : camp.offer.Length > 0 ? 1 : 2; return true; }
         if (dayStage == 1) { for (int k = 0; k < camp.offer.Length; k++) if (PerkR(k).Contains(gp)) { LordCampaign.Take(camp, camp.offer[k]); dayStage = 2; SaveLord(camp); } return true; }
         if (dayStage == 3)
@@ -207,6 +210,7 @@ public partial class BattleView
         Fill(new Rect(0, 0, W0, 54 * U), new Color(.05f, .04f, .02f, .7f));
         string head = dayStage == 3 ? "THE CHRONICLE ENDS" : $"DAY — before night {c.battle} of {LordCampaign.Nights}";
         Lb(new Rect(0, 2, W0, 28 * U), $"<b>{head}</b>", stBig2);
+        Fill(LangR, new Color(.2f, .2f, .25f, .9f)); GUI.Label(LangR, Loc.Ko ? "English" : "한국어", stTag);   // the other language, in its own words (not through Loc)
         Lb(new Rect(0, 28 * U, W0, 24 * U), $"<size={(int)(12 * U)}><color=#ffd34a>GOLD {c.gold}</color>    walls: {new[] { "timber palisade", "stone", "stone + outer wall" }[c.wallStage]}    enemy x{LordCampaign.NightScale(c.battle):0.00}    perks {c.perks.Count}</size>", stBig2);
         if (dayStage == 0)
         {
