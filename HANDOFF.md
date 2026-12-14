@@ -69,9 +69,18 @@
 | `war\unity\WarProto\Library` | 약 6.4 GB | **예.** Unity 캐시. 다시 열면 재생성(오래 걸림). 이 PC에서 더 개발하지 않으면 지우세요 |
 | `war\unity\WarProto\Temp`, `Logs`, `Build`, `obj` | 작음 | 예(현재 없음) |
 | `war\node_modules` (있다면) | — | 예. `npm install`로 재생성 |
-| `war` 전체 | — | 모든 커밋이 깃허브에 푸시된 뒤라면 예. 다른 PC는 클론해서 이어감 |
+| `war` 전체 | 약 0.3 GB(+Library) | 예. 모든 커밋이 깃허브에 푸시되어 있음(fe86feb 이후 문서 커밋 포함). 다른 PC는 클론해서 이어감 |
+| `C:\Users\USER\AppData\LocalLow\GG\WarProto`, `...\LocalLow\DefaultCompany\WarProto` | 수 KB | 예. 게임 로그·이전 캠페인 저장 파일 |
+| Unity 6000.6.9f1 에디터(`D:\6000.6.9f1`), Blender | 수 GB | 이 PC에서 개발을 안 하면 예(다른 PC에 새로 설치) |
 
-## 7. 복붙용 프롬프트 (새 계정의 Claude에게)
+## 7. 다음에 손볼 곳 (관문 3 검증에서 나온 것)
+
+- 끓는 기름이 언데드를 영구히 태우지 못함(기름은 성벽 발치·사다리에만 부어짐) → 언데드가 죽는 위치에도 닿게.
+- 마당 궁수가 하피 상대로 손해(성벽 화력 감소가 더 큼) → 하피 피해 배율 또는 마당 배치 방식 조정.
+- 트롤 상대 노포 효과가 작음.
+- 자세한 수치: `unity/GATE3.md`, `unity/gate3_*.txt`.
+
+## 8. 복붙용 프롬프트 (새 계정의 Claude에게)
 
 ```
 GitHub 저장소 gmlckdqkr-star/war 의 브랜치 claude/project-thread-4gn47l 에서 이어서 개발해줘.
@@ -83,5 +92,5 @@ GitHub 저장소 gmlckdqkr-star/war 의 브랜치 claude/project-thread-4gn47l �
 - unity/WarProto/Assets/Scripts/Army/ 와 unity/ArmyTests/ 는 건드리지 마.
 - 수치(봇 승률, fps)는 실제로 돌린 결과만 쓰고, 결과 파일을 커밋해.
 - 보고는 한국어로, 결론 먼저.
-다음 할 일: (여기에 새 지시를 적으세요. 예: "관문 4: 2장(새 지형·새 적) + 사운드")
+다음 할 일: HANDOFF.md 7절의 보완점부터, 그다음 (여기에 새 지시를 적으세요. 예: "관문 4: 2장(새 지형·새 적) + 사운드")
 ```
