@@ -73,6 +73,7 @@ public partial class BattleView : MonoBehaviour
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)); dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(15.5f - d))); }
         dot.Apply();
         if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
+        if (demo == "lordfps" && lordMode) { StartCoroutine(LordFps()); return; }
         if (lordMode) { LordStart(); return; }
         if (demo == "" && Arg("-warCampaign", "1") == "1") { OpenCampaign(); return; }   // the game: a campaign, upkeep first
         Begin(null);

@@ -124,3 +124,51 @@ The bots still steer by direction. Only the faster acceleration reaches them.
 - Seed 2, from 1:33: galloping, turning and a charge at the east wall.
 - Then a squad card is tapped, FOLLOW is pressed, and ALL FOLLOW is pressed. The touches show as white dots.
 - The roaming bot drives the horse, and its stick is drawn from its turn and speed.
+
+---
+
+# Gate 1c — fixes after comparing with the benchmark games
+
+Spec: `specs/GATE1C_BENCHMARK_FIXES.md`. Each row of its comparison table, and what changed:
+
+| row | gate 1b | gate 1c |
+|---|---|---|
+| Default view | first person | **high third-person chase** (8 m behind, 5 m up, 20° down); VIEW switches to first person. In first person the eye steps back and up when the horse's nose is near the wall. |
+| Telling things apart | grey boxes and capsules | **Blender low-poly models** (`blender/make_models.py` → `Assets/Models/WarModels.fbx`, 21 meshes): spearman, swordsman (round shield), archer (bow), knight, ladder carrier, commander, crew, the lord (blue cape, great banner), ram, catapult, siege tower, wall towers, gatehouse, keep, pines, oaks, rocks, tents. Allies wear blue with kettle hats and plumes; enemies wear red with pointed helms. |
+| Threat warning | small rings | **tall column over each threat**, yellow → red with severity (pulses when it is bad), plus a turning ring on the ground. **Orange chevrons along the enemy's way in** for the first 10 s, and 10 s before each later wave. |
+| Hero combat | CHARGE button only | **riding cuts the nearest enemy automatically** (1.3–2.2 cuts a second, faster with speed, white arc). Charge damage, stun and throw distance scale with speed. |
+| Orders | cards + 3 buttons | the same, plus a **class icon on each card** (spear, shield, bow, lance). |
+| Win condition | survive 5 min | **break three waves to win**; dawn (5 min) is the cap. Top bar: WAVE n/3, dawn time, red **ENEMIES LEFT** bar split by wave, and a "WAVE n BROKEN" banner. A wave breaks when its foot soldiers are down to 60 %; its archers and crews run with it. Broken men run back to camp and leave the field. |
+| Feedback | hit-stop, shake, throws | men flash white when hit; **the fallen lie 10 s**, then sink away. |
+| Terrain | flat green | painted grass, **dirt roads** to the gate, the east and west walls and the keep, rock on slopes, ~230 trees, 70 rocks, the enemy's tent camp, oaks in the bailey. |
+
+## How the models are made
+- `blender -b --factory-startup -P blender/make_models.py -- <out.fbx>` builds everything from code. No .blend is kept.
+- Each soldier is one mesh. Vertex colour gives the colour. The uv holds a part id (legs, weapon arm, shield arm, horse legs, ally-only, enemy-only, flag, cape) and a team-tint flag.
+- `War/Model` draws every kind with one instanced call (`Graphics.RenderMeshPrimitives`). The shader swings legs and arms, waves flags and capes, swaps ally and enemy helmets, applies the team colour and adds the hit flash.
+
+## Regression (`gate1c_bottest.txt`, 10 seeds)
+| bot | defender wins (1c) | gate 1b | required |
+|---|---|---|---|
+| no input | 0/10 | 0/10 | always loses |
+| stays at the gate | 0/10 | 0/10 | loses 80 %+ |
+| rides to the worst threat | 10/10 (4 broke all three waves, 6 held to dawn) | 10/10 | wins 80 %+ |
+
+- The roaming bot breaks wave 1 at 90–104 s. Wave 2 or 3 falls before dawn in about 7 of 10 battles.
+- Without the lord, waves 1 and 2 also break eventually (116–214 s), because the garrison grinds them down. The keep or the lord falls anyway.
+
+## Frame rate and triangles (Windows build, RTX 2060 SUPER, `-warDemo lordfps`, 15 s from 1:30)
+| screen | avg fps | worst frame | men alive |
+|---|---|---|---|
+| 540×960 | 369 | 5 ms | 1083 / 1500 |
+| 1080×1920 | 359 | 5 ms | 1079 / 1500 |
+
+- Triangles per soldier: 240–594 (the old capsule plus boxes was about 900). All 1501 instances together submit 604,536 triangles. Trees, rocks and tents add 21,232 more, in one combined mesh.
+- **Phone frame rate is not measured yet.** Install the APK to check the 30 fps target.
+
+## Video
+`media/gate1c_30s.mp4`: third person, 540×960, 30 s, seed 2 from 1:14.
+1. A pass over the castle with the threat columns.
+2. The view drops in behind the lord: gallop along the east wall, cuts, charges.
+3. A squad card is tapped, FOLLOW, then ALL FOLLOW.
+4. Wave 1 breaks and the banner shows.

@@ -351,7 +351,7 @@ public partial class BattleView
             var c = Sev(sv); float pulse = sv > .6f ? .75f + .25f * sin(now * 9f) : 1f;
             float4 col = float4(c.r, c.g, c.b, 1) * pulse; col.w = 1;
             float wdt = .7f + .9f * sv;
-            P(float3(p.x, h + 35f, p.y), Unity.Mathematics.quaternion.identity, float3(wdt, 70f, wdt), col);
+            P(float3(p.x, h + 40f, p.y), Unity.Mathematics.quaternion.identity, float3(wdt, 64f, wdt), col);   // starts 8 m up: never in the way of the fight under it
             P(float3(p.x, h + 70.5f, p.y), Unity.Mathematics.quaternion.RotateY(now), float3(wdt * 3f, 1.2f, wdt * 3f), col);
             for (int j = 0; j < 10; j++)
             {
@@ -597,6 +597,33 @@ public partial class BattleView
         for (int k = 0; k < 3; k++) if (sim.sev[k] > .12f) { var c = Sev(sim.sev[k]); c.a = .5f + .5f * Mathf.Sin(Time.time * 8f); Disc(P(BattleSim.ThreatAt[k]), 7, c); }
         if (!sim.LordDown) { Disc(P(sim.LordPos), 5, new Color(1, .85f, .2f)); Disc(P(sim.LordPos + sim.LordFwd * 10f), 2.5f, new Color(1, .85f, .2f)); }
         if (lordSel >= 0) GUI.Label(new Rect(r.x, r.yMax + 2, r.width, 20 * Ui), "tap the map: hold there", stTag);
+    }
+
+    // ---------------- frame-rate check: -warDemo lordfps (bot rides, uncapped, 15 s measured after 90 s of battle) ----------------
+    IEnumerator LordFps()
+    {
+        Begin(null); lordBot = 2; LordSetup();
+        float ff = float.Parse(Arg("-warFF", "90"), System.Globalization.CultureInfo.InvariantCulture);
+        while (sim.time < ff && sim.outcome == 0) { sim.LordBot(2); sim.Step(.05f); }
+        Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0;
+        float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 2f) yield return null;
+        int frames = 0, aliveSum = 0; float worst = 0; t0 = Time.realtimeSinceStartup; float last = t0;
+        while (Time.realtimeSinceStartup - t0 < 15f)
+        {
+            yield return null; frames++;
+            float now = Time.realtimeSinceStartup; worst = Mathf.Max(worst, now - last); last = now;
+            int alive = 0; for (int i = 0; i < sim.N; i++) if (sim.u[i].state != 2) alive++; aliveSum += alive;
+        }
+        float secs = Time.realtimeSinceStartup - t0;
+        long unitTris = HasArt ? ArtTris() : 0;
+        var lines = new[]
+        {
+            $"lord-mode fps check  screen {Screen.width}x{Screen.height}  battle time {ff:0}-{sim.time:0} s  {SystemInfo.graphicsDeviceName}",
+            $"avg fps {frames / secs:0.0}   worst frame {worst * 1000:0} ms   units alive avg {aliveSum / max(1, frames)} of {sim.N}",
+            $"model instances {artN}  unit+engine triangles submitted {unitTris}  scenery triangles {sceneryTris}",
+        };
+        File.WriteAllLines(outPath, lines);
+        Quit();
     }
 
     // ---------------- recorded demo: gallop, turn, charge, then orders by the cards ----------------
