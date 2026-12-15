@@ -1,0 +1,5 @@
+| feel | turn 90 deg (s) | turn 180 deg (s) | 0 -> squads' pace 4.6 m/s (s) | 0 -> gallop 9 m/s (s) | stop from gallop (s) | stop from 4.6 m/s (s) |
+|---|---|---|---|---|---|---|
+| quick (default) | 0.07 | 0.13 | 0.08 | 0.15 | 0.10 | 0.07 |
+| smooth | 0.13 | 0.27 | 0.18 | 0.35 | 0.25 | 0.13 |
+| old horse (gate 5) | 0.37 | 0.78 | 0.68 | 2.28 | 1.17 | 0.62 |

@@ -337,7 +337,7 @@ public partial class BattleSim
             goal = abs(p.x - W.GateX) < 2.5f && abs(p.y - W.WallZ) < 8f ? far : near;
         }
         float2 dv = goal - p; float dist = length(dv);
-        lordIn = dist > 2f ? dv / dist * (dist > 6f ? 1f : .5f) : 0;
+        lordIn = dist > 2f ? dv / dist * (dist > 6f || best >= 0 ? 1f : .5f) : 0;   // gate 5b: at a band he keeps the stick full: the quick horse would slow to a walk and no longer ride them down
         lordSprint = dist > 45f;
         if (chargeCd <= 0 && Ahead(p, LordFwd, 10f, .7f) >= 4) lordChargeReq = true;
     }

@@ -78,6 +78,8 @@ public partial class BattleView : MonoBehaviour
         if (demo == "gate5shot" && lordMode) { StartCoroutine(Gate5Shots()); return; }
         if (demo == "record") { StartCoroutine(lordMode ? LordRecord() : Record()); return; }
         if (demo == "lordfps" && lordMode) { StartCoroutine(LordFps()); return; }
+        dpiOv = float.Parse(Arg("-warDpi", "0"), System.Globalization.CultureInfo.InvariantCulture);
+        SelfPlayStart();   // gate 5b: -warSelfPlay dir: the game plays itself through simulated touches
         if (lordMode) { LordStart(); return; }
         if (demo == "" && Arg("-warCampaign", "1") == "1") { OpenCampaign(); return; }   // the game: a campaign, upkeep first
         Begin(null);
@@ -185,8 +187,10 @@ public partial class BattleView : MonoBehaviour
         if (lordMode) LordFrame(); else if (demo == "") HandleInput();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (ffTo > sim.time) for (int k = 0; k < 40 && sim.time < ffTo; k++) sim.Step(.05f);
+        else if (setOpen) { }   // gate 5b: the CONTROLS panel holds the game
         else if (!day || (realmPrepView && dayStage == 2)) sim.Step(lordMode ? LordDt(Time.deltaTime) : Time.deltaTime);   // gate 3: the preparation runs in real time
-        if (realmPrepView) RealmPrepTick();
+        if (realmPrepView && !setOpen) RealmPrepTick();
+        if (spDir != "") SelfPlayFrame();
         float ms = (float)sw.Elapsed.TotalMilliseconds;
         simMs = lerp(simMs, ms, .1f);
         frameAcc += Time.unscaledDeltaTime; frameN++; statT += Time.unscaledDeltaTime;
@@ -684,8 +688,8 @@ public partial class BattleView : MonoBehaviour
 
     // gate 2b: every label goes to the screen through the language table (Loc.cs) and in the Korean UI font
     static Font uiFont;
-    static void Lb(Rect r, string s, GUIStyle g) => GUI.Label(r, Loc.T(s), g);
-    static void Lb(Rect r, string s) => GUI.Label(r, Loc.T(s));
+    static void Lb(Rect r, string s, GUIStyle g) { var t = Loc.T(s); if (spDir != "") TextAudit(t); GUI.Label(r, t, g); }
+    static void Lb(Rect r, string s) { var t = Loc.T(s); if (spDir != "") TextAudit(t); GUI.Label(r, t); }
 
     void Styles()
     {

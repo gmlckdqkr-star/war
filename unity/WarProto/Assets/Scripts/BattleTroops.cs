@@ -16,7 +16,17 @@ public partial class BattleSim
     public const float GuardR = 30f, GuardLeash = 50f, SlotEngageR = 20f, FollowJog = 1.35f, ChargeRun = 1.5f, MarchK = 1.1f;
     public byte[] intent;                 // per squad: 0 holds its ground, 1 in formation with the lord, 2 fights on its own, 3 charges, 4 goes back
     float[] chargeUntil;
-    public bool lordSprint;               // the player (or the bot) lets the horse go: the squads are left behind
+    // gate 5b: how the horse answers the stick. 0 quick (turns and stops at once), 1 smooth, 2 the old horse (gate 5 and before)
+    public int lordFeel;
+    public bool lordSprint;
+    // gate 5b: the first wave forgives: when he falls, his men carry him back to the keep and he rides again at half strength
+    public bool lordRescue; public int lordRescues;
+    // gate 5b: a building put up on his square: he rides clear of it
+    public void LordNudge(float2 p)
+    {
+        if (lordU < 0 || W.Blocked(p, 1, 0, lvl, gateOpen)) return;
+        var a = u[lordU]; a.pos = float3(p.x, W.Height(p.x, p.y), p.y); u[lordU] = a; lordSpeed = 0;
+    }               // the player (or the bot) lets the horse go: the squads are left behind
     public float marchCap = LordMax;      // the lord's top speed while squads ride with him
     public float idleNearT, nearT;        // squad-seconds standing without fighting with a foe within 20 m / with one within 20 m
     public float follDmg, follDmgFree;    // damage dealt by squads following the lord: all, and without a charge order

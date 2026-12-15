@@ -24,9 +24,10 @@ public partial class BattleView
         if (sim.time - movingT < .25f) return;
         float2 p = sim.LordPos, ah = p + sim.LordFwd * 13f;   // the square ahead of him: he sees it, and what goes up there
         for (int k = 0; k < Realm.Plots; k++) if (distance(p, Realm.PlotPos[k]) < 16f || distance(ah, Realm.PlotPos[k]) < 10f) { ctx = 3; ctxK = k; return; }
-        int b = Realm.BldAt(camp, ah, 10f); if (b < 0) b = Realm.BldAt(camp, p, 9f); if (b >= 0) { ctx = 4; ctxK = b; return; }
-        ctxCell = Realm.Snap(ah); int why = Realm.CellWhy(camp, ctxCell);
-        if (why == 0) { ctx = 1; return; }   // open ground ahead comes first, even close by the keep
+        int b = Realm.BldAt(camp, p, 9f); if (b < 0) b = Realm.BldAt(camp, ah, 10f); if (b >= 0) { ctx = 4; ctxK = b; return; }
+        ctxCell = Realm.Snap(p); int why = Realm.CellWhy(camp, ctxCell);   // gate 5b: the square he stands on (seen from above)
+        if (why != 0) { var c2 = Realm.Snap(ah); int w2 = Realm.CellWhy(camp, c2); if (w2 == 0) { ctxCell = c2; why = 0; } }
+        if (why == 0) { ctx = 1; return; }   // open ground comes first, even close by the keep
         if (distance(p, float2(W.KeepX, W.KeepZ)) < 34f) { ctx = Unlock >= 2 ? 5 : 0; return; }
         ctx = 2; ctxK = why;
     }
@@ -37,7 +38,7 @@ public partial class BattleView
         float U = Ui, W0 = Screen.width; var c = camp;
         PrepCtx();
         // top: the clock and the stores
-        Fill(new Rect(W0 * .22f, 0, W0 * .56f, 52 * U), new Color(0, 0, 0, .6f));
+        Fill(new Rect(W0 * .24f, 0, W0 * .5f, 52 * U), new Color(0, 0, 0, .6f));
         Lb(new Rect(0, 0, W0, 28 * U), $"<b>WAVE {c.battle}/{Realm.Waves} — {(GuideOn ? "<color=#ffd34a>no time limit</color>" : $"NEXT WAVE IN <color=#ffd34a>{Mss(c.prepLeft)}</color>")}</b>", stBig2);
         string R(string n, int v, float rate, string col) => $"<color={col}>{n} {v}</color><size={(int)(10 * U)}> (+{rate * 60:0}/min)</size>";
         Lb(new Rect(0, 26 * U, W0, 24 * U), $"<b>{R("GOLD", c.gold, Realm.KindRate(c, Realm.Mine), "#ffd34a")}   {R("FOOD", c.food, Realm.KindRate(c, Realm.Farm), "#9fe08a")}   {R("WOOD", c.wood, Realm.KindRate(c, Realm.Lumber), "#e0a060")}   {R("STONE", c.stone, Realm.KindRate(c, Realm.Quarry), "#c8c8d0")}   ARMY {c.blds.Count}/{Realm.MaxBlds(c)}</b>", stBig2);
@@ -157,7 +158,7 @@ public partial class BattleView
                 if (!CtxBtn(k, 3).Contains(gp)) continue;
                 var cost = Realm.BldCost(c, k);
                 if (cost.gold == -2) Note($"the castle allows {Realm.MaxBlds(c)} buildings now (more from waves 4 and 7)");
-                else if (Realm.Build(c, k, ctxCell)) { guideStep = 1; RealmNote($"{Realm.BldName[k]} built: its men muster at dusk"); CastleDress(true); }
+                else if (Realm.Build(c, k, ctxCell)) { guideStep = 1; if (distance(sim.LordPos, ctxCell) < 9f) { sim.LordNudge(ctxCell + float2(0, -14f)); camInit = false; } RealmNote($"{Realm.BldName[k]} built: its men muster at dusk"); CastleDress(true); }
                 else Note($"not enough ({Realm.Str(cost)})");
                 return true;
             }
@@ -200,6 +201,7 @@ public partial class BattleView
             if (it < 0) continue;
             var sp = Scr(q.centroid, 6f); if (sp.x < -999 || sp.y < 150 * U) continue;   // never over the top bars and the guide
             var r = new Rect(sp.x - 34 * U, sp.y - 10 * U, 68 * U, 18 * U);
+            if (OnButton(r)) continue;   // gate 5b: never over a button
             Fill(r, IntentCol[it]); Lb(r, $"<b>{IntentTxt[it]}</b> <size={(int)(8 * U)}>{q.alive}</size>", stTag);
         }
     }
@@ -211,8 +213,8 @@ public partial class BattleView
         var c = camp;
         bool built = guideReplay ? guideStep == 1 : c.blds.Count > 0;
         if (built) { GuideBar("STEP 3/5 — press WAVE NOW: night falls and you lead them out"); Pulse(WaveNowR); Arrow(new Vector2(WaveNowR.center.x, WaveNowR.y)); return; }
-        if (ctx == 1) { GuideBar("STEP 2/5 — press BARRACKS: its spearmen guard this ground and ride with you"); Pulse(CtxBtn(0, 3)); return; }
-        GuideBar("STEP 1/5 — push the circle at the bottom left: ride to the glowing square and stop");
+        if (ctx == 1 && distance(ctxCell, GuideCell) < 1f) { GuideBar("STEP 2/5 — press BARRACKS: its spearmen guard this ground and ride with you"); Pulse(CtxBtn(0, 3)); return; }
+        GuideBar("STEP 1/5 — touch the left side and drag: ride onto the glowing square and let go");
         Pulse(new Rect(StickBase.x - StickRad, StickBase.y - StickRad, StickRad * 2, StickRad * 2));
         float t = .5f + .5f * Mathf.Sin(Time.time * 6f);
         Square(GuideCell, new Color(1f, .85f, .2f, .5f + .5f * t), 5 * Ui);

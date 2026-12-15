@@ -123,7 +123,7 @@ public partial class BattleView
 
     // ---- layout ----
     float DayBtnH => max(50 * Ui, Mm(9f));
-    Rect DayBtnR(int k) { float w = 170 * Ui; return new Rect(Screen.width - w - 6 * Ui, 62 * Ui + k * (DayBtnH + 6 * Ui), w, DayBtnH); }
+    Rect DayBtnR(int k) { float w = 170 * Ui; return new Rect(Screen.width - w - 6 * Ui, max(62 * Ui, LangR.yMax + 8 * Ui) + k * (DayBtnH + 6 * Ui), w, DayBtnH); }
     Rect SitePanel => new Rect(6 * Ui, 62 * Ui, min(330 * Ui, Screen.width * .5f), 150 * Ui);
     Rect SiteBuildR { get { var p = SitePanel; return new Rect(p.x + 8 * Ui, p.yMax - DayBtnH - 8 * Ui, p.width - 16 * Ui, DayBtnH); } }
     Rect PerkR(int k) { float gap = 10 * Ui, w = (Screen.width - 24 * Ui - 2 * gap) / 3f; return new Rect(12 * Ui + k * (w + gap), Screen.height * .26f, w, Screen.height * .34f); }
@@ -166,7 +166,7 @@ public partial class BattleView
     }
     Rect DisbandR { get { var p = FormPanel; return new Rect(p.x + 8 * Ui, p.yMax - FormRowH - 8 * Ui, p.width - 16 * Ui, FormRowH); } }
 
-    Rect LangR => new Rect(Screen.width - 74 * Ui, 4 * Ui, 68 * Ui, 22 * Ui);
+    Rect LangR => new Rect(Screen.width - 84 * Ui, 4 * Ui, 78 * Ui, max(22 * Ui, Mm(7.8f)));   // gate 5b: 48 dp at least
     void LangToggle() { PlayerPrefs.SetString("lang", Loc.Ko ? "en" : "ko"); PlayerPrefs.Save(); st = null; }   // Styles() runs again next frame
     bool DayPress(Vector2 gp)
     {

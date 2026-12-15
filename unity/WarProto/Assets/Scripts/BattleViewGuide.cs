@@ -16,7 +16,7 @@ public partial class BattleView
     int Unlock => camp == null || guideReplay ? 99 : camp.battle;
     bool DayBtnOpen(int k) => k == 3 || Unlock >= 3 || (Unlock >= 2 && k <= 1);
     bool SitesOpen => Unlock >= 2;
-    Rect GuideR => new Rect(Screen.width - 74 * Ui - 100 * Ui, 4 * Ui, 94 * Ui, 22 * Ui);
+    Rect GuideR => new Rect(LangR.x - 106 * Ui, 4 * Ui, 100 * Ui, max(22 * Ui, Mm(7.8f)));
     Rect GuideBarR => new Rect(Screen.width * .2f, (RealmWave ? 112f : realmPrepView ? 78f : 64f) * Ui, Screen.width * .6f, 34 * Ui);
 
     int Works0 { get { if (works0 < 0) works0 = Realm.Works(Realm.New()); return works0; } }
@@ -39,6 +39,7 @@ public partial class BattleView
     }
     void GuideBar(string s)
     {
+        spGuide = s;
         var r = GuideBarR; Fill(r, new Color(.05f, .04f, .02f, .88f)); Fill(new Rect(r.x, r.yMax - 3 * Ui, r.width, 3 * Ui), new Color(1f, .85f, .2f));
         Lb(r, $"<b><size={(int)(14 * Ui)}><color=#ffe27a>{s}</color></size></b>", stBig2);
     }
@@ -73,7 +74,7 @@ public partial class BattleView
         if (!GuideOn || !RealmWave || sim == null || sim.lordU < 0 || lordBot >= 0 || sim.outcome != 0) return;
         if (sim.time < .1f) guideLord0 = sim.LordPos;
         if (!guideMoved && distance(sim.LordPos, guideLord0) > 20f) guideMoved = true;
-        if (!guideMoved) { GuideBar("STEP 4/5 — push the circle at the bottom left: the lord rides that way"); Pulse(new Rect(StickBase.x - StickRad, StickBase.y - StickRad, StickRad * 2, StickRad * 2)); return; }
+        if (!guideMoved) { GuideBar("STEP 4/5 — touch the left side and drag: the lord rides that way"); Pulse(new Rect(StickBase.x - StickRad, StickBase.y - StickRad, StickRad * 2, StickRad * 2)); return; }
         if (!guideCalled) { GuideBar("STEP 5/5 — ALL FOLLOW forms the squads round you · CHARGE sends them all at the foe"); Pulse(FollowR); Pulse(ChargeR); return; }
         if (guideDoneT < 0) guideDoneT = Time.time;
         if (Time.time - guideDoneT < 5f) GuideBar("Hold the castle until dawn. Break all three attacks to win the wave");

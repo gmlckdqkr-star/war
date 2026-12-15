@@ -157,6 +157,7 @@ public partial class BattleView
 
     void TacDown(Vector2 gp, int id)
     {
+        if (spDir != "") spLog.Add($"{SpNow:0}s tac press {gp.x:0},{gp.y:0} day {day} stage {dayStage} prep {realmPrepView}");
         if (day && DayPress(gp)) return;
         if (TacPressUi(gp)) return;
         tId = id; tDown = tNow = gp; tMoved = false; tpath.Clear();

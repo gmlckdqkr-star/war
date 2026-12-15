@@ -19,7 +19,7 @@ public partial class BattleView
     float prepSimT, prepSaveT;
     CampaignSquad[] prepSquads;             // the garrison as the preparation's sim was built from it
 
-    static string RealmSavePath => Path.Combine(Application.persistentDataPath, "realm.json");
+    static string RealmSavePath => Arg("-warSave", "") != "" ? Arg("-warSave", "") : Path.Combine(Application.persistentDataPath, "realm.json");   // gate 5b: the self-play keeps its own save
     static void SaveRealm(CampaignState c) { try { File.WriteAllText(RealmSavePath, JsonUtility.ToJson(c, true)); } catch (Exception e) { Debug.LogWarning(e.Message); } }
     static CampaignState LoadRealm()
     {
@@ -35,7 +35,7 @@ public partial class BattleView
         realmPrepView = !camp.inWave || camp.Over;
         Begin(camp); LordSetup();
         CastleDress(realmPrepView);
-        if (!realmPrepView) { day = false; return; }
+        if (!realmPrepView) { day = false; sim.lordRescue = camp.battle == 1; return; }   // gate 5b: the first wave forgives a fall
         day = true; daySite = -1; tacNoSlow = true;
         prepSquads = (CampaignSquad[])camp.squads.Clone(); prepSimT = 0; prepSaveT = 0;
         if (camp.prepLeft < 0) camp.prepLeft = Realm.PrepTime(camp.battle);
@@ -48,7 +48,7 @@ public partial class BattleView
     // every frame of a preparation (after the sim stepped)
     void RealmPrepTick()
     {
-        if (realmPrepView && dayStage == 2 && tac) TacToggle(false);   // gate 5: off the report: into the saddle
+        if (realmPrepView && dayStage == 2 && tac) { TacToggle(false); tacK = 0f; camInit = false; }   // gate 5b: a cut into the saddle, not a swing   // gate 5: off the report: into the saddle
         if (!realmPrepView || sim == null || dayStage != 2) { if (sim != null) prepSimT = sim.time; return; }
         float d = sim.time - prepSimT; prepSimT = sim.time;
         if (d <= 0) return;

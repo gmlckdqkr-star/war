@@ -351,6 +351,37 @@ public static class WarEditor
         foreach (var l in head) Debug.Log("[War] " + l);
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
+    // Gate 5b: how the lord answers the stick, measured on the sim at 60 steps a second, on open ground outside the walls.
+    public static string FeelReport()
+    {
+        string[] nm = { "quick (default)", "smooth", "old horse (gate 5)" };
+        var o = new List<string> { "| feel | turn 90 deg (s) | turn 180 deg (s) | 0 -> squads' pace 4.6 m/s (s) | 0 -> gallop 9 m/s (s) | stop from gallop (s) | stop from 4.6 m/s (s) |", "|---|---|---|---|---|---|---|" };
+        for (int f = 0; f < 3; f++)
+        {
+            float Turn(float deg)
+            {
+                var s = new BattleSim { lordMode = true, botHorn = false }; s.Build(1f, 1); s.lordFeel = f;
+                Place(s); s.lordYaw = 0; float want = math.radians(deg); s.lordIn = new float2(math.sin(want), math.cos(want)) * .3f;   // a light push: turn on the spot
+                float t = 0; while (t < 5f && math.abs(Wrap(s.lordYaw - want)) > math.radians(5f)) { s.Step(1f / 60f); t += 1f / 60f; }
+                s.Dispose(); return t;
+            }
+            float Speed(float top, out float stop)
+            {
+                var s = new BattleSim { lordMode = true, botHorn = false }; s.Build(1f, 1); s.lordFeel = f; s.lordSprint = true;   // the gallop held: no squads' pace in the way
+                Place(s); s.lordYaw = math.PI; s.lordIn = new float2(0, -1);   // away from the wall, onto the open field
+                float t = 0; while (t < 5f && s.lordSpeed < top * .95f) { s.Step(1f / 60f); t += 1f / 60f; }
+                s.lordIn = 0; stop = 0; while (stop < 5f && s.lordSpeed > .2f) { s.Step(1f / 60f); stop += 1f / 60f; }
+                s.Dispose(); return t;
+            }
+            float a1 = Speed(4.6f, out float st1), a2 = Speed(BattleSim.LordMax, out float st2);
+            o.Add($"| {nm[f]} | {Turn(90):0.00} | {Turn(180):0.00} | {a1:0.00} | {a2:0.00} | {st2:0.00} | {st1:0.00} |");
+        }
+        return string.Join("\n", o);
+    }
+    static float Wrap(float a) { a %= 2 * math.PI; if (a > math.PI) a -= 2 * math.PI; if (a < -math.PI) a += 2 * math.PI; return a; }
+    static void Place(BattleSim s) { var a = s.u[s.lordU]; a.pos = new float3(0, W.Height(0, 120), 120); s.u[s.lordU] = a; s.lordSpeed = 0; }
+    public static void FeelTest() { var r = FeelReport(); Debug.Log("[Feel]\n" + r); System.IO.File.WriteAllText(Arg("-warOut", "feel.txt"), r + "\n"); if (Application.isBatchMode) EditorApplication.Exit(0); }
+
     // Gate 3: the realm, ten waves with the preparations between them, played by bots.
     // 0 no input. 1 builds, the lord never moves. 2 good: builds, new troops, the lord rides out to raiders and to the worst threat.
     // 3 the same as 2 with first troops only. 4 the same as 2 but the raiders are let be.

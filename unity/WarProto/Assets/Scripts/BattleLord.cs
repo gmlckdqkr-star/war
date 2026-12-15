@@ -219,6 +219,11 @@ public partial class BattleSim
         int close = Near(a.pos.xz, 8f);
         if (close == 0) hp = min(LordHpMax, hp + LordRegen * dt);
         lordHpPrev = hp; a.hp = hp;
+        if (hp <= 0 && lordRescue)
+        {   // gate 5b: carried back to the keep
+            float2 k = float2(W.KeepX + 8f, W.KeepZ - 22f);
+            hp = LordHpMax * .5f; lordHpPrev = hp; a.hp = hp; a.pos = float3(k.x, W.Height(k.x, k.y), k.y); lordSpeed = 0; chargeT = 0; lordRescues++;
+        }
         if (hp <= 0) { a.state = 2; a.deadT = 0; lordDead = true; u[lordU] = a; return; }
         a.state = 0; a.deadT = 0; a.stun = 0;   // a blow that would have killed a man on foot does not unhorse him
         if (lordChargeReq) { lordChargeReq = false; if (chargeCd <= 0 && outcome == 0 && stam >= ChargeStam) { stam -= ChargeStam; chargeT = ChargeDur; chargeCd = ChargeCd * pChargeCd; chargeId++; lordSpeed = max(lordSpeed, 6f); GuardCharge(); ChargeArmy(); } }
@@ -237,12 +242,13 @@ public partial class BattleSim
         else if (inMag > .15f)
         {
             float want = atan2(lordIn.x, lordIn.y), dA = Delta(lordYaw, want);
-            float rate = chargeT > 0 ? 1.2f : lerp(4.5f, 1.9f, saturate(lordSpeed / LordMax));   // a galloping horse turns wide
+            float rate = chargeT > 0 ? 1.2f : lordFeel == 0 ? 26f : lordFeel == 1 ? 12f : lerp(4.5f, 1.9f, saturate(lordSpeed / LordMax));   // gate 5b: he faces the stick at once (the old horse turned wide)
             lordYaw += clamp(dA, -rate * dt, rate * dt);
-            if (abs(dA) > 1.9f && chargeT <= 0) target = min(target, 2.5f);                        // hauling round: rein in
+            if (lordFeel == 2 && abs(dA) > 1.9f && chargeT <= 0) target = min(target, 2.5f);                        // the old horse: hauling round, rein in
         }
         if (winded && chargeT <= 0) target = min(target, WindedSpeed);   // gate 2: a blown horse only trots
-        float acc = target > lordSpeed ? (chargeT > 0 ? 18f : 6.5f) : (lordTank && lordThrottle < -.2f ? 14f : inMag < .15f ? 7f : 10f);   // 0 -> gallop in about 1.4 s
+        float acc = target > lordSpeed ? (chargeT > 0 ? 18f : lordFeel == 0 ? 60f : lordFeel == 1 ? 25f : 6.5f)
+                  : (lordTank && lordThrottle < -.2f ? 14f : lordFeel == 0 ? (inMag < .15f ? 90f : 60f) : lordFeel == 1 ? (inMag < .15f ? 35f : 25f) : inMag < .15f ? 7f : 10f);   // gate 5b: full pace in ~0.15 s, stopped in ~0.1 s (the old horse: 1.4 s and 1.3 s)
         lordSpeed = lordSpeed < target ? min(target, lordSpeed + acc * dt) : max(target, lordSpeed - acc * dt);
         float2 f = LordFwd, p = a.pos.xz, np = p + f * lordSpeed * dt;
         if (W.Blocked(np, 1, 0, lvl, gateOpen))
