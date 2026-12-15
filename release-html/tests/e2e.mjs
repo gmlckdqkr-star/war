@@ -225,7 +225,7 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [tp(1, 260, 250)] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tp(1, 260, 250), tp(2, mb[0], mb[1])] });
   await page.waitForTimeout(60);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [tp(1, 262, 250)] }); // lifts finger 2 only
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [tp(2, mb[0], mb[1])] }); // lifts finger 2 only
   await page.waitForTimeout(120);
   const moving = await page.evaluate(() => Math.hypot(window.__game.st.lord.vx, window.__game.st.lord.vy) > 3);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -259,6 +259,36 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   const t0 = await page.evaluate(() => window.__game.st.t); await page.waitForTimeout(500);
   const t1 = await page.evaluate(() => window.__game.st.t);
   res(!errs.length && t1 > t0, '옛 브라우저(둥근 사각형 없음)에서도 돌아감', errs.join('|') || `시간 ${t0.toFixed(2)}→${t1.toFixed(2)}`);
+  await ctx.close();
+}
+
+// 6) build cards: a fast double tap builds once and does not buy the upgrade that appears under the finger
+{
+  const { ctx, page } = await open(VIEWS[1]);
+  await page.click('#bPlay'); await page.waitForTimeout(300);
+  await page.evaluate(() => { const g = window.__game, st = g.st; st.gold = 200; st.keep.lv = 2; const p = st.plots.find((q) => q.ring === 0); st.lord.x = p.x; st.lord.y = p.y; st.lord.vx = st.lord.vy = 0; });
+  await page.waitForTimeout(400);
+  const c = await page.evaluate(() => { const el = document.querySelector('#cards .card[data-key="barracks"]'); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.click(c[0], c[1]); await page.waitForTimeout(170); await page.mouse.click(c[0], c[1]); await page.waitForTimeout(300);
+  const r = await page.evaluate(() => { const st = window.__game.st; const p = st.plots.find((q) => q.b); return { n: st.plots.filter((q) => q.b).length, lv: p && p.b.lv, gold: st.gold }; });
+  res(r.n === 1 && r.lv === 1, '건설 카드 연타(170ms)는 한 번만 지음', JSON.stringify(r));
+  // the army cap is told on the card, not hidden
+  const cap = await page.evaluate(() => { const g = window.__game, st = g.st; while (st.units.length < 500) st.units.push({ ...st.units[0], id: 1e6 + st.units.length }); const p = st.plots.find((q) => !q.b && q.ring === 0); st.lord.x = p.x; st.lord.y = p.y; return true; });
+  await page.waitForTimeout(400);
+  const capTxt = await page.evaluate(() => (document.querySelector('#cards .card[data-key="barracks"] .ds') || {}).textContent || '');
+  res(/군대 가득/.test(capTxt) && cap, '군대 상한(500명)이 건설 카드에 보임', capTxt);
+  await ctx.close();
+}
+// 7) back button on the title: twice leaves the game, once only warns
+{
+  const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto('about:blank'); await page.goto(url); await page.waitForTimeout(300);
+  await page.goBack(); await page.waitForTimeout(300);
+  const stay = page.url().startsWith('file:'); const tipTxt = await page.evaluate(() => document.getElementById('tip').textContent).catch(() => '');
+  await page.goBack().catch(() => {}); await page.waitForTimeout(400);
+  const left = !page.url().startsWith('file:');
+  res(stay && /한 번 더/.test(tipTxt) && left, '첫 화면에서 뒤로 가기: 한 번은 안내, 두 번이면 나감', `1회 후 ${stay ? '머묾' : '나감'} "${tipTxt}", 2회 후 ${left ? '나감' : '머묾'}`);
   await ctx.close();
 }
 

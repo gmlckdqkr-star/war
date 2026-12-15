@@ -10,6 +10,11 @@ export const ARMY_CAP = 500;       // whole army; keeps late nights readable and
 const MARCH = 5.9;               // following soldiers march at least this fast (lord 6.4 = march +8 %)
 
 // ---------- small helpers ----------
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
 function rng(s) { // mulberry32 step; returns [value, newState]
   let t = (s + 0x6d2b79f5) | 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -20,7 +25,7 @@ export function rand(st) { const [v, s] = rng(st.rs); st.rs = s; return v; }
 const d2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
 const has = (st, p) => st.perks.includes(p);
 const mut = (st, m) => st.muts.includes(m);
-export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1);
+export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, 'frail') ? 0.6 : 1);
 
 // ---------- creation ----------
 export function newRun(mapIndex, opts = {}) {
@@ -31,7 +36,7 @@ export function newRun(mapIndex, opts = {}) {
     phase: 'day', night: 1, t: 0, nightT: 0, dawnT: 0, gold: map.startGold,
     keep: { lv: 1, hp: 0, maxHp: 0, cds: [0, 0, 0], hitT: 0 },
     plots: [], units: [], enemies: [], shots: [], spawnQ: [], preview: null, special: null,
-    lord: null, order: { mode: 'guard', chargeT: 0, chargeCd: 0 },
+    lord: null, order: { mode: 'follow', chargeT: 0, chargeCd: 0 }, // following is the default: the army is the lord's
     nextId: 1, input: { x: 0, y: 0 },
     stats: { nightDur: [], kills: 0, lost: 0, keepMin: 1, idleNear: 0, soldierSec: 0, engaged: 0, nightsWon: 0, goldEarned: 0, lordDeaths: 0, maxArmy: 0, vets: 0 },
     events: [], // transient, cleared by the renderer
@@ -40,15 +45,30 @@ export function newRun(mapIndex, opts = {}) {
   const lhp = lordMaxHp(st);
   st.lord = { x: map.keep.x, y: map.keep.y + 6, vx: 0, vy: 0, fx: 0, fy: 1, hp: lhp, maxHp: lhp, cd: 0, dead: false, respawnT: 0, speed: 0, hitT: 0 };
   makePlots(st, map);
+  st.order.flag = defaultFlag(st);
   st.preview = planNight(st, 1);
   return st;
+}
+
+// Where the army stands when told to hold: in front of the keep, facing the first road, until the lord plants it elsewhere.
+export function defaultFlag(st) {
+  const map = mapOf(st), k = map.keep, l = map.lanes[0].pts;
+  const [ex, ey] = l[Math.max(0, l.length - 2)];
+  let fx = ex - k.x, fy = ey - k.y; const n = Math.hypot(fx, fy) || 1; fx /= n; fy /= n;
+  return { x: k.x + fx * (KEEP.radius + 5), y: k.y + fy * (KEEP.radius + 5), fx, fy };
 }
 
 export const isEndless = (st) => st.mode === 'endless';
 export const nightsOf = (st) => (isEndless(st) ? Infinity : MAPS[st.mapIndex].nights);
 
 function makePlots(st, map) {
-  const rings = [10.5, 16.5, 22.5];
+  const L = map.layout || {};
+  const rings = L.rings || [10.5, 16.5, 22.5];
+  const nearRoad = (x, y) => map.lanes.some((l) => {
+    const pts = [...l.pts, [map.keep.x, map.keep.y]];
+    for (let i = 0; i + 1 < pts.length; i++) if (segDist(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) < (L.roadW || 9)) return true;
+    return false;
+  });
   let id = 1;
   const ok = (x, y) => x >= 5 && y >= 5 && x <= map.w - 5 && y <= map.h - 5
     && !map.obstacles.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 2.6)
@@ -58,7 +78,7 @@ function makePlots(st, map) {
   // gate plots: a pair on each road, 24 m out, open from keep level 2 from the keep
   map.lanes.forEach((l) => {
     const pts = [...l.pts, [map.keep.x, map.keep.y]];
-    let need = 24, i = pts.length - 1;
+    let need = L.gateD || 24, i = pts.length - 1;
     while (i > 0) {
       const [ax, ay] = pts[i], [bx, by] = pts[i - 1];
       const seg = Math.hypot(bx - ax, by - ay);
@@ -79,7 +99,9 @@ function makePlots(st, map) {
     const off = ring * 0.37 + st.mapIndex * 0.53;
     for (let i = 0; i < n; i++) {
       const a = off + (i / n) * TAU;
-      add(map.keep.x + Math.cos(a) * R, map.keep.y + Math.sin(a) * R * squash, ring);
+      const x = map.keep.x + Math.cos(a) * R, y = map.keep.y + Math.sin(a) * R * squash;
+      if (ring >= (L.roadFrom ?? 9) && !nearRoad(x, y)) continue; // outer rings: only villages along the roads
+      add(x, y, Math.min(ring, 2));
     }
   });
 }
@@ -104,19 +126,20 @@ export function specialOf(st, n) {
   return null;
 }
 
-export const DIFF = { easy: 0.7, normal: 1, hard: 1.3 };
+export const DIFF = { easy: 0.55, normal: 1, hard: 1.45 };
 export function planNight(st, n) {
   const map = mapOf(st);
   const plan0 = { hpMul: 1 };
   const lanes = map.lanes.map((l, i) => ({ i, l })).filter((o) => o.l.from <= n);
   const special = specialOf(st, n);
   const nb = isEndless(st) && n > map.nights ? map.nights + (n - map.nights) * 1.25 : n;
-  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 3 ? 1.5 : 1)
-    * DIFF[st.diff || 'normal'] * (1 + 0.04 * (n - 1)); // later nights of a land grow faster than the army
+  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 2 ? 1.6 : 1)
+    * DIFF[st.diff || 'normal'] * (1 + 0.04 * (n - 1)) // later nights of a land grow faster than the army
+    * (n <= 3 && !isEndless(st) ? [0.6, 0.75, 0.9][n - 1] : 1); // the first nights of every land let a new army form
   // endless: past a cap the horde stops growing in number and grows in toughness instead
   const cap = 330;
   if (budget > cap) { plan0.hpMul = budget / cap; budget = cap; }
-  if (special === 'rush') budget *= 1.15;
+  if (special === 'rush') budget *= 1.05;
   if (special === 'elite') budget *= 0.7;
   let pool = map.pool(Math.min(n, map.nights));
   if (special === 'air') pool = { harpy: 0.7, goblin: 0.3 };
@@ -229,12 +252,23 @@ export function command(st, c) {
   }
   if (c.type === 'night') {
     if (st.phase !== 'day') return { ok: false };
-    st.phase = 'night'; st.nightT = 0; queueNight(st);
+    st.phase = 'night'; st.nightT = 0; st.lastSpawnT = 0; st.reinfN = 0; queueNight(st);
     st.events.push({ e: 'night', special: st.special });
     return { ok: true };
   }
   if (c.type === 'mode') {
     st.order.mode = c.mode || (st.order.mode === 'follow' ? 'guard' : 'follow');
+    if (st.order.mode === 'guard') {
+      // the lord plants the banner where he stands; the army holds there
+      const L = st.lord;
+      if (L.dead) st.order.flag = defaultFlag(st);
+      else {
+        const k = map.keep; let fx = L.x - k.x, fy = L.y - k.y; const n = Math.hypot(fx, fy);
+        // planted right at the keep: the army takes its usual post in front of the gate instead
+        if (n < KEEP.radius + 4) st.order.flag = defaultFlag(st);
+        else { fx /= n; fy /= n; st.order.flag = { x: L.x, y: L.y, fx, fy }; }
+      }
+    }
     st.events.push({ e: 'mode', mode: st.order.mode });
     return { ok: true };
   }
@@ -440,7 +474,7 @@ function hurtEnemy(st, e, dmg, src) {
   let d = dmg;
   if (src.arrow && def.arrowResist && !src.fire) d *= def.arrowResist;
   if (!src.arrow && !src.fire && def.meleeResist) d *= def.meleeResist;
-  if (src.fire && def.revive) d *= 1.4;
+  if (src.fire && def.revive) d *= 1.8;
   if (def.large && src.large) d *= src.large;
   e.hp -= d; e.hitT = 0.12;
   if (src.fire) e.burnt = true;
@@ -459,6 +493,8 @@ function hurtEnemy(st, e, dmg, src) {
   }
 }
 function hurtFriend(st, u, dmg, src) {
+  // shot from afar: turn on the shooter (and keep at it a moment) instead of standing in the arrows
+  if (src.by && !u.tgt) { u.tgt = src.by; u.rt = 1.5; }
   let d = dmg;
   if (src.arrow && u.shield) d *= 0.25;
   if (u.aura) d *= 0.7;
@@ -527,7 +563,8 @@ export function step(st, dt = DT) {
   if (st.phase === 'night') {
     st.nightT += dt;
     advancePush(st);
-    while (st.spawnQ.length && st.spawnQ[0].t <= st.nightT) spawn(st, st.spawnQ.shift());
+    while (st.spawnQ.length && st.spawnQ[0].t <= st.nightT) { const q = st.spawnQ.shift(); spawn(st, q); if (!q.reinf) st.lastSpawnT = st.nightT; }
+    reinforce(st);
     stepEnemies(st, h, dt);
     stepTowers(st, h, dt);
     stepShots(st, dt);
@@ -545,6 +582,31 @@ export function step(st, dt = DT) {
     st.units = st.units.filter((u) => !u.dead);
     if (st.order.chargeCd > 0) st.order.chargeCd -= dt;
   }
+}
+
+// A night that drags on draws more of the horde: after the last push, every 20 s a band of
+// reinforcements arrives on the road with the most enemies still alive. Leading the army ends nights;
+// waiting behind a banner does not.
+export const REINF = { after: 40, every: 20, frac: 0.08, max: 4 };
+function reinforce(st) {
+  if (st.spawnQ.length || !st.enemies.length) return;
+  const since = st.nightT - (st.lastSpawnT || 0) - REINF.after;
+  const due = since < 0 ? 0 : 1 + Math.floor(since / REINF.every);
+  st.reinfN = st.reinfN || 0;
+  if (due <= st.reinfN || st.reinfN >= (st.diff === 'easy' ? 2 : REINF.max)) return;
+  st.reinfN++;
+  const total = (st.preview || []).reduce((a, p) => a + p.list.length, 0);
+  const n = Math.max(2, Math.round(total * REINF.frac * (DIFF[st.diff || 'normal'])));
+  const per = {}; st.enemies.forEach((e) => { if (!e.dead) per[e.lane] = (per[e.lane] || 0) + 1; });
+  const top = Object.keys(per).sort((x, y) => per[y] - per[x])[0];
+  const lane = top !== undefined ? +top : ((st.preview && st.preview[0] && st.preview[0].lane) || 0);
+  const pool = mapOf(st).pool(Math.min(st.night, mapOf(st).nights));
+  const types = Object.keys(pool).filter((t) => !ENEMY[t].boss && ENEMY[t].cost < 5);
+  for (let i = 0; i < n; i++) {
+    const t = types.length ? types[Math.floor(rand(st) * types.length)] : 'goblin';
+    st.spawnQ.push({ t: st.nightT + 0.5 + i * 0.35, type: t, lane, push: st.push, reinf: true });
+  }
+  st.events.push({ e: 'reinf', n, lane });
 }
 
 // When a push is nearly beaten, bring the next one forward (no dead time).
@@ -581,7 +643,7 @@ function endNight(st) {
   let promoted = 0;
   st.units.forEach((u) => { if (u.vet < 3) { u.vet++; promoted++; } });
   st.stats.vets += promoted;
-  const poor = mut(st, 'poor') && st.night >= 2 ? 0.7 : 1;
+  const poor = mut(st, 'poor') && st.night >= 1 ? 0.6 : 1;
   let inc = KEEP.income[st.keep.lv - 1];
   const parts = [{ what: '성', g: inc }];
   let farmG = 0;
@@ -626,9 +688,10 @@ function spawn(st, q) {
   const lane = map.lanes[q.lane];
   const def = ENEMY[q.type];
   const [sx, sy] = lane.pts[0];
-  let hpMul = mut(st, 'tough') ? 1.6 : 1;
+  let hpMul = mut(st, 'tough') ? 1.8 : 1;
   if (st.special === 'elite') hpMul *= 1.6;
   if (mut(st, 'bossy') && def.large) hpMul *= 1.6;
+  if (def.boss) hpMul *= { easy: 0.5, normal: 1, hard: 1.3 }[st.diff || 'normal'];
   if (isEndless(st) && st.night > map.nights) hpMul *= 1 + (st.night - map.nights) * 0.04;
   hpMul *= st.hordeHp || 1;
   const hp = def.hp * hpMul;
@@ -716,13 +779,15 @@ function squadLayout(st) {
   const L = st.lord, map = mapOf(st);
   const follow = st.order.mode === 'follow' && !L.dead;
   const out = {};
-  const ax = L.x, ay = L.y;
+  if (!st.order.flag) st.order.flag = defaultFlag(st);
+  const F = st.order.flag;
+  const ax = follow ? L.x : F.x, ay = follow ? L.y : F.y;
   if (!st._ff) st._ff = { x: 0, y: 1 };
   if (L.speed > 1) {
     st._ff.x += (L.fx - st._ff.x) * 0.05; st._ff.y += (L.fy - st._ff.y) * 0.05;
     const n = Math.hypot(st._ff.x, st._ff.y) || 1; st._ff.x /= n; st._ff.y /= n;
   }
-  const fx = st._ff.x, fy = st._ff.y, rx = -fy, ry = fx;
+  const fx = follow ? st._ff.x : F.fx, fy = follow ? st._ff.y : F.fy, rx = -fy, ry = fx;
   const groups = { inf: [], arch: [], cav: [] };
   const counts = {};
   for (const u of st.units) counts[u.plot] = (counts[u.plot] || 0) + 1;
@@ -731,13 +796,10 @@ function squadLayout(st) {
     const n = counts[p.id] || 0;
     if (!n) return;
     const sp = BUILD[p.b.kind].unit === 'cav' ? 1.4 : 1.05;
-    if (!follow) {
-      let ox = p.x - map.keep.x, oy = p.y - map.keep.y; const on = Math.hypot(ox, oy) || 1; ox /= on; oy /= on;
-      out[p.id] = { cx: p.x + ox * 3.8, cy: p.y + oy * 3.8, fx: ox, fy: oy, n, sp };
-    } else groups[BUILD[p.b.kind].unit].push({ p, n, sp });
+    groups[BUILD[p.b.kind].unit].push({ p, n, sp });
   });
-  if (follow) {
-    let back = 1.2;
+  {
+    let back = follow ? 1.2 : -2.5; // holding: the front rank stands on the banner
     const infN = groups.inf.reduce((a, q) => a + q.n, 0);
     const line = (list) => {
       if (!list.length) return;
@@ -781,6 +843,7 @@ function slotPos(lay, u) {
 function stepSoldiers(st, h, dt) {
   const lay = squadLayout(st);
   const night = st.phase === 'night';
+  { const F = st.order.flag; st.order.flagHill = (mapOf(st).hills || []).some(([hx, hy, hr]) => Math.hypot(hx - F.x, hy - F.y) < hr); }
   const L = st.lord;
   const follow = st.order.mode === 'follow' && !L.dead;
   const charging = night && st.order.chargeT > 0 && follow;
@@ -810,7 +873,7 @@ function stepSoldiers(st, h, dt) {
     const def = SOLDIER[u.t];
     const harch = !!(b && b.branch === 'horsearch');
     const ranged = def.ranged || harch;
-    const hillR = p && p.hill && !follow ? 3 : 0;
+    const hillR = !follow && st.order.flagHill ? 3 : 0;
     const range = ranged ? (harch ? 8 : def.range + (b && b.branch === 'long' ? 5 : 0)) + (has(st, 'marks') ? 2 : 0) + hillR : def.range;
     let speed = def.speed * (has(st, 'boots') ? 1.12 : 1) * (u.t === 'cav' && has(st, 'knights') ? 1.2 : 1);
     if (follow) speed = Math.max(speed, MARCH);
@@ -825,7 +888,7 @@ function stepSoldiers(st, h, dt) {
       let cx, cy, r;
       if (charging && !ranged) { cx = st.order.cx; cy = st.order.cy; r = 22; st.order.cx = L.x + st._ff.x * 6; st.order.cy = L.y + st._ff.y * 6; }
       else if (follow) { cx = L.x; cy = L.y; r = ranged ? Math.max(range, ar) : ar + 2; }
-      else { cx = sx; cy = sy; r = ranged ? range + 2 : 9; }
+      else { cx = st.order.flag.x; cy = st.order.flag.y; r = ranged ? range + 3 : 12; }
       const found = nearestEnemy(st, h, cx, cy, r, (e) => ranged || !ENEMY[e.t].fly);
       const near = ranged ? nearestEnemy(st, h, u.x, u.y, range, null) : null;
       tgt = near || found;
@@ -884,6 +947,7 @@ function stepEnemies(st, h, dt) {
   const map = mapOf(st), L = st.lord, k = map.keep;
   const speedMul = mut(st, 'swift') ? 1.3 : 1;
   const spawned = [];
+  const elod = st.enemies.length > 120, efr = (st.t * 60) | 0;
   for (const e of st.enemies) {
     const def = ENEMY[e.t];
     if (e.dead) {
@@ -910,7 +974,8 @@ function stepEnemies(st, h, dt) {
     if (e.rt <= 0) {
       e.rt = 0.3;
       e.tgt = 0; e.tk = '';
-      const aggro = def.ranged ? def.range : def.fly ? 7 : def.large ? 3.5 : 4.5;
+      // a shooter that has stood off out of reach for a while gives up and marches on the keep (no stalemates)
+      const aggro = e.march > 0 ? 1.5 : def.ranged ? def.range : def.fly ? 7 : def.large ? 3.5 : 4.5;
       let best = null, bd = aggro * aggro, bk = '';
       if (!L.dead) { const dd = d2(e.x, e.y, L.x, L.y); if (dd < bd) { bd = dd; best = L; bk = 'l'; } }
       query(h, h.fr, e.x, e.y, aggro, (u) => {
@@ -951,6 +1016,11 @@ function stepEnemies(st, h, dt) {
     }
     const dd = Math.hypot(tx - e.x, ty - e.y);
     const atKeep = !t && (def.fly || e.wp >= map.lanes[e.lane].pts.length) && dd <= KEEP.radius + def.range + 0.4;
+    if (e.march > 0) e.march -= dt;
+    if (def.ranged && t && e.tk !== 'b') {
+      if (e.hitT > 0) e.standoff = 0; else e.standoff = (e.standoff || 0) + dt;
+      if (e.standoff > 6) { e.standoff = 0; e.march = 8; e.rt = 0; }
+    }
     if ((t && dd <= reach) || atKeep) {
       e.vx *= 0.5; e.vy *= 0.5;
       e.fx = (tx - e.x) / (dd || 1); e.fy = (ty - e.y) / (dd || 1);
@@ -960,7 +1030,7 @@ function stepEnemies(st, h, dt) {
           fire(st, 'pt', e.x, e.y, { x: tx, y: ty, id: 0 }, 'breath', def.dmg, { aoe: 3.6 });
         } else if (def.ranged) {
           if (atKeep) hurtKeep(st, def.dmg, e.x, e.y);
-          else fire(st, e.tk, e.x, e.y, t, 'earrow', def.dmg, {});
+          else fire(st, e.tk, e.x, e.y, t, 'earrow', def.dmg, { by: e.id });
         } else {
           if (atKeep) hurtKeep(st, def.dmg, e.x, e.y);
           else if (e.tk === 'b') hurtBuilding(st, t, def.dmg * (def.fly ? 2 : 1));
@@ -985,7 +1055,8 @@ function stepEnemies(st, h, dt) {
       }
     }
     if (e.ghost > 0) e.ghost -= dt;
-    if (!def.fly) {
+    // big hordes push apart at half rate (alternate halves each step)
+    if (!def.fly && !(elod && ((e.id + efr) & 1))) {
       separate(h, e, def.radius, h.en, def.large ? 0.1 : 0.3);
       separate(h, e, def.radius, h.fr, def.large ? 0.05 : 0.2);
     }
@@ -1017,17 +1088,17 @@ function stepTowers(st, h, dt) {
     const def = BUILD.tower;
     b.cd -= dt;
     if (b.cd > 0) continue;
-    const range = def.range + extra + (p.hill ? 3 : 0) + (b.branch === 'ballista' ? 3 : 0) - (b.branch === 'flame' ? 4 : 0);
+    const range = def.range + extra + (p.hill ? 3 : 0) + (b.branch === 'ballista' ? 3 : 0) - (b.branch === 'flame' ? 2 : 0);
     let t;
     if (b.branch === 'ballista') {
       t = nearestEnemy(st, h, p.x, p.y, range, (e) => ENEMY[e.t].large) || nearestEnemy(st, h, p.x, p.y, range, null);
     } else t = nearestEnemy(st, h, p.x, p.y, range, null);
     if (!t) continue;
     const dmg = def.dmg[b.lv - 1];
-    if (b.branch === 'ballista') { b.cd = 2.4; fire(st, 'e', p.x, p.y - 1.5, t, 'bolt', dmg * 2.5, { large: 4 }); }
+    if (b.branch === 'ballista') { b.cd = 1.7; fire(st, 'e', p.x, p.y - 1.5, t, 'bolt', dmg * 2.5, { large: 4 }); }
     else if (b.branch === 'flame') {
-      b.cd = 1.4;
-      fire(st, 'pt', p.x, p.y - 1.5, { x: t.x, y: t.y, id: 0 }, 'flame', dmg * 0.9, { aoe: 3 });
+      b.cd = 1.1;
+      fire(st, 'pt', p.x, p.y - 1.5, { x: t.x, y: t.y, id: 0 }, 'flame', dmg * 0.9, { aoe: 3.4 });
     } else { b.cd = def.cd; fire(st, 'e', p.x, p.y - 1.5, t, 'arrow', dmg, {}); }
   }
 }
@@ -1062,7 +1133,7 @@ function stepShots(st, dt) {
     }
     if (!tgt) continue;
     if (s.tk === 'e') hurtEnemy(st, tgt, s.dmg, { arrow: s.kind === 'arrow', fire: s.fire, large: s.large });
-    else if (s.tk === 'u') hurtFriend(st, tgt, s.dmg, { arrow: true });
+    else if (s.tk === 'u') hurtFriend(st, tgt, s.dmg, { arrow: true, by: s.by });
     else if (s.tk === 'l') hurtLord(st, s.dmg);
     else if (s.tk === 'b') hurtBuilding(st, tgt, s.dmg);
   }
@@ -1100,7 +1171,8 @@ export function optionsHere(st) {
       opts: map.kinds.map((k) => {
         const def = BUILD[k], cost = costOf(st, def.cost[0]);
         const full = def.max && st.plots.filter((q) => q.b && q.b.kind === k).length >= def.max;
-        return { key: k, icon: def.icon, label: def.name, desc: full ? `${def.max}채까지` : def.desc, cost, cmd: { type: 'build', plot: p.id, kind: k }, ok: st.gold >= cost && !full, full };
+        const capped = def.unit && st.units.length >= ARMY_CAP;
+        return { key: k, icon: def.icon, label: def.name, desc: full ? `${def.max}채까지` : capped ? `군대 가득(${ARMY_CAP}명): 빈자리가 나면 병사가 와요` : def.desc, cost, cmd: { type: 'build', plot: p.id, kind: k }, ok: st.gold >= cost && !full, full };
       }),
     };
   }
@@ -1119,7 +1191,7 @@ export function optionsHere(st) {
       opts: [...Object.entries(def.branch).map(([k, br]) => ({ key: k, icon: br.icon, label: br.name, desc: br.desc, cost, cmd: { type: 'upgrade', plot: p.id, branch: k }, ok: st.gold >= cost })), sell],
     };
   }
-  const nextDesc = def.size ? `인원 ${squadSize(st, b)}→${squadSize(st, { ...b, lv: b.lv + 1 })}` : def.income ? `수입 ${def.income[b.lv - 1]}→${def.income[b.lv]}` : '공격력·체력 증가';
+  const nextDesc = def.size ? (st.units.length >= ARMY_CAP ? `더 세게 · 군대 가득(${ARMY_CAP}명)이라 인원은 그대로` : `인원 ${squadSize(st, b)}→${squadSize(st, { ...b, lv: b.lv + 1 })} · 더 세게`) : def.income ? `수입 ${def.income[b.lv - 1]}→${def.income[b.lv]}` : '공격력·체력 증가';
   return {
     kind: 'up', plot: p, title,
     opts: [{ key: 'up', icon: '⬆️', label: `${b.lv + 1}단계`, desc: nextDesc, cost, cmd: { type: 'upgrade', plot: p.id }, ok: st.gold >= cost }, sell],
@@ -1138,6 +1210,22 @@ export function load(json) {
     && Array.isArray(st.plots) && Array.isArray(st.units) && Array.isArray(st.enemies) && Array.isArray(st.spawnQ)
     && st.lord && st.keep && st.order && st.stats && st.input !== undefined && ['day', 'night', 'dawn'].includes(st.phase);
   if (!ok) throw new Error('bad save');
+  // every inner value the game reads must be usable, or the save is refused rather than crashing later
+  const fin = (...v) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
+  const nLanes = MAPS[st.mapIndex].lanes.length;
+  const good = fin(st.gold, st.t, st.nightT || 0, st.seed, st.rs) && Number.isInteger(st.night) && st.night >= 1
+    && WEAPONS[st.weapon] && Array.isArray(st.perks) && st.perks.every((k) => PERKS[k]) && Array.isArray(st.muts) && st.muts.every((k) => MUTATORS[k])
+    && [1, 2, 3].includes(st.keep.lv) && fin(st.keep.hp, st.keep.maxHp) && Array.isArray(st.keep.cds)
+    && fin(st.lord.x, st.lord.y, st.lord.hp, st.lord.maxHp) && ['follow', 'guard'].includes(st.order.mode)
+    && (!st.order.flag || fin(st.order.flag.x, st.order.flag.y, st.order.flag.fx, st.order.flag.fy))
+    && st.plots.every((p) => p && Number.isInteger(p.id) && fin(p.x, p.y) && Number.isInteger(p.ring)
+      && (p.b === null || (p.b && BUILD[p.b.kind] && [1, 2, 3].includes(p.b.lv) && fin(p.b.hp, p.b.maxHp)
+        && (!p.b.branch || (BUILD[p.b.kind].branch && BUILD[p.b.kind].branch[p.b.branch])))))
+    && st.units.every((u) => u && SOLDIER[u.t] && fin(u.x, u.y, u.hp, u.maxHp, u.id) && st.plots.some((p) => p.id === u.plot))
+    && st.enemies.every((e) => e && ENEMY[e.t] && fin(e.x, e.y, e.hp, e.maxHp, e.id) && Number.isInteger(e.lane) && e.lane >= 0 && e.lane < nLanes)
+    && st.spawnQ.every((q) => q && ENEMY[q.type] && fin(q.t) && Number.isInteger(q.lane) && q.lane >= 0 && q.lane < nLanes)
+    && (!st.preview || (Array.isArray(st.preview) && st.preview.every((p) => p && Array.isArray(p.list) && p.list.every((t) => ENEMY[t]))));
+  if (!good) throw new Error('bad save values');
   st.events = [];
   st.shots = Array.isArray(st.shots) ? st.shots : [];
   st.input = { x: 0, y: 0 };

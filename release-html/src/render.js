@@ -14,7 +14,7 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 export const TILT = 0.74;
 
 const COL = {
-  inf: '#3e6fb8', arch: '#3d8b4f', cav: '#8a5a32', lord: '#e7b43a',
+  inf: '#3e6fb8', arch: '#2a9bb0', cav: '#8a5a32', lord: '#e7b43a',
   goblin: '#7aa83a', orc: '#4f6b2c', orcarch: '#5d7a2e', skel: '#e6e0cf', harpy: '#8c5aa6', troll: '#6f8291', chief: '#5a6b7a', dragon: '#b8352b',
   wraith: '#4b5a8c', lich: '#3c3550',
 };
@@ -79,7 +79,7 @@ export function updateCamera(R, st, dt) {
   // keep the map edge from drifting far into view
   const hw = R.w / 2 / R.cam.s, hh = R.h / 2 / R.cam.s / TILT;
   R.cam.x = Math.max(hw - 4, Math.min(map.w - hw + 4, R.cam.x));
-  R.cam.y = Math.max(hh - 4, Math.min(map.h - hh + 6 + R.offNow / (R.cam.s * TILT), R.cam.y));
+  R.cam.y = Math.max(hh - 4 - 70 / (R.cam.s * TILT), Math.min(map.h - hh + 6 + R.offNow / (R.cam.s * TILT), R.cam.y));
   if (hw * 2 > map.w + 8) R.cam.x = map.w / 2;
   if (R.cam.shake > 0) R.cam.shake = Math.max(0, R.cam.shake - dt * 2.5);
 }
@@ -192,6 +192,10 @@ function drawPerson(R, o, col, size, opts = {}) {
   ctx.fillStyle = o.hitT > 0 ? '#fff' : (opts.head || '#e8c39e');
   ctx.beginPath(); ctx.arc(x, y - bh - bw * 0.05, bw * 0.36, 0, Math.PI * 2); ctx.fill();
   if (R.lite && !opts.full) return;
+  if (opts.gear) {
+    ctx.fillStyle = '#9aa3ad'; ctx.beginPath(); ctx.arc(x, y - bh - bw * 0.1, bw * 0.38, Math.PI, 0); ctx.fill();
+    if (opts.gear > 2) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - bw * 0.06, y - bh - bw * 0.62, bw * 0.12, bw * 0.3); }
+  }
   // weapon
   const fx = o.fx || 0, fy = o.fy || 1;
   const atk = o.atk > 0 ? 1 : 0;
@@ -346,6 +350,11 @@ function drawBuilding(R, st, p) {
     const top = sy(R, p.y + 0.9) - (3.4 + b.lv * 0.5) * s;
     ctx.fillStyle = '#6e6d73';
     for (let i = 0; i < 3; i++) ctx.fillRect(sx(R, p.x - 0.9) + i * 0.7 * s, top - 0.4 * s, 0.4 * s, 0.4 * s);
+    for (let i = 0; i < Math.min(3, b.lv + 1) && !R.lite; i++) { // the tower's archers
+      const ax = sx(R, p.x - 0.55) + i * 0.55 * s;
+      ctx.fillStyle = COL.arch; ctx.fillRect(ax - 0.17 * s, top - 0.95 * s, 0.34 * s, 0.45 * s);
+      ctx.fillStyle = '#e8c39e'; ctx.beginPath(); ctx.arc(ax, top - 1.08 * s, 0.16 * s, 0, Math.PI * 2); ctx.fill();
+    }
     if (b.branch === 'flame') { ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.arc(sx(R, p.x), top - 0.6 * s, 0.35 * s, 0, Math.PI * 2); ctx.fill(); }
   } else {
     const w = { barracks: 3.0, range: 2.6, stable: 3.4 }[b.kind] * sc;
@@ -466,6 +475,8 @@ function drawSoldier(R, st, u, b) {
     drawHorse(R, u, '#6a4a2c', b && b.branch === 'lancer' ? '#2c4f8a' : COL.inf);
   } else {
     const opts = u.t === 'arch' ? { weapon: 'bow', head: '#e8c39e' } : { weapon: b && b.branch === 'pike' ? 'spear' : 'sword', shield: b && b.branch === 'shield' };
+    const lv = b ? b.lv : 1;
+    opts.gear = lv >= 3 ? 3 : lv >= 2 || (st.perks || []).includes('armor') ? 2 : 0;
     drawPerson(R, u, b && b.branch === 'fire' && u.t === 'arch' ? '#8a4b2a' : COL[u.t], 0.85, opts);
   }
   if (u.vet > 0 && R.cam.s > 14) {
@@ -539,6 +550,21 @@ function drawFx(R, dt) {
     }
   }
   R.fx = keep.length > 400 ? keep.slice(-400) : keep;
+}
+
+// The keep off screen: a small castle marker at the edge pointing home.
+function drawKeepMarker(R, st) {
+  const k = mapOf(st).keep, ctx = R.ctx, pad = 40;
+  let px = sx(R, k.x), py = sy(R, k.y);
+  if (px > -20 && px < R.w + 20 && py > 40 && py < R.h + 20) return;
+  const cx = R.w / 2, cy = R.h / 2, vx = px - cx, vy = py - cy;
+  const f = Math.min((R.w / 2 - pad) / Math.abs(vx || 1e-6), (R.h / 2 - pad - 24) / Math.abs(vy || 1e-6));
+  px = cx + vx * f; py = cy + vy * f;
+  ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(vy, vx));
+  ctx.fillStyle = 'rgba(231,180,58,0.95)'; ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(12, -9); ctx.lineTo(12, 9); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = 'rgba(20,16,10,0.75)'; ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏰', px, py + 1);
 }
 
 // Arrows at the screen edge and banners at lane mouths: where tonight's foes will come from.
@@ -642,6 +668,21 @@ export function render(R, st, dt, ui = {}) {
   for (const u of st.units) if (inView(u.x, u.y)) items.push({ y: u.y, f: (R2, o) => drawSoldier(R2, st, o, bmap[o.plot]), o: u });
   for (const e of st.enemies) if (inView(e.x, e.y)) items.push({ y: e.y + (ENEMY[e.t].fly ? 3 : 0), f: drawEnemy, o: e });
   if (!L.dead) items.push({ y: L.y, f: () => drawLord(R, st) });
+  // the banner the lord planted: the army holds here
+  if (st.order.mode === 'guard' && st.order.flag && st.units.length) {
+    const F = st.order.flag, s = R.cam.s, x = sx(R, F.x), y = sy(R, F.y);
+    if (st.phase === 'night') {
+      ctx.strokeStyle = 'rgba(90,150,255,0.3)'; ctx.lineWidth = Math.max(1.5, s * 0.1); ctx.setLineDash([s * 0.6, s * 0.5]);
+      ctx.beginPath(); ctx.ellipse(x, y, 12 * s, 12 * s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    items.push({ y: F.y, f: () => {
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(2, s * 0.12);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 3.6 * s); ctx.stroke();
+      const w = Math.sin(R.t * 5) * 0.15 * s;
+      ctx.fillStyle = '#2f5fae'; ctx.strokeStyle = '#f3e6c4'; ctx.lineWidth = Math.max(1, s * 0.06);
+      ctx.beginPath(); ctx.moveTo(x, y - 3.6 * s); ctx.lineTo(x + 1.5 * s, y - 3.3 * s + w); ctx.lineTo(x, y - 2.7 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } });
+  }
   if (st.phase === 'night' && !L.dead && st.order.mode === 'follow') {
     const ar = auraR(st);
     ctx.strokeStyle = 'rgba(255,215,80,0.28)'; ctx.lineWidth = Math.max(1.5, R.cam.s * 0.1); ctx.setLineDash([R.cam.s * 0.6, R.cam.s * 0.5]);
@@ -666,6 +707,7 @@ export function render(R, st, dt, ui = {}) {
     ctx.strokeRect(0, 0, R.w, R.h);
   }
   if (st.phase === 'day') drawLanePreview(R, st);
+  drawKeepMarker(R, st);
   if (st.phase === 'night') drawThreatArrows(R, st);
   if (ui.hint) drawHint(R, ui.hint);
 }

@@ -53,13 +53,16 @@ export function botDay(st, policy) {
     return command(st, { type: 'build', plot: p.id, kind }).ok;
   };
   if (policy === 'turtle') {
-    // only barracks, near the first lane
+    // a turtling player: a few farms, then barracks; the army holds at the keep, the lord stays home
     while (guard++ < 20) {
+      if (count(st, 'farm') < Math.min(4, st.night) && tryBuild('farm', 'far')) continue;
+      if (st.keep.lv < 3 && st.night >= 3 + (st.keep.lv - 1) * 3 && command(st, { type: 'keep' }).ok) continue;
       if (!tryBuild('barracks', entries[0] || map.keep)) {
         const up = st.plots.find((p) => p.b && p.b.lv < 3 && p.b.lv < st.keep.lv + 1);
         if (!up || !command(st, { type: 'upgrade', plot: up.id, branch: 'shield' }).ok) break;
       }
     }
+    command(st, { type: 'mode', mode: 'guard' });
     command(st, { type: 'night' });
     return;
   }

@@ -41,7 +41,7 @@ export const BUILD = {
   range: {
     name: '사격장', icon: '🏹', desc: '궁수 분대. 하피를 떨군다', cost: [7, 10, 15], unit: 'arch', size: [12, 20, 32], hp: [200, 280, 380], radius: 1.8,
     branch: {
-      fire: { name: '불화살', icon: '🔥', desc: '해골이 다시 못 일어난다. 피해 1.4배' },
+      fire: { name: '불화살', icon: '🔥', desc: '해골·망령이 다시 못 일어난다. 그들에게 피해 1.8배' },
       long: { name: '장궁병', icon: '🎯', desc: '사거리 +5m' },
     },
   },
@@ -53,11 +53,11 @@ export const BUILD = {
     },
   },
   tower: {
-    name: '망루', icon: '🗼', desc: '스스로 쏘는 탑', cost: [9, 13, 18], hp: [300, 420, 560], radius: 1.4,
-    dmg: [30, 44, 60], cd: 1.0, range: 12,
+    name: '망루', icon: '🗼', desc: '탑 위 궁수들이 멀리 쏜다', cost: [9, 13, 18], hp: [300, 420, 560], radius: 1.4,
+    dmg: [46, 66, 90], cd: 1.0, range: 12,
     branch: {
       ballista: { name: '노포', icon: '🎯', desc: '느리지만 트롤에게 큰 피해' },
-      flame: { name: '화염탑', icon: '🔥', desc: '주변을 태운다. 해골에 강함' },
+      flame: { name: '화염탑', icon: '🔥', desc: '10m 안을 태운다. 해골·망령에 강함' },
     },
   },
 };
@@ -72,16 +72,16 @@ export const KEEP = {
 
 // Enemies. cost = wave budget points, gold = coins dropped.
 export const ENEMY = {
-  goblin:  { name: '고블린', icon: '👺', hp: 22,  dmg: 4,  cd: 0.9, range: 1.1, speed: 4.4, radius: 0.38, cost: 0.77, gold: 0.5 },
-  orc:     { name: '오크', icon: '👹', hp: 66,  dmg: 10, cd: 1.2, range: 1.3, speed: 3.6, radius: 0.5,  cost: 1.9, gold: 1 },
-  orcarch: { name: '오크 궁수', icon: '🏹', hp: 40, dmg: 7, cd: 1.6, range: 9.5, speed: 3.6, radius: 0.45, cost: 1.9, gold: 1, ranged: true },
-  skel:    { name: '해골', icon: '💀', hp: 48,  dmg: 9,  cd: 1.1, range: 1.2, speed: 3.4, radius: 0.45, cost: 1.7, gold: 1, arrowResist: 0.35, revive: true },
-  harpy:   { name: '하피', icon: '🦅', hp: 38,  dmg: 7,  cd: 1.0, range: 1.2, speed: 5.2, radius: 0.45, cost: 2.3, gold: 1.5, fly: true },
-  wraith:  { name: '망령 기사', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
-  troll:   { name: '트롤', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2 },
-  chief:   { name: '트롤 족장', icon: '👑', hp: 4000, dmg: 70, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2 },
-  lich:    { name: '해골 왕', icon: '☠️', hp: 5000, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
-  dragon:  { name: '드래곤', icon: '🐉', hp: 18000, dmg: 70, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
+  goblin:  { name: '고블린', vs: '누구나', icon: '👺', hp: 22,  dmg: 4,  cd: 0.9, range: 1.1, speed: 4.4, radius: 0.38, cost: 0.77, gold: 0.5 },
+  orc:     { name: '오크', vs: '보병', icon: '👹', hp: 66,  dmg: 10, cd: 1.2, range: 1.3, speed: 3.6, radius: 0.5,  cost: 1.9, gold: 1, arrowResist: 0.8 },
+  orcarch: { name: '오크 궁수', vs: '기병·방패병', icon: '🏹', hp: 40, dmg: 7, cd: 1.6, range: 9.5, speed: 3.6, radius: 0.45, cost: 1.9, gold: 1, ranged: true },
+  skel:    { name: '해골', vs: '불화살·화염탑', icon: '💀', hp: 48,  dmg: 9,  cd: 1.1, range: 1.2, speed: 3.4, radius: 0.45, cost: 1.7, gold: 1, arrowResist: 0.4, meleeResist: 0.85, revive: true },
+  harpy:   { name: '하피', vs: '궁수·망루', icon: '🦅', hp: 38,  dmg: 7,  cd: 1.0, range: 1.2, speed: 5.2, radius: 0.45, cost: 2.3, gold: 1.5, fly: true },
+  wraith:  { name: '망령 기사', vs: '보병·기병·불', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
+  troll:   { name: '트롤', vs: '창병·노포', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2, arrowResist: 0.65 },
+  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 6500, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
+  lich:    { name: '해골 왕', vs: '불화살·기병', icon: '☠️', hp: 7500, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
+  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 19000, dmg: 80, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
 };
 
 // Perks: picked before a map. Unlocked by player level.
@@ -108,11 +108,11 @@ export const PERKS = {
 
 // Mutators: harder runs for more score and XP.
 export const MUTATORS = {
-  tough:   { name: '단단한 적', icon: '💪', desc: '적 체력 +60%', score: 0.3, unlock: 3 },
-  horde:   { name: '대군', icon: '👥', desc: '3밤부터 적 수 +50%', score: 0.3, unlock: 4 },
+  tough:   { name: '단단한 적', icon: '💪', desc: '적 체력 +80%', score: 0.3, unlock: 3 },
+  horde:   { name: '대군', icon: '👥', desc: '2밤부터 적 수 +60%', score: 0.3, unlock: 4 },
   swift:   { name: '빠른 적', icon: '💨', desc: '적 속도 +30%', score: 0.3, unlock: 5 },
-  poor:    { name: '가난', icon: '🪙', desc: '3밤부터 새벽 수입 -30%', score: 0.25, unlock: 6 },
-  frail:   { name: '나약한 영주', icon: '🩸', desc: '영주 체력 절반, 부활 20초', score: 0.25, unlock: 7 },
+  poor:    { name: '가난', icon: '🪙', desc: '새벽 수입 -40%', score: 0.25, unlock: 6 },
+  frail:   { name: '나약한 영주', icon: '🩸', desc: '영주 체력 절반, 깃발 범위 -40%, 부활 20초', score: 0.25, unlock: 7 },
   ruin:    { name: '폐허', icon: '🏚️', desc: '무너진 건물이 다시 서지 않음', score: 0.4, unlock: 9 },
   bossy:   { name: '강철 우두머리', icon: '👑', desc: '보스와 트롤 체력 +60%', score: 0.3, unlock: 12 },
   greedy:  { name: '굶주린 군대', icon: '🍖', desc: '새벽에 병사 절반만 보충', score: 0.35, unlock: 14 },
@@ -141,7 +141,7 @@ function forest(cx, cy, n, spread, seed) {
 
 export const MAPS = [
   {
-    id: 'meadow', hard: 1.35, name: '푸른 들판', sub: '첫 번째 영지', nights: 7, w: 96, h: 72, keep: { x: 48, y: 38 },
+    id: 'meadow', layout: { rings: [10.5, 16.5, 22.5] }, hard: 1.35, name: '푸른 들판', sub: '첫 번째 영지', nights: 7, w: 96, h: 72, keep: { x: 48, y: 38 },
     ground: '#6f8f4e', ground2: '#668748', startGold: 14,
     kinds: ['farm', 'barracks', 'range'],
     obstacles: [
@@ -159,7 +159,7 @@ export const MAPS = [
     boss: {}, special: [],
   },
   {
-    id: 'river', hard: 1.8, name: '갈대 강가', sub: '해골이 강을 건너온다', nights: 9, w: 110, h: 78, keep: { x: 52, y: 42 },
+    id: 'river', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 2, gateD: 28 }, hard: 1.8, name: '갈대 강가', sub: '해골이 강을 건너온다', nights: 9, w: 110, h: 78, keep: { x: 52, y: 42 },
     ground: '#728f52', ground2: '#6a874c', startGold: 18,
     kinds: ['farm', 'barracks', 'range', 'stable'],
     obstacles: [
@@ -174,12 +174,12 @@ export const MAPS = [
       { name: '서쪽 숲길', pts: [[0, 40], [24, 40], [45, 42]], from: 2 },
       { name: '북쪽 언덕', pts: [[44, 0], [46, 20], [50, 34]], from: 6 },
     ],
-    pool: (n) => n <= 2 ? { goblin: 0.5, orc: 0.5 } : { goblin: 0.15, orc: 0.3, skel: 0.55 },
+    pool: (n) => n <= 2 ? { goblin: 0.5, orc: 0.5 } : n <= 5 ? { goblin: 0.3, orc: 0.35, skel: 0.35 } : { goblin: 0.15, orc: 0.35, skel: 0.5 },
     budget: (n) => 6 + n * 3.6 + n * n * 1.35,
-    boss: {}, special: [[4, 'rush'], [8, 'elite']],
+    boss: {}, special: [[5, 'rush'], [8, 'elite']],
   },
   {
-    id: 'forest', hard: 2.0, name: '검은 숲', sub: '하늘에서 하피가 온다', nights: 10, w: 112, h: 84, keep: { x: 56, y: 44 },
+    id: 'forest', layout: { rings: [10.5, 16.5, 23], roadFrom: 1, roadW: 8, gateD: 30 }, hard: 2.0, name: '검은 숲', sub: '하늘에서 하피가 온다', nights: 10, w: 112, h: 84, keep: { x: 56, y: 44 },
     ground: '#5f7d45', ground2: '#587541', startGold: 20,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
@@ -198,7 +198,7 @@ export const MAPS = [
     boss: {}, special: [[3, 'air'], [6, 'rush'], [9, 'air']],
   },
   {
-    id: 'hills', hard: 2.15, name: '바람 언덕', sub: '오크 궁수 부대', nights: 10, w: 118, h: 84, keep: { x: 59, y: 44 },
+    id: 'hills', layout: { rings: [11, 19], gateD: 24 }, hard: 2.15, name: '바람 언덕', sub: '오크 궁수 부대', nights: 10, w: 118, h: 84, keep: { x: 59, y: 44 },
     ground: '#869356', ground2: '#7d8a50', startGold: 22,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
@@ -217,7 +217,7 @@ export const MAPS = [
     boss: {}, special: [[4, 'elite'], [7, 'rush'], [10, 'elite']],
   },
   {
-    id: 'pass', hard: 2.3, name: '바위 고개', sub: '트롤과 그 족장', nights: 11, w: 116, h: 84, keep: { x: 58, y: 48 },
+    id: 'pass', layout: { rings: [10.5, 15.5], gateD: 34 }, hard: 2.3, name: '바위 고개', sub: '트롤과 그 족장', nights: 11, w: 116, h: 84, keep: { x: 58, y: 48 },
     ground: '#7d8657', ground2: '#757e51', startGold: 24,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
@@ -237,7 +237,7 @@ export const MAPS = [
     boss: { 11: ['chief'] }, special: [[4, 'siege'], [8, 'rush']],
   },
   {
-    id: 'marsh', hard: 2.4, name: '안개 늪', sub: '망령 기사와 해골 왕', nights: 11, w: 116, h: 86, keep: { x: 58, y: 44 },
+    id: 'marsh', layout: { rings: [10.5, 17, 24], roadFrom: 1, roadW: 10, gateD: 20 }, hard: 2.4, name: '안개 늪', sub: '망령 기사와 해골 왕', nights: 11, w: 116, h: 86, keep: { x: 58, y: 44 },
     ground: '#5d7552', ground2: '#566d4c', startGold: 24,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
@@ -256,7 +256,7 @@ export const MAPS = [
     boss: { 11: ['lich'] }, special: [[3, 'air'], [6, 'elite'], [9, 'rush']],
   },
   {
-    id: 'frost', hard: 2.5, name: '서리 요새', sub: '얼어붙은 길로 온 대군', nights: 12, w: 120, h: 86, keep: { x: 60, y: 46 },
+    id: 'frost', layout: { rings: [12, 20, 28], roadFrom: 2, roadW: 11, gateD: 26 }, hard: 2.5, name: '서리 요새', sub: '얼어붙은 길로 온 대군', nights: 12, w: 120, h: 86, keep: { x: 60, y: 46 },
     ground: '#8f9a8c', ground2: '#879285', startGold: 26,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
@@ -270,12 +270,12 @@ export const MAPS = [
       { name: '남서 길', pts: [[0, 86], [22, 70], [52, 52]], from: 4 },
       { name: '남동 길', pts: [[120, 86], [98, 70], [68, 52]], from: 6 },
     ],
-    pool: (n) => n <= 3 ? { goblin: 0.25, orc: 0.4, orcarch: 0.2, wraith: 0.15 } : { orc: 0.3, orcarch: 0.15, wraith: 0.15, harpy: 0.15, troll: 0.25 },
+    pool: (n) => n <= 3 ? { goblin: 0.3, orc: 0.45, orcarch: 0.25 } : { goblin: 0.1, orc: 0.3, orcarch: 0.15, wraith: 0.15, harpy: 0.15, troll: 0.15 },
     budget: (n) => 11 + n * 4.6 + n * n * 1.95,
     boss: { 12: ['chief', 'chief'] }, special: [[3, 'rush'], [6, 'siege'], [9, 'air']],
   },
   {
-    id: 'ash', hard: 2.6, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },
+    id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.6, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },
     ground: '#7a7458', ground2: '#726c52', startGold: 26,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
