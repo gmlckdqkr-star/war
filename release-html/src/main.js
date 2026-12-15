@@ -577,7 +577,7 @@ function infoScreen(back) {
       <span>그림·소리</span><span>시제품이라 도형으로 그렸고 소리는 아직 없습니다</span></div>
     <h3>조작</h3>
     <p class="sub">화면 아무 곳이나 누르고 끌면 영주가 움직입니다 · 빈 터에 멈추면 지을 것이 나옵니다 · 성 앞에 서면 성을 키웁니다<br>
-    밤: 🚩 따르라 / 🛡️ 지켜라 · 📯 돌격(무기 기술) · 키보드: WASD·방향키, F 따르라, Space 돌격, Enter 밤 시작, Esc 멈춤</p>
+    밤: 🚩 따르라 / 🛡️ 지켜라 · 📯 돌격(무기 기술) · 키보드: 방향키로 이동, 스페이스 돌격, 엔터 밤 시작</p>
     <div class="row act">${btn('bBack', '돌아가기', 'pri')}${btn('bPriv', '개인정보 처리방침')}</div>
   </div>`);
   screenBack = back;
@@ -937,7 +937,7 @@ function onEvent(ev) {
   if (ev.e === 'ruin') vibe(25);
   if (ev.e === 'keep') tip('🏰 성이 커졌습니다! 새 터가 열렸어요', 2.5);
   if (ev.e === 'keepHit') { const now = performance.now(); if (now - (onEvent.kt ?? -1e9) > 6000) { onEvent.kt = now; tip(`🏰 성이 공격받고 있어요! (${Math.round(ev.f * 100)}%)`, 2); vibe(50); } }
-  if (ev.e === 'bhit') { const now = performance.now(); if (now - (onEvent.bt ?? -1e9) > 8000) { onEvent.bt = now; const d = BUILD[ev.kind]; tip(`${d ? d.icon + ' ' + josa(d.name, '이', '가') : '건물이'} 공격받아요`, 1.6); } }
+  if (ev.e === 'bhit') { const now = performance.now(); if (now - (onEvent.bt ?? -1e9) > 8000 && now - (onEvent.kt ?? -1e9) > 3000) { onEvent.bt = now; const d = BUILD[ev.kind]; tip(`${d ? d.icon + ' ' + josa(d.name, '이', '가') : '건물이'} 공격받아요`, 1.6); } }
   if (ev.e === 'push') tip('⚠️ 다음 무리가 몰려옵니다', 1.6);
   if (ev.e === 'reserve') tip(`🔁 예비대 ${ev.n}명이 합류했습니다`, 1.6);
   if (ev.e === 'lordUp') tip('🐎 영주가 다시 일어났습니다', 1.4);

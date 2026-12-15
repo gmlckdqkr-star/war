@@ -47,6 +47,12 @@ async function checkLayout(page, label) {
       if (hb[i].contains(hb[j]) || hb[j].contains(hb[i])) continue;
       if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap.push(`${hb[i].id || hb[i].className}/${hb[j].id || hb[j].className}`);
     }
+    // floating text boxes must not cover each other
+    const boxes = ['guide', 'tip', 'banner', 'build', 'nightBtn', 'hud'].map((id) => document.getElementById(id)).filter((el) => el && vis(el));
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i].getBoundingClientRect(), c = boxes[j].getBoundingClientRect();
+      if (a.left < c.right - 2 && c.left < a.right - 2 && a.top < c.bottom - 2 && c.top < a.bottom - 2) overlap.push(`${boxes[i].id}/${boxes[j].id}`);
+    }
     const latin = [...document.querySelectorAll('body *')].filter((el) => vis(el) && el.children.length === 0 && /[A-Za-z]{2,}/.test(el.textContent)).map((el) => el.textContent.trim().slice(0, 20));
     const act = document.querySelector('.panel .row.act');
     if (act && act.getBoundingClientRect().bottom > innerHeight + 1) clip.push('menu buttons below the fold');
@@ -227,7 +233,7 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   res(mode1 !== mode0 && moving, '두 손가락: 이동하면서 버튼 누르기', `명령 ${mode0}→${mode1}, 이동 중 ${moving}`);
   // keep under attack shows a warning
   await page.waitForTimeout(1700);
-  await page.evaluate(() => { const g = window.__game, st = g.st, k = g.map.keep; g.step(400); for (let i = 0; i < 4; i++) st.spawnQ.unshift({ t: 0, type: 'troll', lane: 0 }); g.step(2); st.enemies.forEach((e) => { if (e.t === 'troll') { e.x = k.x + 5; e.y = k.y + 1; } }); });
+  await page.evaluate(() => { const g = window.__game, st = g.st, k = g.map.keep; g.step(400); for (let i = 0; i < 4; i++) st.spawnQ.unshift({ t: 0, type: 'troll', lane: 0 }); g.step(2); st.units = []; st.plots.forEach((p) => { p.b = null; }); st.lord.x = k.x - 20; st.enemies.forEach((e) => { if (e.t === 'troll') { e.x = k.x + 5; e.y = k.y + 1; } }); });
   let warn = '';
   for (let i = 0; i < 30 && !/성이 공격/.test(warn); i++) { await page.waitForTimeout(100); warn = await page.evaluate(() => document.getElementById('tip').textContent); }
   res(/성이 공격/.test(warn), '성이 공격받으면 경고', warn);

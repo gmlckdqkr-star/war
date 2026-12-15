@@ -22,7 +22,7 @@ export const WEAPONS = {
 // Soldiers. vsLarge multiplies damage on trolls and bosses, arrowArmor multiplies arrow damage taken.
 export const SOLDIER = {
   inf:  { name: '보병', hp: 52,  dmg: 5.2,  cd: 1.0, range: 1.3, speed: 4.9, radius: 0.45, air: false },
-  arch: { name: '궁수', hp: 28,  dmg: 4.2,  cd: 1.25, range: 11, speed: 4.9, radius: 0.42, air: true, ranged: true },
+  arch: { name: '궁수', hp: 28,  dmg: 5.2,  cd: 1.25, range: 11, speed: 4.9, radius: 0.42, air: true, ranged: true },
   cav:  { name: '기병', hp: 80, dmg: 10, cd: 1.1, range: 1.5, speed: 7.0, radius: 0.6, air: false, chargeBonus: 15 },
 };
 
@@ -39,7 +39,7 @@ export const BUILD = {
     },
   },
   range: {
-    name: '사격장', icon: '🏹', desc: '궁수 분대. 하피를 떨군다', cost: [8, 11, 17], unit: 'arch', size: [12, 20, 32], hp: [200, 280, 380], radius: 1.8,
+    name: '사격장', icon: '🏹', desc: '궁수 분대. 하피를 떨군다', cost: [7, 10, 15], unit: 'arch', size: [12, 20, 32], hp: [200, 280, 380], radius: 1.8,
     branch: {
       fire: { name: '불화살', icon: '🔥', desc: '해골이 다시 못 일어난다. 피해 1.4배' },
       long: { name: '장궁병', icon: '🎯', desc: '사거리 +5m' },
