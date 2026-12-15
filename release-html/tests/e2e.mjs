@@ -320,6 +320,7 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
     const { ctx, page } = await open({ w, h });
     await page.click('#bPlay'); await page.waitForTimeout(300);
     await page.evaluate((big) => { const g = window.__game, st = g.st; g.profile.set.big = big; document.documentElement.classList.toggle('bigtext', big);
+      g.map.kinds = ['farm', 'barracks', 'range', 'stable', 'tower']; // as on lands 3-8
       st.gold = 999; st.keep.lv = 3; const p = st.plots.filter((q) => !q.b && q.ring === 0).sort((a, c) => a.x - c.x)[0]; st.lord.x = p.x; st.lord.y = p.y; st.lord.vx = st.lord.vy = 0; }, big);
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => { const c = document.getElementById('cards'), a = document.getElementById('act'); const cr = c.getBoundingClientRect(), ar = a.getBoundingClientRect();

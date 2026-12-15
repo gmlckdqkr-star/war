@@ -916,7 +916,7 @@ function defeatTip() {
   if (st.units.length + st.stats.lost < 20 && st.night >= 3) return '💡 병사가 적습니다. 막사·사격장을 더 짓고 올려 보세요.';
   if (st.keep.lv === 1 && st.night >= 4) return '💡 성 앞에 서서 성을 키우면 새 터가 열리고 수입이 늘어요.';
   if (st.stats.lordDeaths >= 3) return '💡 영주가 자주 쓰러졌습니다. 🚩 따르라로 병사를 곁에 두고 싸워 보세요.';
-  if (st.diff !== 'easy' && (profile.maps[mapOf(st).id] || {}).clears === undefined && st.night >= 3) return '💡 이 영지가 버겁다면 준비 화면에서 🌱 쉬움으로 골라 보세요. 적이 45% 적고 보스 체력이 절반입니다.';
+  if (st.diff !== 'easy' && (profile.maps[mapOf(st).id] || {}).clears === undefined && st.night >= 3) return '💡 이 영지가 버겁다면 준비 화면에서 🌱 쉬움으로 골라 보세요. 적이 45% 적고 보스 체력이 40%입니다.';
   return '💡 일시정지 화면에 다음 밤 적과 맞서기 좋은 병사(→)가 적혀 있어요. 그 병사의 건물을 올려 보세요.';
 }
 function applySettings() {
