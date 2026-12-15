@@ -1,0 +1,37 @@
+# Gate 1 (lord banner) bot check  seeds=10  battle=300s
+defender wins: no input 0/10, stays at the gate 0/10, rides to the worst threat 10/10
+unattended (no input): gate broke at avg 87s (ram starts at 4 s), east broke at avg 68s (ladders start ~10 s); tunnel opens at 210s by design
+two or more threats past half way after 2:00: avg 122 s per battle
+
+| seed | lord | result | t (s) | lord hp | gate broke | east broke | tunnel open | 2+ hot after 2:00 | charges hit/knocked/killed | horn | attackers | defenders | max in keep | gate hp |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | no input | **LORD FELL** | 148 | 0% | 87s | 67s | - | 28s | 0/0/0 | - | 893/984 | 34/276 | 50 | 0% |
+| 2 | no input | **LORD FELL** | 256 | 0% | - | 67s | 210s | 137s | 0/0/0 | - | 892/1104 | 0/276 | 29 | 5% |
+| 3 | no input | **KEEP FELL** | 151 | 38% | 87s | 67s | - | 31s | 0/0/0 | - | 884/984 | 31/276 | 55 | 0% |
+| 4 | no input | **LORD FELL** | 256 | 0% | - | 69s | 210s | 137s | 0/0/0 | - | 891/1104 | 0/276 | 9 | 25% |
+| 5 | no input | **LORD FELL** | 153 | 0% | 88s | 72s | - | 33s | 0/0/0 | - | 898/984 | 39/276 | 59 | 0% |
+| 6 | no input | **KEEP FELL** | 137 | 61% | 88s | 67s | - | 17s | 0/0/0 | - | 930/984 | 40/276 | 73 | 0% |
+| 7 | no input | **LORD FELL** | 250 | 0% | - | 67s | 210s | 130s | 0/0/0 | - | 874/1074 | 0/276 | 9 | 10% |
+| 8 | no input | **KEEP FELL** | 135 | 63% | 87s | 69s | - | 15s | 0/0/0 | - | 938/984 | 40/276 | 70 | 0% |
+| 9 | no input | **LORD FELL** | 151 | 0% | 88s | 68s | - | 31s | 0/0/0 | - | 886/984 | 32/276 | 21 | 0% |
+| 10 | no input | **LORD FELL** | 254 | 0% | - | 67s | 210s | 135s | 0/0/0 | - | 891/1104 | 0/276 | 10 | 10% |
+| 1 | stays at the gate | **KEEP FELL** | 273 | 19% | - | 67s | 210s | 154s | 7/198/32 | - | 851/1104 | 1/276 | 33 | 15% |
+| 2 | stays at the gate | **KEEP FELL** | 276 | 32% | - | 67s | 210s | 157s | 8/188/48 | - | 834/1104 | 1/276 | 26 | 30% |
+| 3 | stays at the gate | **KEEP FELL** | 275 | 32% | - | 67s | 210s | 155s | 9/191/40 | - | 835/1104 | 1/276 | 30 | 20% |
+| 4 | stays at the gate | **KEEP FELL** | 276 | 3% | - | 69s | 210s | 66s | 8/244/46 | - | 845/1104 | 1/276 | 63 | 40% |
+| 5 | stays at the gate | **KEEP FELL** | 267 | 83% | - | 72s | 210s | 148s | 8/184/34 | - | 857/1104 | 1/276 | 33 | 20% |
+| 6 | stays at the gate | **KEEP FELL** | 277 | 53% | - | 67s | 210s | 158s | 8/211/42 | - | 826/1104 | 1/276 | 25 | 15% |
+| 7 | stays at the gate | **KEEP FELL** | 275 | 39% | - | 67s | 210s | 156s | 8/125/24 | - | 858/1104 | 1/276 | 42 | 30% |
+| 8 | stays at the gate | **KEEP FELL** | 269 | 75% | - | 69s | 210s | 149s | 9/175/38 | - | 863/1104 | 1/276 | 33 | 5% |
+| 9 | stays at the gate | **KEEP FELL** | 272 | 12% | - | 68s | 210s | 152s | 8/200/44 | - | 852/1104 | 1/276 | 69 | 25% |
+| 10 | stays at the gate | **KEEP FELL** | 276 | 54% | - | 67s | 210s | 157s | 7/197/40 | - | 846/1104 | 1/276 | 26 | 30% |
+| 1 | rides to the worst threat | HELD (dawn) | 300 | 84% | - | 67s | 210s | 157s | 16/415/83 | 73s | 770/1104 | 65/396 | 0 | 20% |
+| 2 | rides to the worst threat | HELD (dawn) | 300 | 63% | - | 67s | 210s | 161s | 20/234/48 | 74s | 851/1104 | 64/396 | 11 | 30% |
+| 3 | rides to the worst threat | HELD (dawn) | 300 | 86% | - | 67s | 210s | 163s | 15/280/53 | 72s | 838/1104 | 41/396 | 0 | 25% |
+| 4 | rides to the worst threat | HELD (dawn) | 300 | 61% | - | 69s | 210s | 90s | 19/351/77 | 210s | 828/1104 | 51/396 | 16 | 40% |
+| 5 | rides to the worst threat | HELD (dawn) | 300 | 60% | - | 72s | 210s (collapsed) | 149s | 15/293/68 | 76s | 784/1104 | 81/396 | 0 | 20% |
+| 6 | rides to the worst threat | HELD (dawn) | 300 | 82% | - | 67s | 210s | 156s | 18/329/59 | 72s | 809/1104 | 58/396 | 0 | 25% |
+| 7 | rides to the worst threat | HELD (dawn) | 300 | 76% | - | 67s | 210s | 167s | 17/284/63 | 73s | 786/1104 | 23/396 | 14 | 30% |
+| 8 | rides to the worst threat | HELD (dawn) | 300 | 69% | - | 69s | 210s (collapsed) | 154s | 16/312/47 | 74s | 725/1104 | 67/396 | 11 | 15% |
+| 9 | rides to the worst threat | HELD (dawn) | 300 | 79% | - | 68s | 210s | 156s | 16/290/71 | 73s | 818/1104 | 49/396 | 19 | 25% |
+| 10 | rides to the worst threat | HELD (dawn) | 300 | 98% | - | 67s | 210s (collapsed) | 159s | 16/292/61 | 73s | 826/1104 | 82/396 | 0 | 30% |

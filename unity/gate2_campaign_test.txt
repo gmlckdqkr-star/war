@@ -1,0 +1,18 @@
+# Gate 2 campaign check: roaming lord bot, 5 nights, seeds=6
+survived all five nights: builds nothing 2/6 (avg 3.7 nights), builds 5/6 (avg 4.8 nights)
+nights: W all three waves broken, D held to dawn, L fell (the campaign ends)
+
+| policy | seed | nights | survived | gold left | walls | men missing | built |
+|---|---|---|---|---|---|---|---|
+| builds nothing | 1 | W D D L | 3/5 | 1195 | palisade | 175 |  |
+| builds nothing | 2 | W W D D D | 5/5 | 1591 | palisade | 202 |  |
+| builds nothing | 3 | D W D L | 3/5 | 1354 | palisade | 169 |  |
+| builds nothing | 4 | W W D D W | 5/5 | 1931 | palisade | 202 |  |
+| builds nothing | 5 | W W D L | 3/5 | 1476 | palisade | 181 |  |
+| builds nothing | 6 | W W D L | 3/5 | 1436 | palisade | 172 |  |
+| builds | 1 | W W W W W | 5/5 | 672 | stone | 221 | n1:WALLS, n1:EAST TOWER, n3:GATE TOWER, n4:BARRACKS, n4:WEST TOWER |
+| builds | 2 | W W W W W | 5/5 | 697 | stone | 223 | n1:WALLS, n1:EAST TOWER, n3:GATE TOWER, n4:BARRACKS, n4:WEST TOWER |
+| builds | 3 | D W W W W | 5/5 | 668 | stone | 250 | n1:WALLS, n3:EAST TOWER, n4:GATE TOWER, n4:BARRACKS |
+| builds | 4 | W W W W W | 5/5 | 697 | stone | 238 | n1:WALLS, n1:EAST TOWER, n3:GATE TOWER, n4:BARRACKS, n4:INFIRMARY |
+| builds | 5 | W W W W W | 5/5 | 666 | stone | 225 | n1:WALLS, n1:EAST TOWER, n3:GATE TOWER, n4:BARRACKS, n4:INFIRMARY |
+| builds | 6 | W W W W L | 4/5 | 509 | stone | 233 | n1:WALLS, n1:EAST TOWER, n3:GATE TOWER, n4:BARRACKS, n4:WEST TOWER |

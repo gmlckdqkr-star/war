@@ -1,0 +1,6 @@
+lord-mode fps check  night 0  realm wave 10 (dragon in the air, 2 fires)  screen 1280x720  battle time 66-83 s  NVIDIA GeForce RTX 2060 SUPER
+avg fps 298.3   worst frame 10 ms   units alive avg 2376 of 3345
+model instances 3348  unit+engine triangles submitted 868500  scenery triangles 21232
+lord-mode fps check  night 0  realm wave 10 (dragon in the air, 2 fires)  screen 2400x1080  battle time 66-83 s  NVIDIA GeForce RTX 2060 SUPER
+avg fps 311.0   worst frame 10 ms   units alive avg 2377 of 3345
+model instances 3348  unit+engine triangles submitted 868500  scenery triangles 21232

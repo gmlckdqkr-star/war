@@ -1,0 +1,105 @@
+# Gate A sim test  scale=1 seeds=5 archerPriority=1
+defender wins: no input 0/5, bot 5/5
+
+| seed | defenders | result | t (s) | attackers alive | defenders alive | ladders toppled | fall deaths | att deaths arrow/melee | def deaths arrow/melee |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | no input | ATTACKERS WIN | 201 | 1683/2041 | 100/611 | 0 | 0 | 0/358 | 162/349 |
+| 2 | no input | ATTACKERS WIN | 243 | 1558/2041 | 83/611 | 0 | 0 | 0/483 | 164/364 |
+| 3 | no input | ATTACKERS WIN | 235 | 1581/2041 | 91/611 | 0 | 0 | 0/460 | 162/358 |
+| 4 | no input | ATTACKERS WIN | 227 | 1592/2041 | 64/611 | 0 | 0 | 0/449 | 165/382 |
+| 5 | no input | ATTACKERS WIN | 248 | 1550/2041 | 105/611 | 0 | 0 | 0/491 | 165/341 |
+| 1 | bot | DEFENDERS WIN | 262 | 1479/2041 | 406/611 | 24 | 13 | 355/194 | 90/115 |
+| 2 | bot | DEFENDERS WIN | 646 | 325/2041 | 373/611 | 18 | 13 | 1021/682 | 115/123 |
+| 3 | bot | DEFENDERS WIN | 711 | 350/2041 | 391/611 | 21 | 16 | 1252/423 | 85/135 |
+| 4 | bot | DEFENDERS WIN | 788 | 344/2041 | 404/611 | 21 | 14 | 1164/519 | 96/111 |
+| 5 | bot | DEFENDERS WIN | 832 | 352/2041 | 358/611 | 21 | 11 | 1061/617 | 110/143 |
+
+## timelines (every 60 s)
+## seed=1 defenders=no input units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 177 cv 60 | out 0 in 442 wall 106] t=60 att=2041 def=548 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=0/0 def=63/0 toppled=0 falls=0
+def[sp 100 sw 149 ar 62 cv 55 | out 0 in 367 wall 0] t=120 att=1905 def=367 ladders=8 attOnWall=7 inKeep=0 routing att=3 def=2 deaths(arrow/melee) att=0/136 def=158/86 toppled=0 falls=0
+def[sp 10 sw 90 ar 35 cv 32 | out 0 in 168 wall 0] t=180 att=1742 def=168 ladders=8 attOnWall=7 inKeep=0 routing att=0 def=3 deaths(arrow/melee) att=0/299 def=162/281 toppled=0 falls=0
+RESULT ATTACKERS WIN at t=201s | def[sp 3 sw 35 ar 35 cv 26 | out 0 in 100 wall 0] t=201 att=1683 def=100 ladders=8 attOnWall=10 inKeep=27 routing att=1 def=4 deaths(arrow/melee) att=0/358 def=162/349 toppled=0 falls=0 | avg step 1.20 ms
+## seed=2 defenders=no input units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 177 cv 60 | out 0 in 444 wall 104] t=60 att=2041 def=548 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=0/0 def=63/0 toppled=0 falls=0
+def[sp 77 sw 149 ar 62 cv 60 | out 0 in 349 wall 0] t=120 att=1918 def=349 ladders=8 attOnWall=8 inKeep=0 routing att=3 def=2 deaths(arrow/melee) att=0/123 def=161/101 toppled=0 falls=0
+def[sp 12 sw 117 ar 50 cv 56 | out 0 in 236 wall 0] t=180 att=1719 def=236 ladders=8 attOnWall=7 inKeep=0 routing att=2 def=2 deaths(arrow/melee) att=0/322 def=163/212 toppled=0 falls=0
+def[sp 0 sw 29 ar 33 cv 31 | out 0 in 93 wall 0] t=240 att=1558 def=93 ladders=8 attOnWall=6 inKeep=16 routing att=3 def=4 deaths(arrow/melee) att=0/483 def=163/355 toppled=0 falls=0
+RESULT ATTACKERS WIN at t=243s | def[sp 0 sw 29 ar 24 cv 30 | out 0 in 83 wall 0] t=243 att=1558 def=83 ladders=8 attOnWall=6 inKeep=25 routing att=3 def=2 deaths(arrow/melee) att=0/483 def=164/364 toppled=0 falls=0 | avg step 0.96 ms
+## seed=3 defenders=no input units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 184 cv 60 | out 0 in 444 wall 111] t=60 att=2041 def=555 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=0/0 def=56/0 toppled=0 falls=0
+def[sp 96 sw 149 ar 60 cv 60 | out 0 in 365 wall 1] t=120 att=1907 def=366 ladders=8 attOnWall=7 inKeep=0 routing att=4 def=2 deaths(arrow/melee) att=0/134 def=160/85 toppled=0 falls=0
+def[sp 6 sw 111 ar 24 cv 46 | out 0 in 188 wall 0] t=180 att=1734 def=188 ladders=8 attOnWall=5 inKeep=0 routing att=2 def=4 deaths(arrow/melee) att=0/307 def=162/261 toppled=0 falls=0
+RESULT ATTACKERS WIN at t=235s | def[sp 1 sw 19 ar 24 cv 46 | out 0 in 91 wall 0] t=235 att=1581 def=91 ladders=8 attOnWall=7 inKeep=25 routing att=0 def=3 deaths(arrow/melee) att=0/460 def=162/358 toppled=0 falls=0 | avg step 0.95 ms
+## seed=4 defenders=no input units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 176 cv 60 | out 0 in 442 wall 105] t=60 att=2041 def=547 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=0/0 def=64/0 toppled=0 falls=0
+def[sp 77 sw 148 ar 58 cv 53 | out 0 in 337 wall 0] t=120 att=1918 def=337 ladders=8 attOnWall=10 inKeep=0 routing att=2 def=2 deaths(arrow/melee) att=0/123 def=163/111 toppled=0 falls=0
+def[sp 15 sw 98 ar 11 cv 28 | out 0 in 153 wall 0] t=180 att=1721 def=153 ladders=8 attOnWall=8 inKeep=0 routing att=0 def=3 deaths(arrow/melee) att=0/320 def=165/293 toppled=0 falls=0
+RESULT ATTACKERS WIN at t=227s | def[sp 2 sw 28 ar 5 cv 28 | out 0 in 64 wall 0] t=227 att=1592 def=64 ladders=8 attOnWall=7 inKeep=25 routing att=3 def=2 deaths(arrow/melee) att=0/449 def=165/382 toppled=0 falls=0 | avg step 0.96 ms
+## seed=5 defenders=no input units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 184 cv 60 | out 0 in 446 wall 109] t=60 att=2041 def=555 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=0/0 def=56/0 toppled=0 falls=0
+def[sp 97 sw 149 ar 72 cv 58 | out 0 in 377 wall 0] t=120 att=1924 def=377 ladders=8 attOnWall=8 inKeep=0 routing att=2 def=1 deaths(arrow/melee) att=0/117 def=151/83 toppled=0 falls=0
+def[sp 3 sw 105 ar 55 cv 54 | out 0 in 218 wall 0] t=180 att=1731 def=218 ladders=8 attOnWall=8 inKeep=0 routing att=1 def=3 deaths(arrow/melee) att=0/310 def=165/228 toppled=0 falls=0
+def[sp 3 sw 36 ar 40 cv 48 | out 0 in 128 wall 0] t=240 att=1557 def=128 ladders=8 attOnWall=7 inKeep=0 routing att=6 def=3 deaths(arrow/melee) att=0/484 def=165/318 toppled=0 falls=0
+RESULT ATTACKERS WIN at t=248s | def[sp 3 sw 13 ar 40 cv 48 | out 0 in 105 wall 0] t=248 att=1550 def=105 ladders=8 attOnWall=6 inKeep=25 routing att=3 def=3 deaths(arrow/melee) att=0/491 def=165/341 toppled=0 falls=0 | avg step 0.95 ms
+## seed=1 defenders=bot units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 182 cv 60 | out 24 in 410 wall 119] t=60 att=1921 def=553 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=120/0 def=58/0 toppled=0 falls=0
+def[sp 159 sw 122 ar 110 cv 60 | out 0 in 103 wall 349] t=120 att=1735 def=452 ladders=5 attOnWall=4 inKeep=0 routing att=2 def=3 deaths(arrow/melee) att=223/76 def=77/82 toppled=12 falls=7
+def[sp 157 sw 119 ar 106 cv 60 | out 0 in 169 wall 274] t=180 att=1589 def=443 ladders=2 attOnWall=4 inKeep=0 routing att=2 def=5 deaths(arrow/melee) att=285/154 def=81/87 toppled=21 falls=13
+def[sp 138 sw 111 ar 104 cv 59 | out 0 in 177 wall 236] t=240 att=1505 def=413 ladders=0 attOnWall=0 inKeep=0 routing att=7 def=4 deaths(arrow/melee) att=329/194 def=83/115 toppled=23 falls=13
+RESULT DEFENDERS WIN at t=262s | def[sp 138 sw 111 ar 97 cv 59 | out 0 in 177 wall 229] t=262 att=1479 def=406 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=4 deaths(arrow/melee) att=355/194 def=90/115 toppled=24 falls=13 | avg step 1.25 ms
+## seed=2 defenders=bot units=2652 (att 2041, def 611) squads=67
+def[sp 153 sw 150 ar 177 cv 60 | out 20 in 144 wall 377] t=60 att=1923 def=541 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=118/0 def=43/27 toppled=0 falls=0
+def[sp 141 sw 121 ar 101 cv 60 | out 0 in 92 wall 332] t=120 att=1714 def=424 ladders=3 attOnWall=2 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=236/82 def=96/91 toppled=15 falls=9
+def[sp 135 sw 120 ar 93 cv 52 | out 0 in 75 wall 326] t=180 att=1575 def=401 ladders=3 attOnWall=0 inKeep=0 routing att=5 def=0 deaths(arrow/melee) att=283/170 def=103/107 toppled=18 falls=13
+def[sp 134 sw 120 ar 88 cv 52 | out 3 in 71 wall 321] t=240 att=1396 def=395 ladders=3 attOnWall=0 inKeep=0 routing att=7 def=0 deaths(arrow/melee) att=382/250 def=108/108 toppled=18 falls=13
+def[sp 134 sw 120 ar 80 cv 52 | out 2 in 71 wall 314] t=300 att=1238 def=387 ladders=3 attOnWall=0 inKeep=2 routing att=10 def=0 deaths(arrow/melee) att=458/332 def=115/109 toppled=18 falls=13
+def[sp 134 sw 120 ar 78 cv 50 | out 0 in 68 wall 315] t=360 att=1100 def=383 ladders=3 attOnWall=0 inKeep=0 routing att=14 def=0 deaths(arrow/melee) att=504/424 def=115/113 toppled=18 falls=13
+def[sp 134 sw 120 ar 78 cv 50 | out 0 in 68 wall 315] t=420 att=960 def=383 ladders=3 attOnWall=0 inKeep=1 routing att=11 def=0 deaths(arrow/melee) att=577/491 def=115/113 toppled=18 falls=13
+def[sp 134 sw 120 ar 78 cv 50 | out 0 in 67 wall 316] t=480 att=754 def=383 ladders=3 attOnWall=0 inKeep=0 routing att=14 def=0 deaths(arrow/melee) att=720/554 def=115/113 toppled=18 falls=13
+def[sp 134 sw 120 ar 78 cv 49 | out 0 in 66 wall 316] t=540 att=539 def=382 ladders=3 attOnWall=0 inKeep=0 routing att=16 def=0 deaths(arrow/melee) att=868/621 def=115/114 toppled=18 falls=13
+def[sp 134 sw 120 ar 78 cv 47 | out 0 in 64 wall 316] t=600 att=381 def=380 ladders=3 attOnWall=0 inKeep=0 routing att=23 def=0 deaths(arrow/melee) att=984/663 def=115/116 toppled=18 falls=13
+RESULT DEFENDERS WIN at t=646s | def[sp 134 sw 120 ar 71 cv 47 | out 0 in 57 wall 316] t=646 att=325 def=373 ladders=3 attOnWall=0 inKeep=0 routing att=22 def=0 deaths(arrow/melee) att=1021/682 def=115/123 toppled=18 falls=13 | avg step 1.05 ms
+## seed=3 defenders=bot units=2652 (att 2041, def 611) squads=67
+def[sp 159 sw 150 ar 181 cv 60 | out 38 in 158 wall 355] t=60 att=1911 def=551 ladders=0 attOnWall=0 inKeep=0 routing att=1 def=0 deaths(arrow/melee) att=130/0 def=45/15 toppled=0 falls=0
+def[sp 152 sw 115 ar 112 cv 60 | out 0 in 94 wall 346] t=120 att=1689 def=440 ladders=2 attOnWall=0 inKeep=0 routing att=0 def=1 deaths(arrow/melee) att=248/93 def=77/94 toppled=15 falls=11
+def[sp 149 sw 115 ar 107 cv 60 | out 0 in 90 wall 342] t=180 att=1585 def=432 ladders=1 attOnWall=0 inKeep=0 routing att=4 def=2 deaths(arrow/melee) att=307/133 def=80/99 toppled=21 falls=16
+def[sp 148 sw 115 ar 96 cv 60 | out 0 in 80 wall 340] t=240 att=1468 def=420 ladders=1 attOnWall=0 inKeep=0 routing att=17 def=1 deaths(arrow/melee) att=397/160 def=82/109 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 60 | out 0 in 79 wall 337] t=300 att=1352 def=416 ladders=1 attOnWall=0 inKeep=0 routing att=12 def=1 deaths(arrow/melee) att=486/187 def=85/110 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 60 | out 0 in 79 wall 337] t=360 att=1273 def=416 ladders=1 attOnWall=0 inKeep=0 routing att=12 def=1 deaths(arrow/melee) att=538/214 def=85/110 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 60 | out 0 in 79 wall 337] t=420 att=1137 def=416 ladders=1 attOnWall=0 inKeep=0 routing att=13 def=1 deaths(arrow/melee) att=648/240 def=85/110 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 60 | out 0 in 79 wall 337] t=480 att=984 def=416 ladders=1 attOnWall=0 inKeep=0 routing att=14 def=1 deaths(arrow/melee) att=774/267 def=85/110 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 60 | out 0 in 79 wall 337] t=540 att=805 def=416 ladders=1 attOnWall=0 inKeep=0 routing att=16 def=1 deaths(arrow/melee) att=927/293 def=85/110 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 38 | out 0 in 56 wall 337] t=600 att=583 def=393 ladders=1 attOnWall=0 inKeep=0 routing att=22 def=2 deaths(arrow/melee) att=1068/374 def=85/133 toppled=21 falls=16
+def[sp 146 sw 115 ar 94 cv 37 | out 0 in 124 wall 268] t=660 att=435 def=392 ladders=1 attOnWall=0 inKeep=0 routing att=26 def=4 deaths(arrow/melee) att=1189/401 def=85/134 toppled=21 falls=16
+RESULT DEFENDERS WIN at t=711s | def[sp 146 sw 115 ar 94 cv 36 | out 0 in 123 wall 268] t=711 att=350 def=391 ladders=1 attOnWall=0 inKeep=0 routing att=31 def=4 deaths(arrow/melee) att=1252/423 def=85/135 toppled=21 falls=16 | avg step 1.19 ms
+## seed=4 defenders=bot units=2652 (att 2041, def 611) squads=67
+def[sp 158 sw 150 ar 193 cv 60 | out 34 in 154 wall 374] t=60 att=1921 def=562 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=120/0 def=46/3 toppled=0 falls=0
+def[sp 158 sw 120 ar 105 cv 59 | out 0 in 88 wall 355] t=120 att=1706 def=443 ladders=4 attOnWall=2 inKeep=0 routing att=0 def=1 deaths(arrow/melee) att=229/98 def=78/90 toppled=12 falls=8
+def[sp 158 sw 115 ar 99 cv 59 | out 0 in 82 wall 350] t=180 att=1565 def=432 ladders=2 attOnWall=0 inKeep=0 routing att=10 def=1 deaths(arrow/melee) att=301/162 def=81/98 toppled=20 falls=13
+def[sp 158 sw 113 ar 94 cv 59 | out 8 in 72 wall 345] t=240 att=1424 def=425 ladders=2 attOnWall=0 inKeep=0 routing att=1 def=0 deaths(arrow/melee) att=382/222 def=86/100 toppled=20 falls=13
+def[sp 155 sw 111 ar 87 cv 59 | out 7 in 71 wall 335] t=300 att=1285 def=413 ladders=2 attOnWall=0 inKeep=0 routing att=8 def=0 deaths(arrow/melee) att=467/276 def=96/102 toppled=20 falls=13
+def[sp 155 sw 110 ar 81 cv 59 | out 0 in 71 wall 335] t=360 att=1183 def=406 ladders=2 attOnWall=0 inKeep=0 routing att=16 def=0 deaths(arrow/melee) att=516/329 def=96/109 toppled=20 falls=13
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=420 att=1107 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=8 def=0 deaths(arrow/melee) att=556/364 def=96/111 toppled=21 falls=14
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=480 att=1007 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=13 def=0 deaths(arrow/melee) att=630/390 def=96/111 toppled=21 falls=14
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=540 att=868 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=14 def=0 deaths(arrow/melee) att=742/417 def=96/111 toppled=21 falls=14
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=600 att=734 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=12 def=0 deaths(arrow/melee) att=850/443 def=96/111 toppled=21 falls=14
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=660 att=585 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=21 def=0 deaths(arrow/melee) att=972/470 def=96/111 toppled=21 falls=14
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=720 att=452 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=24 def=0 deaths(arrow/melee) att=1079/496 def=96/111 toppled=21 falls=14
+def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=780 att=350 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=28 def=0 deaths(arrow/melee) att=1159/518 def=96/111 toppled=21 falls=14
+RESULT DEFENDERS WIN at t=788s | def[sp 155 sw 108 ar 81 cv 59 | out 0 in 69 wall 335] t=788 att=344 def=404 ladders=1 attOnWall=0 inKeep=0 routing att=28 def=0 deaths(arrow/melee) att=1164/519 def=96/111 toppled=21 falls=14 | avg step 1.08 ms
+## seed=5 defenders=bot units=2652 (att 2041, def 611) squads=67
+def[sp 160 sw 150 ar 185 cv 60 | out 35 in 334 wall 187] t=60 att=1916 def=556 ladders=0 attOnWall=0 inKeep=0 routing att=0 def=0 deaths(arrow/melee) att=125/0 def=55/0 toppled=0 falls=0
+def[sp 158 sw 126 ar 105 cv 55 | out 0 in 91 wall 354] t=120 att=1712 def=445 ladders=5 attOnWall=2 inKeep=0 routing att=2 def=3 deaths(arrow/melee) att=236/84 def=80/86 toppled=11 falls=9
+def[sp 157 sw 108 ar 104 cv 55 | out 0 in 114 wall 311] t=180 att=1558 def=425 ladders=3 attOnWall=5 inKeep=0 routing att=4 def=3 deaths(arrow/melee) att=299/175 def=87/99 toppled=15 falls=9
+def[sp 154 sw 106 ar 97 cv 55 | out 0 in 226 wall 187] t=240 att=1452 def=413 ladders=1 attOnWall=0 inKeep=0 routing att=4 def=6 deaths(arrow/melee) att=354/224 def=94/104 toppled=21 falls=11
+def[sp 151 sw 106 ar 83 cv 55 | out 0 in 252 wall 144] t=300 att=1358 def=396 ladders=1 attOnWall=0 inKeep=0 routing att=14 def=0 deaths(arrow/melee) att=422/250 def=104/111 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 55 | out 1 in 247 wall 136] t=360 att=1276 def=384 ladders=1 attOnWall=0 inKeep=0 routing att=10 def=0 deaths(arrow/melee) att=477/277 def=110/117 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 55 | out 1 in 247 wall 136] t=420 att=1211 def=384 ladders=1 attOnWall=0 inKeep=0 routing att=7 def=0 deaths(arrow/melee) att=516/303 def=110/117 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 55 | out 1 in 247 wall 136] t=480 att=1142 def=384 ladders=1 attOnWall=0 inKeep=0 routing att=19 def=0 deaths(arrow/melee) att=558/330 def=110/117 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 38 | out 1 in 221 wall 144] t=540 att=978 def=366 ladders=1 attOnWall=8 inKeep=0 routing att=20 def=0 deaths(arrow/melee) att=642/410 def=110/135 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 30 | out 1 in 188 wall 169] t=600 att=802 def=358 ladders=1 attOnWall=0 inKeep=0 routing att=10 def=0 deaths(arrow/melee) att=713/515 def=110/143 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 30 | out 1 in 188 wall 169] t=660 att=675 def=358 ladders=1 attOnWall=0 inKeep=0 routing att=13 def=0 deaths(arrow/melee) att=813/542 def=110/143 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 30 | out 1 in 188 wall 169] t=720 att=554 def=358 ladders=1 attOnWall=0 inKeep=0 routing att=18 def=0 deaths(arrow/melee) att=908/568 def=110/143 toppled=21 falls=11
+def[sp 148 sw 106 ar 74 cv 30 | out 1 in 188 wall 169] t=780 att=443 def=358 ladders=1 attOnWall=0 inKeep=0 routing att=20 def=0 deaths(arrow/melee) att=993/594 def=110/143 toppled=21 falls=11
+RESULT DEFENDERS WIN at t=832s | def[sp 148 sw 106 ar 74 cv 30 | out 1 in 188 wall 169] t=832 att=352 def=358 ladders=1 attOnWall=0 inKeep=0 routing att=29 def=0 deaths(arrow/melee) att=1061/617 def=110/143 toppled=21 falls=11 | avg step 1.12 ms
