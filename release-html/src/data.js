@@ -79,9 +79,9 @@ export const ENEMY = {
   harpy:   { name: '하피', vs: '궁수·망루', icon: '🦅', hp: 38,  dmg: 7,  cd: 1.0, range: 1.2, speed: 5.2, radius: 0.45, cost: 2.3, gold: 1.5, fly: true },
   wraith:  { name: '망령 기사', vs: '보병·기병·불', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
   troll:   { name: '트롤', vs: '창병·노포', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2, arrowResist: 0.65 },
-  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 6500, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
+  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 5000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
   lich:    { name: '해골 왕', vs: '불화살·기병', icon: '☠️', hp: 7500, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
-  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 19000, dmg: 80, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
+  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 16000, dmg: 80, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
 };
 
 // Perks: picked before a map. Unlocked by player level.
@@ -272,7 +272,7 @@ export const MAPS = [
     ],
     pool: (n) => n <= 3 ? { goblin: 0.3, orc: 0.45, orcarch: 0.25 } : { goblin: 0.1, orc: 0.3, orcarch: 0.15, wraith: 0.15, harpy: 0.15, troll: 0.15 },
     budget: (n) => 11 + n * 4.6 + n * n * 1.95,
-    boss: { 12: ['chief', 'chief'] }, special: [[3, 'rush'], [6, 'siege'], [9, 'air']],
+    boss: { 12: ['chief', 'chief'] }, special: [[4, 'rush'], [7, 'siege'], [9, 'air']],
   },
   {
     id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.6, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },

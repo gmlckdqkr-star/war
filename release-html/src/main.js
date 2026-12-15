@@ -264,7 +264,10 @@ function syncHud(force) {
   if (key !== lastOpts) {
     lastOpts = key;
     // the cards just changed under the finger: ignore taps for a moment so a double tap cannot buy the next card
-    if ($('cards').children.length) cardLock = performance.now() + 450;
+    // (only when the same plot's cards changed: walking onto another plot is not a double tap)
+    const pid = o && o.plot ? o.plot.id : -1;
+    if ($('cards').children.length && pid === lastPlotId) cardLock = performance.now() + 450;
+    lastPlotId = pid;
     const show2 = !!o && (o.opts.length || o.note || o.kind === 'locked' || o.kind === 'max');
     show('build', show2);
     if (o) {
@@ -304,7 +307,7 @@ function syncHud(force) {
   } else R.offsetY = 0;
 }
 
-let cardLock = 0;
+let cardLock = 0, lastPlotId = -2;
 // Keep the build cards clear of the joystick corner and the action buttons.
 function placeBuild() {
   const el = $('build');
@@ -497,7 +500,7 @@ window.addEventListener('blur', () => { keys.clear(); pause(); });
 // Back button: pause a running game, step back through menus, never leave the page by accident.
 let screenBack = null;
 const rearm = () => { try { history.pushState({ g: 1 }, ''); } catch { /* sandboxed */ } };
-let exitArmed = 0;
+let exitArmed = -1e9;
 window.addEventListener('popstate', () => {
   if (!crashed && !inRun && !screenBack) {
     // title screen: the second back within 2.5 s leaves the game
@@ -511,6 +514,8 @@ window.addEventListener('popstate', () => {
   else if (screenBack) screenBack();
 });
 rearm();
+// Chrome skips history entries added before any user input: add one again on the first touch, so back is caught from then on
+addEventListener('pointerdown', () => rearm(), { once: true, capture: true });
 // turning the phone upright pauses the game behind the rotate notice
 const portrait = matchMedia('(orientation:portrait) and (pointer:coarse)');
 const onPortrait = () => { if (portrait.matches) pause(); };

@@ -284,6 +284,8 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   const page = await ctx.newPage();
   await page.goto('about:blank'); await page.goto(url); await page.waitForTimeout(300);
+  // Chrome skips history entries a page adds before any user input, so a player who taps nothing leaves at once: tap first
+  await page.mouse.click(5, 380); await page.waitForTimeout(100);
   await page.goBack(); await page.waitForTimeout(300);
   const stay = page.url().startsWith('file:'); const tipTxt = await page.evaluate(() => document.getElementById('tip').textContent).catch(() => '');
   await page.goBack().catch(() => {}); await page.waitForTimeout(400);
