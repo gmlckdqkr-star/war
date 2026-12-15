@@ -79,9 +79,9 @@ export const ENEMY = {
   harpy:   { name: '하피', vs: '궁수·망루', icon: '🦅', hp: 38,  dmg: 7,  cd: 1.0, range: 1.2, speed: 5.2, radius: 0.45, cost: 2.3, gold: 1.5, fly: true },
   wraith:  { name: '망령 기사', vs: '기병·불화살', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
   troll:   { name: '트롤', vs: '창병·노포', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2, arrowResist: 0.65 },
-  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 14000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
-  lich:    { name: '해골 왕', vs: '기병·궁수', icon: '☠️', hp: 22000, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
-  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 40000, dmg: 60, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
+  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 20000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
+  lich:    { name: '해골 왕', vs: '창병·기병', icon: '☠️', hp: 30000, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
+  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 54000, dmg: 60, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
 };
 
 // Perks: picked before a map. Unlocked by player level.

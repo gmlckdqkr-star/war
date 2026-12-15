@@ -553,7 +553,7 @@ function recordRun(won) {
     stars = 1;
     if (st.stats.keepMin >= 0.5 && st.diff !== 'easy') stars = 2; // easy caps at one star
     const mscore = st.muts.reduce((a, k) => a + (MUTATORS[k] ? MUTATORS[k].score : 0), 0);
-    if (stars === 2 && mscore >= (st.diff === 'hard' ? 0.3 : 0.55)) stars = 3; // enough real extra difficulty
+    if (stars === 2 && mscore >= (st.diff === 'hard' ? 0.3 : 0.55) && st.stats.keepMin >= 0.7) stars = 3; // real extra difficulty, and held well
   }
   const xp = Math.round((st.stats.nightsWon * (10 + mi * 4) + st.stats.kills * 0.2 + (won ? 50 * (mi + 1) : 0)) * (1 + mscore));
   const lv0 = levelOf(profile.xp);
@@ -883,7 +883,7 @@ function resultScreen(r) {
     ${trialEnd ? `<div class="testpay" style="background:#3c3216;border-color:#ffd34d">체험판의 마지막 영지를 지켜냈습니다! 정식판(${PRICE})에서 영지 ${MAPS.length - FREE_MAPS}곳·끝없는 밤이 이어지고, 지금의 레벨·별은 그대로 남습니다.</div>` : ''}
     <p class="sub">${r.map.name} · ${isEndless(st) ? `끝없는 밤 ${st.night - 1}밤 버팀${profile.endless[r.map.id] === st.night - 1 ? ' · 최고 기록!' : ''}` : r.won ? `${r.map.nights}밤 모두 버팀` : `${st.night}번째 밤`}${st.daily ? ' · 오늘의 도전' : ''}</p>
     ${r.won ? `<div style="font-size:34px;color:#ffd34d;letter-spacing:4px">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
-      <p class="sub">${st.diff === 'easy' ? '🌱 쉬움에서는 별이 1개까지입니다. 보통으로 지키면 ★★ 이상을 받을 수 있어요.' : '★ 지켜냄 · ★★ 성 체력 절반 이상 유지 · ★★★ 변이 합계 +55% 이상(어려움은 +30%)으로 ★★'}</p>` : ''}
+      <p class="sub">${st.diff === 'easy' ? '🌱 쉬움에서는 별이 1개까지입니다. 보통으로 지키면 ★★ 이상을 받을 수 있어요.' : '★ 지켜냄 · ★★ 성 체력 절반 이상 유지 · ★★★ 변이 합계 +55% 이상(어려움은 +30%) 켜고 성 체력 70% 이상 지킴'}</p>` : ''}
     <div class="stat"><span>처치</span><span>${st.stats.kills}</span><span>최대 병력</span><span>${st.stats.maxArmy || st.units.length}</span><span>끝까지 함께한 병사</span><span>${st.units.length}</span><span>전사한 병사</span><span>${st.stats.fallen || 0}</span>
       <span>무너진 건물</span><span>${st.stats.lost}</span><span>점수</span><span>${r.score}</span>
       <span>고참 승급</span><span>${st.stats.vets || 0}</span>

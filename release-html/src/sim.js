@@ -30,7 +30,7 @@ export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, '
 // ---------- creation ----------
 const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.3, GUARD_DMG = 1.35;
 const HOLD_R = 9; // m: squads this close to the lord when he plants the banner stay with it
-const CROWD = 0.67; // squads are 1.5x bigger with 2/3 the hp each: area hits on soldiers scale down to match
+const CROWD = 0.67, SPLASH_R = 0.55; // squads are 1.5x bigger with 2/3 the hp each: area hits on soldiers scale down to match
 export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
   const st = {
@@ -169,8 +169,8 @@ export function planNight(st, n) {
   if (isEndless(st) && n > map.nights && (n - map.nights) % 4 === 0) boss = n % 8 === 0 ? ['dragon'] : ['chief'];
   if (boss) boss.forEach((t, i) => plan[i % plan.length].list.push(t));
   if (mut(st, 'bossy') && n >= 2 && n % 2 === 0) plan[n % plan.length].list.push('troll');
-  // a boss comes with an escort: 15 % more of the night's ordinary foes
-  if (boss) plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.2); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
+  // a boss comes with an escort: 35 % more of the night's ordinary foes
+  if (boss) plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.35); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
   const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, wraith: 2, troll: 3, chief: 4, lich: 4, dragon: 4 };
   plan.forEach((p) => p.list.sort((a, b) => order[a] - order[b]));
   plan.special = special;
@@ -1006,7 +1006,7 @@ function stepEnemies(st, h, dt) {
       e.rt = 0.3;
       e.tgt = 0; e.tk = '';
       // a shooter that has stood off out of reach for a while gives up and marches on the keep (no stalemates)
-      const aggro = e.march > 0 ? 1.5 : def.ranged ? def.range : def.fly ? 7 : def.large ? 3.5 : 4.5;
+      const aggro = e.march > 0 || (def.boss && st.diff !== 'easy') ? 1.5 : def.ranged ? def.range : def.fly ? 7 : def.large ? 3.5 : 4.5;
       let best = null, bd = aggro * aggro, bk = '';
       if (!L.dead) { const dd = d2(e.x, e.y, L.x, L.y); if (dd < bd) { bd = dd; best = L; bk = 'l'; } }
       query(h, h.fr, e.x, e.y, aggro, (u) => {
@@ -1069,12 +1069,13 @@ function stepEnemies(st, h, dt) {
           else if (e.tk === 'l') hurtLord(st, def.dmg);
           else hurtFriend(st, t, def.dmg * (def.large ? CROWD : 1), {}); // a troll's blow: scaled like its splash
           if (def.splash) {
-            query(h, h.fr, tx, ty, def.splash, (u) => {
+            const sr = def.splash * SPLASH_R; // a club sweeps a few men, not a whole company
+            query(h, h.fr, tx, ty, sr, (u) => {
               if (u === t || u.dead) return;
               const q = Math.hypot(u.x - tx, u.y - ty);
-              if (q < def.splash) hurtFriend(st, u, def.dmg * 0.5 * CROWD, { knock: 1.2, kx: (u.x - tx) / (q || 1), ky: (u.y - ty) / (q || 1) });
+              if (q < sr) hurtFriend(st, u, def.dmg * 0.5 * CROWD, { knock: 1.2, kx: (u.x - tx) / (q || 1), ky: (u.y - ty) / (q || 1) });
             });
-            st.events.push({ e: 'smash', x: tx, y: ty, r: def.splash });
+            st.events.push({ e: 'smash', x: tx, y: ty, r: sr });
           }
         }
       }
