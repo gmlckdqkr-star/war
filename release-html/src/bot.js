@@ -41,7 +41,7 @@ function freePlotFar(st, pts) {
 function count(st, kind) { return st.plots.filter((p) => p.b && p.b.kind === kind).length; }
 
 export function botDay(st, policy) {
-  if (policy === 'none') { command(st, { type: 'night' }); return; }
+  if (policy === 'none' || policy === 'solo') { command(st, { type: 'night' }); return; }
   const map = mapOf(st);
   const lanes = (st.preview || []).map((p) => p.lane);
   const entries = lanes.map((i) => laneEntry(st, i));
@@ -80,7 +80,7 @@ export function botDay(st, policy) {
     command(st, { type: 'night' });
     return;
   }
-  // 'good'
+  // 'good' / 'goodguard'
   while (guard++ < 30) {
     const nb = count(st, 'barracks'), nr = count(st, 'range'), ns = count(st, 'stable'), nf = count(st, 'farm'), nt = count(st, 'tower');
     const lastNights = st.night >= map.nights - 1;
@@ -113,7 +113,10 @@ export function botDay(st, policy) {
     if (!did && st.gold > 30) did = tryBuild('barracks', entries[st.night % entries.length]);
     if (!did) break;
   }
-  command(st, { type: 'mode', mode: 'follow' });
+  // a sensible player keeps a small army on its posts while lanes are split; leads once it is big
+  const spread = lanes.length > 1 && entries.some((e, i) => entries.some((f, j) => j > i && dist(e, f) > 50));
+  const lead = policy !== 'goodguard' && !(spread && st.units.length < 60);
+  command(st, { type: 'mode', mode: lead ? 'follow' : 'guard' });
   command(st, { type: 'night' });
 }
 
@@ -128,7 +131,7 @@ export function botNight(st, policy) {
     if (e && Math.hypot(e.x - k.x, e.y - k.y) < 20) { const dx = e.x - L.x, dy = e.y - L.y, d = Math.hypot(dx, dy); if (d > 2) { st.input.x = dx / d; st.input.y = dy / d; } }
     return;
   }
-  if (policy !== 'good') return;
+  if (policy !== 'good' && policy !== 'goodguard' && policy !== 'solo') return;
   const L = st.lord; if (L.dead) return;
   const k = mapOf(st).keep;
   let best = null, bd = Infinity;
@@ -151,6 +154,13 @@ export function playRun(st, policy, maxT = 3600) {
     if (st.phase === 'night') botNight(st, policy);
     step(st, DT);
     st.events.length = 0;
+    // formation spread sample: 90th percentile follower distance from the lord
+    // only while marching (no foe within 20 m of the lord), so fighting spread does not count
+    if (st.phase === 'night' && st.order.mode === 'follow' && !st.lord.dead && st.units.length >= 30 && ((st.t * 60) | 0) % 120 === 0
+      && !st.enemies.some((e) => !e.dead && Math.hypot(e.x - st.lord.x, e.y - st.lord.y) < 20)) {
+      const ds = st.units.map((u) => Math.hypot(u.x - st.lord.x, u.y - st.lord.y)).sort((a, b) => a - b);
+      (st.stats.spread ||= []).push(ds[Math.floor(ds.length * 0.9)]);
+    }
   }
   return { won: st.phase === 'won', night: lastNight, st };
 }

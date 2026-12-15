@@ -71,6 +71,12 @@ for (const v of VIEWS) {
   await check('plot');
   await page.click('#cards .card[data-key="barracks"]'); await page.waitForTimeout(300);
   await check('built');
+  // the guide keeps the night button hidden until a farm is up
+  const hiddenEarly = await page.evaluate(() => document.getElementById('nightBtn').classList.contains('hidden'));
+  if (!hiddenEarly) layoutFail.push(`${v.name}: night button visible before the farm step`);
+  await page.evaluate(() => { const st = window.__game.st; const p = st.plots.filter((q) => q.ring === 0 && !q.b).sort((a, c) => a.x - c.x)[0]; st.lord.x = p.x; st.lord.y = p.y; });
+  await page.waitForTimeout(400);
+  await page.click('#cards .card[data-key="farm"]'); await page.waitForTimeout(300);
   await page.click('#nightBtn'); await page.waitForTimeout(3000);
   await check('night');
   await page.click('#pauseBtn'); await page.waitForTimeout(300);
@@ -189,6 +195,64 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   });
   await page.screenshot({ path: `${out}/battle.png` });
   res(ft.p95 < 34, `큰 전투 프레임 시간 (병사 ${counts.u}, 적 ${counts.e}, 헤드리스 소프트웨어 렌더)`, `중앙값 ${ft.med.toFixed(1)}ms, 95% ${ft.p95.toFixed(1)}ms`);
+  await ctx.close();
+}
+
+// 5) robustness: second finger on a button while the first holds the joystick; back button; rotate; broken saves; old canvas
+{
+  const { ctx, page, errs } = await open(VIEWS[1]);
+  await page.evaluate(() => { localStorage.setItem('gg_banner_profile_v1', JSON.stringify({ tut: true, maps: 'x', last: null, hints: 5, set: [1], xp: 'abc' })); localStorage.setItem('gg_banner_run_v1', '{"v":2,"mapIndex":99}'); });
+  await page.reload(); await page.waitForTimeout(300);
+  const title = await page.evaluate(() => !!document.getElementById('bPlay') && !document.getElementById('bCont'));
+  res(title && !errs.length, '망가진 기록이 있어도 첫 화면이 뜨고 이어하기는 숨김', title ? `ok ${errs.join('|')}` : '첫 화면 안 뜸');
+  await page.click('#bPlay'); await page.waitForTimeout(200);
+  await page.click('#bNext'); await page.waitForTimeout(200);
+  await page.click('#bGo'); await page.waitForTimeout(300);
+  // army + night
+  await page.evaluate(() => { const g = window.__game, st = g.st; st.gold = 99; const ps = st.plots.filter((q) => q.ring === 0); g.command({ type: 'build', plot: ps[0].id, kind: 'barracks' }); g.command({ type: 'night' }); g.step(30); });
+  await page.waitForTimeout(300);
+  const cdp = await ctx.newCDPSession(page);
+  const mb = await page.evaluate(() => { const r = document.getElementById('modeBtn').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const mode0 = await page.evaluate(() => window.__game.st.order.mode);
+  const tp = (id, x, y) => ({ x, y, id, radiusX: 5, radiusY: 5, force: 1 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tp(1, 200, 250)] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [tp(1, 260, 250)] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tp(1, 260, 250), tp(2, mb[0], mb[1])] });
+  await page.waitForTimeout(60);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [tp(1, 262, 250)] }); // lifts finger 2 only
+  await page.waitForTimeout(120);
+  const moving = await page.evaluate(() => Math.hypot(window.__game.st.lord.vx, window.__game.st.lord.vy) > 3);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const mode1 = await page.evaluate(() => window.__game.st.order.mode);
+  res(mode1 !== mode0 && moving, '두 손가락: 이동하면서 버튼 누르기', `명령 ${mode0}→${mode1}, 이동 중 ${moving}`);
+  // keep under attack shows a warning
+  await page.waitForTimeout(1700);
+  await page.evaluate(() => { const g = window.__game, st = g.st, k = g.map.keep; g.step(400); for (let i = 0; i < 4; i++) st.spawnQ.unshift({ t: 0, type: 'troll', lane: 0 }); g.step(2); st.enemies.forEach((e) => { if (e.t === 'troll') { e.x = k.x + 5; e.y = k.y + 1; } }); });
+  let warn = '';
+  for (let i = 0; i < 30 && !/성이 공격/.test(warn); i++) { await page.waitForTimeout(100); warn = await page.evaluate(() => document.getElementById('tip').textContent); }
+  res(/성이 공격/.test(warn), '성이 공격받으면 경고', warn);
+  // back button pauses
+  await page.goBack(); await page.waitForTimeout(250);
+  const backPaused = await page.evaluate(() => !document.getElementById('screen').classList.contains('hidden') && location.protocol === 'file:');
+  res(backPaused, '뒤로 가기 버튼은 게임을 나가지 않고 일시정지', backPaused ? 'ok' : '나가거나 안 멈춤');
+  await page.click('#bRes'); await page.waitForTimeout(100);
+  // a drawing error does not freeze the game silently
+  await page.evaluate(() => { window.__game.st.lord.x = NaN; });
+  await page.waitForTimeout(400);
+  const okAfterNaN = await page.evaluate(() => Number.isFinite(window.__game.st.lord.x) || !document.getElementById('screen').classList.contains('hidden'));
+  res(okAfterNaN, '잘못된 값이 들어와도 멈추지 않음(복구 또는 안내 화면)', okAfterNaN ? 'ok' : '멈춤');
+  await ctx.close();
+}
+{
+  // canvas without roundRect (older Android WebView)
+  const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  await ctx.addInitScript(() => { delete CanvasRenderingContext2D.prototype.roundRect; });
+  const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  await page.goto(url); await page.click('#bPlay'); await page.waitForTimeout(600);
+  const t0 = await page.evaluate(() => window.__game.st.t); await page.waitForTimeout(500);
+  const t1 = await page.evaluate(() => window.__game.st.t);
+  res(!errs.length && t1 > t0, '옛 브라우저(둥근 사각형 없음)에서도 돌아감', errs.join('|') || `시간 ${t0.toFixed(2)}→${t1.toFixed(2)}`);
   await ctx.close();
 }
 

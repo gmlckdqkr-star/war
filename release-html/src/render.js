@@ -1,12 +1,22 @@
 // Canvas renderer: a tilted top-down view that follows the lord.
 import { BUILD, ENEMY, KEEP, SOLDIER } from './data.js';
-import { mapOf, plotOpen, plotNear, atKeep } from './sim.js';
+import { mapOf, plotOpen, plotNear, atKeep, auraR } from './sim.js';
+
+// Older Android WebViews (Chrome < 99) and Safari < 16 lack roundRect: fall back to a plain path.
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+}
 
 export const TILT = 0.74;
 
 const COL = {
   inf: '#3e6fb8', arch: '#3d8b4f', cav: '#8a5a32', lord: '#e7b43a',
   goblin: '#7aa83a', orc: '#4f6b2c', orcarch: '#5d7a2e', skel: '#e6e0cf', harpy: '#8c5aa6', troll: '#6f8291', chief: '#5a6b7a', dragon: '#b8352b',
+  wraith: '#4b5a8c', lich: '#3c3550',
 };
 const ROOF = { farm: '#c9a24a', barracks: '#a8443a', range: '#4c7d43', stable: '#8a6038', tower: '#8b8b93' };
 
@@ -14,11 +24,12 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const R = {
     canvas, ctx, w: 0, h: 0, dpr: 1, cam: { x: 0, y: 0, s: 24, zoom: 1, shake: 0 }, fx: [], t: 0, settings: { shake: true },
-    groundCache: null, groundKey: '',
+    groundCache: null, groundKey: '', offsetY: 0, alert: 0,
   };
   R.resize = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    // cap the backing store near 3.5 MP so big tablets do not fill the GPU
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3.5e6 / Math.max(1, w * h))));
     R.w = w; R.h = h; R.dpr = dpr;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     R.groundKey = '';
@@ -47,14 +58,16 @@ function updateScale(R, st, k) {
 
 export function updateCamera(R, st, dt) {
   const L = st.lord, map = mapOf(st);
-  const tx0 = L.dead ? map.keep.x : L.x + L.vx * 0.3, ty0 = L.dead ? map.keep.y : L.y + L.vy * 0.3;
+  R.offNow = (R.offNow || 0) + ((R.offsetY || 0) - (R.offNow || 0)) * (1 - Math.exp(-dt * 8));
+  const tx0 = L.dead ? map.keep.x : L.x + L.vx * 0.3;
+  const ty0 = (L.dead ? map.keep.y : L.y + L.vy * 0.3) + R.offNow / (R.cam.s * TILT);
   const k = 1 - Math.exp(-dt * 7);
   R.cam.x += (tx0 - R.cam.x) * k; R.cam.y += (ty0 - R.cam.y) * k;
   updateScale(R, st, 1 - Math.exp(-dt * 1.5));
   // keep the map edge from drifting far into view
   const hw = R.w / 2 / R.cam.s, hh = R.h / 2 / R.cam.s / TILT;
   R.cam.x = Math.max(hw - 4, Math.min(map.w - hw + 4, R.cam.x));
-  R.cam.y = Math.max(hh - 4, Math.min(map.h - hh + 6, R.cam.y));
+  R.cam.y = Math.max(hh - 4, Math.min(map.h - hh + 6 + R.offNow / (R.cam.s * TILT), R.cam.y));
   if (hw * 2 > map.w + 8) R.cam.x = map.w / 2;
   if (R.cam.shake > 0) R.cam.shake = Math.max(0, R.cam.shake - dt * 2.5);
 }
@@ -80,6 +93,15 @@ export function takeEvents(R, st, sfx) {
       case 'ruin': R.fx.push({ k: 'puff', x: ev.x, y: ev.y, t: 0, d: 1.0, c: '#555', big: 1 }); R.cam.shake = Math.max(R.cam.shake, 0.3); break;
       case 'charge': R.fx.push({ k: 'ring', x: ev.x, y: ev.y, t: 0, d: 0.5, r: 6, c: '#ffd36b' }); R.cam.shake = Math.max(R.cam.shake, 0.3); break;
       case 'lordHit': R.lordHit = 0.25; break;
+      case 'skill':
+        if (ev.k === 'spin') { R.fx.push({ k: 'swing', x: ev.x, y: ev.y, r: ev.r, t: 0, d: 0.35 }); R.fx.push({ k: 'ring', x: ev.x, y: ev.y, t: 0, d: 0.45, r: ev.r, c: '#ffffff' }); }
+        else if (ev.k === 'quake') { R.fx.push({ k: 'ring', x: ev.x, y: ev.y, t: 0, d: 0.6, r: ev.r, c: '#e9d8a6' }); R.fx.push({ k: 'puff', x: ev.x, y: ev.y, t: 0, d: 0.7, c: '#a8946a', big: 1 }); R.cam.shake = Math.max(R.cam.shake, 0.5); }
+        else if (ev.k === 'rain') R.fx.push({ k: 'mark', x: ev.x, y: ev.y, t: 0, d: 0.55, r: ev.r });
+        else if (ev.k === 'dash') R.fx.push({ k: 'ring', x: ev.x, y: ev.y, t: 0, d: 0.3, r: 2, c: '#ffd36b' });
+        else if (ev.k === 'raindrop') R.fx.push({ k: 'fire', x: ev.x, y: ev.y, t: 0, d: 0.4, r: ev.r, c: 'arrow' });
+        break;
+      case 'keepHit': R.alert = 1; R.alertAt = { x: ev.x, y: ev.y }; break;
+      case 'bhit': R.fx.push({ k: 'ring', x: ev.bx ?? ev.x, y: ev.by ?? ev.y, t: 0, d: 0.5, r: 2.6, c: '#ff5a3c' }); break;
       default: break;
     }
     if (sfx) sfx(ev);
@@ -95,7 +117,7 @@ function drawGround(R, st) {
   const x0 = Math.floor((R.cam.x - R.w / 2 / R.cam.s) / step) - 1, x1 = Math.ceil((R.cam.x + R.w / 2 / R.cam.s) / step) + 1;
   const y0 = Math.floor((R.cam.y - R.h / 2 / R.cam.s / TILT) / step) - 1, y1 = Math.ceil((R.cam.y + R.h / 2 / R.cam.s / TILT) / step) + 1;
   ctx.fillStyle = map.ground2;
-  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+  if (!R.lite) for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const hsh = ((gx * 73856093) ^ (gy * 19349663)) >>> 0;
     if (hsh % 3) continue;
     const px = sx(R, gx * step + (hsh % 5)), py = sy(R, gy * step + ((hsh >> 3) % 5));
@@ -108,6 +130,13 @@ function drawGround(R, st) {
   if (rx < R.w) ctx.fillRect(rx, 0, R.w - rx, R.h);
   if (ty > 0) ctx.fillRect(Math.max(0, lx), 0, Math.min(R.w, rx) - Math.max(0, lx), ty);
   if (by < R.h) ctx.fillRect(Math.max(0, lx), by, Math.min(R.w, rx) - Math.max(0, lx), R.h - by);
+  // hills: lighter mounds with a rim
+  for (const [hx, hy, hr] of map.hills || []) {
+    ctx.fillStyle = 'rgba(255,245,200,0.13)';
+    ctx.beginPath(); ctx.ellipse(sx(R, hx), sy(R, hy), hr * R.cam.s, hr * R.cam.s * TILT, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,60,30,0.35)'; ctx.lineWidth = Math.max(1.5, R.cam.s * 0.12);
+    ctx.beginPath(); ctx.ellipse(sx(R, hx), sy(R, hy) + R.cam.s * 0.2, hr * R.cam.s, hr * R.cam.s * TILT, 0, 0.1, Math.PI - 0.1); ctx.stroke();
+  }
   // roads
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const pass of [0, 1]) {
@@ -141,7 +170,7 @@ function drawPerson(R, o, col, size, opts = {}) {
   const z = (opts.z || 0) + bob;
   const x = sx(R, o.x), y = sy(R, o.y, z);
   const bw = size * 0.9 * s, bh = size * 1.25 * s;
-  shadow(R, o.x, o.y, size * 0.55);
+  if (!R.lite) shadow(R, o.x, o.y, size * 0.55);
   // body
   ctx.fillStyle = o.hitT > 0 ? '#fff' : col;
   ctx.beginPath();
@@ -150,6 +179,7 @@ function drawPerson(R, o, col, size, opts = {}) {
   // head
   ctx.fillStyle = o.hitT > 0 ? '#fff' : (opts.head || '#e8c39e');
   ctx.beginPath(); ctx.arc(x, y - bh - bw * 0.05, bw * 0.36, 0, Math.PI * 2); ctx.fill();
+  if (R.lite && !opts.full) return;
   // weapon
   const fx = o.fx || 0, fy = o.fy || 1;
   const atk = o.atk > 0 ? 1 : 0;
@@ -172,7 +202,7 @@ function drawHorse(R, o, col, riderCol, z0 = 0) {
   const x = sx(R, o.x), y = sy(R, o.y, z0);
   const fx = o.fx || 0, fy = o.fy || 1;
   const run = Math.hypot(o.vx || 0, o.vy || 0) > 1 ? Math.sin(R.t * 14 + o.id) * 0.1 : 0;
-  shadow(R, o.x, o.y, 0.85);
+  if (!R.lite) shadow(R, o.x, o.y, 0.85);
   ctx.save(); ctx.translate(x, y - (0.55 + run) * s);
   const ang = Math.atan2(fy * TILT, fx);
   ctx.rotate(Math.abs(fx) > 0.25 ? ang * 0.15 : 0);
@@ -192,6 +222,13 @@ function drawHorse(R, o, col, riderCol, z0 = 0) {
 
 function drawEnemy(R, e) {
   const ctx = R.ctx, s = R.cam.s, def = ENEMY[e.t];
+  if (!e.dead && !def.fly && (!R.lite || R.settings.cb || def.large)) {
+    // foe marker: a red base ring, dashed when colour-blind help is on
+    ctx.strokeStyle = 'rgba(230,50,40,0.9)'; ctx.lineWidth = Math.max(1.5, s * (R.settings.cb ? 0.14 : 0.08));
+    if (R.settings.cb) ctx.setLineDash([s * 0.25, s * 0.18]);
+    ctx.beginPath(); ctx.ellipse(sx(R, e.x), sy(R, e.y), def.radius * 1.25 * s, def.radius * 1.25 * s * TILT, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
   if (e.dead) {
     // a fallen skeleton waiting to rise
     ctx.fillStyle = 'rgba(230,224,207,0.7)';
@@ -216,7 +253,7 @@ function drawEnemy(R, e) {
     if (e.t === 'dragon' && e.atk > 0) { ctx.fillStyle = 'rgba(255,150,40,0.8)'; ctx.beginPath(); ctx.arc(x + (e.fx || 0) * 2 * s, y, s * 0.8, 0, Math.PI * 2); ctx.fill(); }
   } else {
     const size = def.radius * 2.1;
-    const opts = { head: e.t === 'skel' ? '#efe9d8' : COL[e.t], weapon: def.ranged ? 'bow' : 'sword' };
+    const opts = { head: e.t === 'skel' || e.t === 'lich' ? '#efe9d8' : COL[e.t], weapon: def.ranged ? 'bow' : 'sword' };
     if (def.large) opts.weapon = 'spear';
     drawPerson(R, e, COL[e.t], size, opts);
     // eyes
@@ -224,8 +261,13 @@ function drawEnemy(R, e) {
     const x = sx(R, e.x), y = sy(R, e.y, 0.08) - size * 1.25 * s - size * 0.9 * s * 0.05;
     ctx.fillRect(x - size * 0.13 * s, y - 1, Math.max(1.5, s * 0.08), Math.max(1.5, s * 0.08));
     ctx.fillRect(x + size * 0.06 * s, y - 1, Math.max(1.5, s * 0.08), Math.max(1.5, s * 0.08));
-    if (e.t === 'chief') { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x - size * 0.2 * s, y - size * 0.45 * s, size * 0.4 * s, size * 0.15 * s); }
+    if (e.t === 'chief' || e.t === 'lich') { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x - size * 0.2 * s, y - size * 0.45 * s, size * 0.4 * s, size * 0.15 * s); }
   }
+  if (e.stun > 0) {
+    ctx.fillStyle = '#ffe680'; ctx.font = `${Math.max(10, Math.round(s * 0.6))}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText('✦', sx(R, e.x) + Math.sin(R.t * 8) * s * 0.4, sy(R, e.y, def.radius * 3.2));
+  }
+  if (e.elite) { ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx(R, e.x), sy(R, e.y, def.radius * 2.2), def.radius * s * 0.9, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
   if (e.hp < e.maxHp) bar(R, e.x, e.y, (def.fly ? (e.t === 'dragon' ? 4 : 2.4) : 0) + def.radius * 2.9, def.boss ? 3 : def.large ? 1.6 : 0.9, e.hp / e.maxHp, '#e0483a');
 }
 
@@ -385,13 +427,14 @@ function drawPlot(R, st, p, near) {
     ctx.fillText('🔒', x, y);
   } else if (!near) {
     ctx.fillStyle = 'rgba(255,248,220,0.7)'; ctx.font = `bold ${Math.round(s * 1.1)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('+', x, y);
+    ctx.fillText(p.hill ? '⛰' : p.gate ? '⚑' : '+', x, y);
   }
 }
 
-function drawLord(R, st) {
+function drawLord(R, st, ghost) {
   const L = st.lord, ctx = R.ctx, s = R.cam.s;
   if (L.dead) return;
+  if (ghost) { drawHorse(R, { ...L, id: 0, vx: 0, vy: 0 }, '#f1ece0', COL.lord); return; }
   // ring under the lord
   ctx.strokeStyle = 'rgba(255,215,80,0.85)'; ctx.lineWidth = Math.max(2, s * 0.1);
   ctx.beginPath(); ctx.ellipse(sx(R, L.x), sy(R, L.y), 1.1 * s, 1.1 * s * TILT, 0, 0, Math.PI * 2); ctx.stroke();
@@ -413,6 +456,11 @@ function drawSoldier(R, st, u, b) {
     const opts = u.t === 'arch' ? { weapon: 'bow', head: '#e8c39e' } : { weapon: b && b.branch === 'pike' ? 'spear' : 'sword', shield: b && b.branch === 'shield' };
     drawPerson(R, u, b && b.branch === 'fire' && u.t === 'arch' ? '#8a4b2a' : COL[u.t], 0.85, opts);
   }
+  if (u.vet > 0 && R.cam.s > 14) {
+    const ctx = R.ctx, s = R.cam.s, x = sx(R, u.x), y = sy(R, u.y, u.t === 'cav' ? 1.95 : 1.35);
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = Math.max(1, s * 0.06);
+    for (let i = 0; i < u.vet; i++) { ctx.beginPath(); ctx.moveTo(x - s * 0.18, y - i * s * 0.13); ctx.lineTo(x, y - s * 0.1 - i * s * 0.13); ctx.lineTo(x + s * 0.18, y - i * s * 0.13); ctx.stroke(); }
+  }
   if (u.hp < u.maxHp) bar(R, u.x, u.y, u.t === 'cav' ? 2.0 : 1.4, 0.8, u.hp / u.maxHp, '#58c35a');
 }
 
@@ -422,6 +470,15 @@ function drawShot(R, s) {
   const x = s.x0 + (s.tx - s.x0) * f, y = s.y0 + (s.ty - s.y0) * f;
   const arc = s.kind === 'bolt' ? 0.5 : 2.0;
   const z = 1.2 + Math.sin(f * Math.PI) * arc * Math.min(1, s.dur * 2);
+  if (s.kind === 'rain') {
+    ctx.strokeStyle = '#f4ecd8'; ctx.lineWidth = Math.max(1, sc * 0.06);
+    for (let i = 0; i < 9; i++) {
+      const ox = Math.cos(i * 2.4) * (s.aoe || 4) * 0.7 * (i / 9 + 0.2), oy = Math.sin(i * 2.4) * (s.aoe || 4) * 0.7 * (i / 9 + 0.2);
+      const px = sx(R, s.tx + ox), py = sy(R, s.ty + oy, (1 - f) * 7);
+      ctx.beginPath(); ctx.moveTo(px, py - sc * 0.7); ctx.lineTo(px, py); ctx.stroke();
+    }
+    return;
+  }
   if (s.kind === 'breath' || s.kind === 'flame') {
     ctx.fillStyle = s.kind === 'breath' ? 'rgba(255,120,30,0.85)' : 'rgba(255,170,60,0.85)';
     ctx.beginPath(); ctx.arc(sx(R, x), sy(R, y, z + 1), sc * (0.4 + f * 0.5), 0, Math.PI * 2); ctx.fill();
@@ -459,6 +516,9 @@ function drawFx(R, dt) {
     } else if (f.k === 'fire') {
       ctx.fillStyle = `rgba(255,${120 + Math.round(k * 80)},40,${0.55 * (1 - k)})`;
       ctx.beginPath(); ctx.ellipse(sx(R, f.x), sy(R, f.y), f.r * s, f.r * s * TILT, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (f.k === 'mark') {
+      ctx.strokeStyle = 'rgba(255,230,150,' + (0.9 * (1 - k)) + ')'; ctx.lineWidth = Math.max(1.5, s * 0.1); ctx.setLineDash([s * 0.4, s * 0.25]);
+      ctx.beginPath(); ctx.ellipse(sx(R, f.x), sy(R, f.y), f.r * s, f.r * s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     } else if (f.k === 'coin') {
       ctx.globalAlpha = 1 - k * k;
       ctx.fillStyle = '#ffd34d'; ctx.font = `bold ${Math.max(11, Math.round(s * 0.7))}px sans-serif`; ctx.textAlign = 'center';
@@ -483,7 +543,8 @@ function drawLanePreview(R, st) {
     let px = sx(R, mx), py = sy(R, my);
     const pad = 46;
     const onScreen = px > pad && px < R.w - pad && py > pad && py < R.h - pad;
-    const label = Object.entries(counts).map(([t, c]) => `${ENEMY[t].icon}${c}`).join(' ');
+    const dark = (st.muts || []).includes('dark');
+    const label = dark ? '❓ ?' : Object.entries(counts).map(([t, c]) => `${ENEMY[t].icon}${c}`).join(' ');
     if (!onScreen) {
       // clamp toward the screen edge along the line from the screen centre
       const cx = R.w / 2, cy = R.h / 2;
@@ -526,7 +587,7 @@ function drawThreatArrows(R, st) {
     const pad = 30;
     const vx = Math.cos(g.a), vy = Math.sin(g.a);
     const f = Math.min((R.w / 2 - pad) / Math.abs(vx || 1e-6), (R.h / 2 - pad) / Math.abs(vy || 1e-6));
-    const px = R.w / 2 + vx * f, py = R.h / 2 + vy * f;
+    const px = R.w / 2 + vx * f, py = Math.max(78, R.h / 2 + vy * f); // stay below the top bar
     ctx.save(); ctx.translate(px, py); ctx.rotate(g.a);
     ctx.fillStyle = g.boss ? 'rgba(255,60,30,0.95)' : 'rgba(220,50,40,0.8)';
     const sz = Math.min(26, 12 + g.n);
@@ -567,8 +628,15 @@ export function render(R, st, dt, ui = {}) {
   for (const u of st.units) if (inView(u.x, u.y)) items.push({ y: u.y, f: (R2, o) => drawSoldier(R2, st, o, bmap[o.plot]), o: u });
   for (const e of st.enemies) if (inView(e.x, e.y)) items.push({ y: e.y + (ENEMY[e.t].fly ? 3 : 0), f: drawEnemy, o: e });
   if (!L.dead) items.push({ y: L.y, f: () => drawLord(R, st) });
+  if (st.phase === 'night' && !L.dead && st.order.mode === 'follow') {
+    const ar = auraR(st);
+    ctx.strokeStyle = 'rgba(255,215,80,0.28)'; ctx.lineWidth = Math.max(1.5, R.cam.s * 0.1); ctx.setLineDash([R.cam.s * 0.6, R.cam.s * 0.5]);
+    ctx.beginPath(); ctx.ellipse(sx(R, L.x), sy(R, L.y), ar * R.cam.s, ar * R.cam.s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.f(R, it.o);
+  // the lord is never lost behind trees or houses: a faint copy on top
+  if (!L.dead) { ctx.globalAlpha = 0.4; drawLord(R, st, true); ctx.globalAlpha = 1; }
   for (const s of st.shots) drawShot(R, s);
   drawFx(R, dt);
   // night tint with light around the lord
@@ -577,6 +645,11 @@ export function render(R, st, dt, ui = {}) {
     const g = ctx.createRadialGradient(R.w / 2, R.h / 2, Math.min(R.w, R.h) * 0.25, R.w / 2, R.h / 2, Math.max(R.w, R.h) * 0.7);
     g.addColorStop(0, `rgba(15,25,60,${a * 0.45})`); g.addColorStop(1, `rgba(10,15,45,${a})`);
     ctx.fillStyle = g; ctx.fillRect(-10, -10, R.w + 20, R.h + 20);
+  }
+  if (R.alert > 0) {
+    R.alert = Math.max(0, R.alert - dt * 0.8);
+    ctx.strokeStyle = `rgba(230,40,30,${0.55 * R.alert})`; ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, R.w, R.h);
   }
   if (st.phase === 'day') drawLanePreview(R, st);
   if (st.phase === 'night') drawThreatArrows(R, st);

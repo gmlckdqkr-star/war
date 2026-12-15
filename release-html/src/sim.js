@@ -1,10 +1,12 @@
 // Deterministic game simulation. No DOM: runs in the browser and in Node (bots, tests).
 import {
-  LORD, WEAPONS, SOLDIER, BUILD, KEEP, ENEMY, MAPS, PERKS, MUTATORS,
+  LORD, WEAPONS, SOLDIER, BUILD, KEEP, ENEMY, MAPS, PERKS, MUTATORS, SPECIAL,
 } from './data.js';
 
 export const DT = 1 / 60;
 const TAU = Math.PI * 2;
+export const AURA = 14;          // "under the banner" radius around the lord, metres
+const MARCH = 5.9;               // following soldiers march at least this fast (lord 6.4 = march +8 %)
 
 // ---------- small helpers ----------
 function rng(s) { // mulberry32 step; returns [value, newState]
@@ -17,42 +19,63 @@ export function rand(st) { const [v, s] = rng(st.rs); st.rs = s; return v; }
 const d2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
 const has = (st, p) => st.perks.includes(p);
 const mut = (st, m) => st.muts.includes(m);
+export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1);
 
 // ---------- creation ----------
 export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
   const st = {
-    v: 1, mapIndex, seed: opts.seed ?? 1, rs: (opts.seed ?? 1) * 7919 + 13,
-    weapon: opts.weapon || 'sword', perks: opts.perks || [], muts: opts.muts || [],
+    v: 2, mapIndex, seed: opts.seed ?? 1, rs: (opts.seed ?? 1) * 7919 + 13, mode: opts.mode || 'campaign',
+    weapon: opts.weapon || 'sword', perks: opts.perks || [], muts: opts.muts || [], daily: opts.daily || null,
     phase: 'day', night: 1, t: 0, nightT: 0, dawnT: 0, gold: map.startGold,
-    keep: { lv: 1, hp: 0, maxHp: 0, cds: [0, 0, 0] },
-    plots: [], units: [], enemies: [], shots: [], spawnQ: [], preview: null,
+    keep: { lv: 1, hp: 0, maxHp: 0, cds: [0, 0, 0], hitT: 0 },
+    plots: [], units: [], enemies: [], shots: [], spawnQ: [], preview: null, special: null,
     lord: null, order: { mode: 'guard', chargeT: 0, chargeCd: 0 },
     nextId: 1, input: { x: 0, y: 0 },
-    stats: { nightDur: [], kills: 0, lost: 0, keepMin: 1, idleNear: 0, soldierSec: 0, nightsWon: 0, goldEarned: 0, lordDeaths: 0 },
+    stats: { nightDur: [], kills: 0, lost: 0, keepMin: 1, idleNear: 0, soldierSec: 0, engaged: 0, nightsWon: 0, goldEarned: 0, lordDeaths: 0, maxArmy: 0, vets: 0 },
     events: [], // transient, cleared by the renderer
   };
-  if (mut(st, 'poor')) st.gold = Math.round(st.gold * 0.7);
   st.keep.maxHp = keepMaxHp(st); st.keep.hp = st.keep.maxHp;
   const lhp = lordMaxHp(st);
-  st.lord = { x: map.keep.x, y: map.keep.y + 6, vx: 0, vy: 0, fx: 0, fy: 1, hp: lhp, maxHp: lhp, cd: 0, dead: false, respawnT: 0, speed: 0 };
+  st.lord = { x: map.keep.x, y: map.keep.y + 6, vx: 0, vy: 0, fx: 0, fy: 1, hp: lhp, maxHp: lhp, cd: 0, dead: false, respawnT: 0, speed: 0, hitT: 0 };
   makePlots(st, map);
   st.preview = planNight(st, 1);
   return st;
 }
 
+export const isEndless = (st) => st.mode === 'endless';
+export const nightsOf = (st) => (isEndless(st) ? Infinity : MAPS[st.mapIndex].nights);
+
 function makePlots(st, map) {
   const rings = [10.5, 16.5, 22.5];
   let id = 1;
+  const ok = (x, y) => x >= 5 && y >= 5 && x <= map.w - 5 && y <= map.h - 5
+    && !map.obstacles.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 2.6)
+    && !st.plots.some((p) => Math.hypot(p.x - x, p.y - y) < 5.2);
+  const hillAt = (x, y) => (map.hills || []).some(([hx, hy, hr]) => Math.hypot(hx - x, hy - y) < hr);
+  const add = (x, y, ring, gate) => { if (ok(x, y)) st.plots.push({ id: id++, x, y, ring, b: null, hill: hillAt(x, y), gate: !!gate }); };
   rings.forEach((R, ring) => {
     const n = Math.floor((TAU * R) / 6.2);
-    const off = ring * 0.37;
+    const off = ring * 0.37 + map.keep.x * 0.01;
     for (let i = 0; i < n; i++) {
       const a = off + (i / n) * TAU;
-      const x = map.keep.x + Math.cos(a) * R, y = map.keep.y + Math.sin(a) * R * 0.92;
-      if (x < 5 || y < 5 || x > map.w - 5 || y > map.h - 5) continue;
-      if (map.obstacles.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 2.6)) continue;
-      st.plots.push({ id: id++, x, y, ring, b: null });
+      add(map.keep.x + Math.cos(a) * R, map.keep.y + Math.sin(a) * R * 0.92, ring);
+    }
+  });
+  // gate plots: a pair on each road, 27 m out from the keep
+  map.lanes.forEach((l) => {
+    const pts = [...l.pts, [map.keep.x, map.keep.y]];
+    let need = 27, i = pts.length - 1;
+    while (i > 0) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i - 1];
+      const seg = Math.hypot(bx - ax, by - ay);
+      if (seg >= need) {
+        const f = need / seg, x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
+        const nx = -(by - ay) / seg, ny = (bx - ax) / seg;
+        add(x + nx * 4.6, y + ny * 4.6, 2, true); add(x - nx * 4.6, y - ny * 4.6, 2, true);
+        break;
+      }
+      need -= seg; i--;
     }
   });
 }
@@ -69,13 +92,27 @@ export function squadSize(st, b) {
 function buildMaxHp(st, b) { return Math.round(BUILD[b.kind].hp[b.lv - 1] * (has(st, 'rebuild') ? 1.4 : 1)); }
 
 // ---------- night planning ----------
+export function specialOf(st, n) {
+  const map = mapOf(st);
+  const sp = (map.special || []).find(([k]) => k === n);
+  if (sp) return sp[1];
+  if (isEndless(st) && n > 3 && n % 3 === 0) return ['rush', 'elite', 'air', 'siege'][(n / 3) % 4];
+  return null;
+}
+
 export function planNight(st, n) {
   const map = mapOf(st);
   const lanes = map.lanes.map((l, i) => ({ i, l })).filter((o) => o.l.from <= n);
-  let budget = map.budget(n) * map.hard * (mut(st, 'horde') ? 1.3 : 1);
-  const pool = map.pool(n);
+  const special = specialOf(st, n);
+  const nb = isEndless(st) && n > map.nights ? map.nights + (n - map.nights) * 1.25 : n;
+  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 3 ? 1.3 : 1);
+  if (special === 'rush') budget *= 1.15;
+  if (special === 'elite') budget *= 0.7;
+  let pool = map.pool(Math.min(n, map.nights));
+  if (special === 'air') pool = { harpy: 0.7, goblin: 0.3 };
+  if (special === 'siege') pool = { troll: 0.45, orc: 0.4, goblin: 0.15 };
   const types = Object.keys(pool);
-  // newest lane gets a lighter share on the night it opens
+  const wsum0 = types.reduce((a, t) => a + pool[t], 0);
   const weights = lanes.map((o) => (o.l.from === n && n > 1 ? 0.6 : 1));
   const wsum = weights.reduce((a, b) => a + b, 0);
   let s = (st.seed * 104729 + n * 7907) | 0;
@@ -84,36 +121,38 @@ export function planNight(st, n) {
     let b = (budget * weights[k]) / wsum;
     const list = [];
     let guard = 0;
-    while (b > 0.5 && guard++ < 400) {
-      let x = r(), t = types[types.length - 1];
+    while (b > 0.4 && guard++ < 600) {
+      let x = r() * wsum0, t = types[types.length - 1];
       for (const ty of types) { x -= pool[ty]; if (x <= 0) { t = ty; break; } }
       if (ENEMY[t].cost > b + 1 && t !== 'goblin') t = 'goblin';
       list.push(t); b -= ENEMY[t].cost;
     }
     return { lane: o.i, list };
   });
-  const boss = map.boss[n];
-  if (boss) boss.forEach((t) => plan[0].list.push(t));
-  // order: weak first, strong later
-  const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, troll: 3, chief: 4, dragon: 4 };
+  let boss = map.boss[n];
+  if (isEndless(st) && n > map.nights && (n - map.nights) % 4 === 0) boss = n % 8 === 0 ? ['dragon'] : ['chief'];
+  if (boss) boss.forEach((t, i) => plan[i % plan.length].list.push(t));
+  const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, wraith: 2, troll: 3, chief: 4, lich: 4, dragon: 4 };
   plan.forEach((p) => p.list.sort((a, b) => order[a] - order[b]));
+  plan.special = special;
   return plan;
 }
 
 function queueNight(st) {
   st.spawnQ = [];
   const n = st.night;
-  const pushes = n <= 2 ? 2 : n <= 6 ? 3 : 4;
+  st.special = specialOf(st, n);
+  const pushes = st.special === 'rush' ? 1 : n <= 2 ? 2 : n <= 6 ? 3 : 4;
   st.preview.forEach((p) => {
-    // the night comes in pushes ~28 s apart; men 0.4 s apart, a short gap every 8
     const per = Math.ceil(p.list.length / pushes);
     p.list.forEach((type, i) => {
       const push = Math.floor(i / per), k = i - push * per;
-      const t = 3 + push * 30 + k * 0.4 + Math.floor(k / 8) * 3;
-      st.spawnQ.push({ t, type, lane: p.lane });
+      const t = 3 + push * 30 + k * 0.35 + Math.floor(k / 10) * 2;
+      st.spawnQ.push({ t, type, lane: p.lane, push });
     });
   });
   st.spawnQ.sort((a, b) => a.t - b.t);
+  st.push = 0; st.pushCount = st.spawnQ.filter((q) => q.push === 0).length; st.reserveUsed = false;
 }
 
 // ---------- commands ----------
@@ -125,10 +164,12 @@ export function command(st, c) {
     const p = st.plots.find((q) => q.id === c.plot);
     if (!p || p.b || !plotOpen(st, p)) return { ok: false, why: '지을 수 없는 자리' };
     if (!map.kinds.includes(c.kind)) return { ok: false, why: '이 영지에선 못 지어요' };
-    const cost = costOf(st, BUILD[c.kind].cost[0]);
+    const def = BUILD[c.kind];
+    if (def.max && st.plots.filter((q) => q.b && q.b.kind === c.kind).length >= def.max) return { ok: false, why: `${def.name}는 ${def.max}채까지` };
+    const cost = costOf(st, def.cost[0]);
     if (st.gold < cost) return { ok: false, why: '금화가 모자라요' };
     st.gold -= cost;
-    p.b = { kind: c.kind, lv: 1, branch: null, hp: 0, maxHp: 0, dead: false, cd: 0, spent: cost };
+    p.b = { kind: c.kind, lv: 1, branch: null, hp: 0, maxHp: 0, dead: false, cd: 0, spent: cost, hitT: 0 };
     p.b.maxHp = buildMaxHp(st, p.b); p.b.hp = p.b.maxHp;
     fillSquad(st, p);
     st.events.push({ e: 'build', x: p.x, y: p.y, kind: c.kind });
@@ -148,8 +189,7 @@ export function command(st, c) {
     if (p.b.lv === 1 && def.branch) p.b.branch = c.branch;
     p.b.lv++; p.b.spent = (p.b.spent || 0) + cost;
     p.b.maxHp = buildMaxHp(st, p.b); p.b.hp = p.b.maxHp;
-    // existing men take the new kit
-    st.units.forEach((u) => { if (u.plot === p.id) { u.maxHp = soldierMaxHp(st, p.b); u.hp = u.maxHp; } });
+    st.units.forEach((u) => { if (u.plot === p.id) { u.maxHp = soldierMaxHp(st, p.b, u.vet); u.hp = u.maxHp; } });
     fillSquad(st, p);
     st.events.push({ e: 'upgrade', x: p.x, y: p.y, kind: p.b.kind });
     return { ok: true };
@@ -178,7 +218,7 @@ export function command(st, c) {
   if (c.type === 'night') {
     if (st.phase !== 'day') return { ok: false };
     st.phase = 'night'; st.nightT = 0; queueNight(st);
-    st.events.push({ e: 'night' });
+    st.events.push({ e: 'night', special: st.special });
     return { ok: true };
   }
   if (c.type === 'mode') {
@@ -187,42 +227,67 @@ export function command(st, c) {
     return { ok: true };
   }
   if (c.type === 'charge') {
-    if (st.order.chargeCd > 0 || st.lord.dead) return { ok: false, why: '아직 준비 중' };
+    const L = st.lord;
+    if (st.phase !== 'night') return { ok: false, why: '돌격은 밤에' };
+    if (st.order.chargeCd > 0 || L.dead) return { ok: false, why: '아직 준비 중' };
     if (st.order.mode !== 'follow') st.order.mode = 'follow';
     st.order.chargeT = 6;
     st.order.chargeCd = has(st, 'horn') ? 7 : 14;
-    st.order.cx = st.lord.x + st.lord.fx * 8; st.order.cy = st.lord.y + st.lord.fy * 8;
-    st.events.push({ e: 'charge', x: st.lord.x, y: st.lord.y });
+    st.order.cx = L.x + L.fx * 8; st.order.cy = L.y + L.fy * 8;
+    lordSkill(st);
+    st.events.push({ e: 'charge', x: L.x, y: L.y });
     return { ok: true };
   }
   return { ok: false };
 }
 
-function soldierType(b) {
-  const t = BUILD[b.kind].unit;
-  if (t === 'cav' && b.branch === 'horsearch') return 'harch';
-  return t;
+// The charge button also fires the lord's weapon skill.
+function lordSkill(st) {
+  const L = st.lord, w = WEAPONS[st.weapon], sk = w.skill;
+  const hitAll = (x, y, r, dmg, extra = {}) => {
+    for (const e of st.enemies) {
+      if (e.dead) continue;
+      if (!w.air && ENEMY[e.t].fly) continue;
+      const dd = Math.hypot(e.x - x, e.y - y);
+      if (dd < r + ENEMY[e.t].radius) {
+        hurtEnemy(st, e, dmg, { knock: extra.knock || 0, kx: (e.x - x) / (dd || 1), ky: (e.y - y) / (dd || 1) });
+        if (extra.stun) e.stun = extra.stun;
+      }
+    }
+  };
+  if (st.weapon === 'sword') { hitAll(L.x, L.y, sk.r, sk.dmg, { knock: 1.5 }); st.events.push({ e: 'skill', k: 'spin', x: L.x, y: L.y, r: sk.r }); }
+  if (st.weapon === 'bow') {
+    const x = L.x + L.fx * sk.at, y = L.y + L.fy * sk.at;
+    st.shots.push({ x0: L.x, y0: L.y, tid: 0, tk: 'pt', tx: x, ty: y, t: 0, dur: 0.5, kind: 'rain', dmg: sk.dmg, aoe: sk.r });
+    st.events.push({ e: 'skill', k: 'rain', x, y, r: sk.r });
+  }
+  if (st.weapon === 'lance') { L.dashT = 0.32; L.dashHit = {}; st.events.push({ e: 'skill', k: 'dash', x: L.x, y: L.y }); }
+  if (st.weapon === 'axe') { hitAll(L.x, L.y, sk.r, sk.dmg, { stun: sk.stun, knock: 0.5 }); st.events.push({ e: 'skill', k: 'quake', x: L.x, y: L.y, r: sk.r }); }
 }
-function soldierMaxHp(st, b) {
+
+function soldierMaxHp(st, b, vet = 0) {
   const t = BUILD[b.kind].unit;
-  let hp = SOLDIER[t].hp * (1 + 0.15 * (b.lv - 1));
+  let hp = SOLDIER[t].hp * (1 + 0.15 * (b.lv - 1)) * (1 + 0.1 * vet);
   if (b.branch === 'shield') hp *= 1.6;
   if (has(st, 'armor')) hp *= 1.25;
   return Math.round(hp);
 }
 
-function fillSquad(st, p) {
-  const b = p.b; if (!b || !BUILD[b.kind].unit || b.dead) return;
+function fillSquad(st, p, limit = Infinity) {
+  const b = p.b; if (!b || !BUILD[b.kind].unit || b.dead) return 0;
   const want = squadSize(st, b);
   const have = st.units.filter((u) => u.plot === p.id).length;
-  for (let i = have; i < want; i++) {
+  let added = 0;
+  for (let i = have; i < want && added < limit; i++, added++) {
     const a = rand(st) * TAU;
-    const hp = soldierMaxHp(st, b);
+    const vet = has(st, 'veteran') ? 1 : 0;
+    const hp = soldierMaxHp(st, b, vet);
     st.units.push({
       id: st.nextId++, t: BUILD[b.kind].unit, plot: p.id, x: p.x + Math.cos(a) * 1.5, y: p.y + Math.sin(a) * 1.5 + 1,
-      vx: 0, vy: 0, hp, maxHp: hp, cd: rand(st), tgt: 0, rt: rand(st) * 0.25, slot: i, fx: 0, fy: 1, idle: 0, hitT: 0,
+      vx: 0, vy: 0, hp, maxHp: hp, cd: rand(st), tgt: 0, rt: rand(st) * 0.25, fx: 0, fy: 1, hitT: 0, vet,
     });
   }
+  return added;
 }
 
 // ---------- spatial hash ----------
@@ -239,6 +304,26 @@ function buildHash(st) {
   for (const u of st.units) put(fr, u);
   for (const e of st.enemies) if (!e.dead) put(en, e);
   return { cw, ch, fr, en };
+}
+// Static obstacle lookup per map, built once: cells list obstacles that can touch (near) or
+// lie ahead of (ahead) anything standing in that cell. Lists keep the map's obstacle order.
+function obstacleGrid(map) {
+  if (map._og) return map._og;
+  const cw = Math.ceil(map.w / CELL) + 1, ch = Math.ceil(map.h / CELL) + 1;
+  const near = [], ahead = [];
+  for (let i = 0; i < cw * ch; i++) { near.push([]); ahead.push([]); }
+  const fill = (arr, ob, reach) => {
+    const x0 = Math.max(0, Math.floor((ob.x - reach) / CELL)), x1 = Math.min(cw - 1, Math.floor((ob.x + reach) / CELL));
+    const y0 = Math.max(0, Math.floor((ob.y - reach) / CELL)), y1 = Math.min(ch - 1, Math.floor((ob.y + reach) / CELL));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) arr[cy * cw + cx].push(ob);
+  };
+  for (const ob of map.obstacles) { fill(near, ob, ob.r + 2.2 + CELL * 0.75); fill(ahead, ob, ob.r * 2 + 8 + CELL * 0.75); }
+  Object.defineProperty(map, '_og', { value: { cw, ch, near, ahead }, enumerable: false });
+  return map._og;
+}
+function ogCell(og, arr, x, y) {
+  const cx = Math.max(0, Math.min(og.cw - 1, (x / CELL) | 0)), cy = Math.max(0, Math.min(og.ch - 1, (y / CELL) | 0));
+  return arr[cy * og.cw + cx];
 }
 function query(h, arr, x, y, r, fn) {
   const x0 = Math.max(0, ((x - r) / CELL) | 0), x1 = Math.min(h.cw - 1, ((x + r) / CELL) | 0);
@@ -261,22 +346,20 @@ function nearestEnemy(st, h, x, y, r, filter) {
 // ---------- movement ----------
 function steer(st, o, tx, ty, speed, dt, rad, fly) {
   const map = mapOf(st);
-  let dx = tx - o.x, dy = ty - o.y;
+  const dx = tx - o.x, dy = ty - o.y;
   const dist = Math.hypot(dx, dy);
   let vx = 0, vy = 0;
   if (dist > 0.05) {
     const s = Math.min(speed, dist / dt * 0.9);
     vx = (dx / dist) * s; vy = (dy / dist) * s;
     if (!fly) {
-      // slide around the first obstacle in the way
-      for (const ob of map.obstacles) {
+      for (const ob of ogCell(obstacleGrid(map), obstacleGrid(map).ahead, o.x, o.y)) {
         const ox = ob.x - o.x, oy = ob.y - o.y;
         const along = (ox * dx + oy * dy) / dist;
         if (along < 0 || along > Math.min(dist, 6 + ob.r)) continue;
         const px = ox - (dx / dist) * along, py = oy - (dy / dist) * along;
         const perp = Math.hypot(px, py);
         if (perp < ob.r + rad + 0.3) {
-          // turn away from the obstacle centre
           const side = (dx * oy - dy * ox) > 0 ? -1 : 1;
           const tx2 = -dy / dist * side, ty2 = dx / dist * side;
           const w = 1 - perp / (ob.r + rad + 0.3);
@@ -287,7 +370,6 @@ function steer(st, o, tx, ty, speed, dt, rad, fly) {
       }
     }
   }
-  // quick acceleration for a responsive feel
   const k = Math.min(1, dt * 14);
   o.vx += (vx - o.vx) * k; o.vy += (vy - o.vy) * k;
   o.x += o.vx * dt; o.y += o.vy * dt;
@@ -298,38 +380,46 @@ function steer(st, o, tx, ty, speed, dt, rad, fly) {
 function collide(st, o, rad, fly, isEnemy) {
   const map = mapOf(st);
   if (!fly) {
-    for (const ob of map.obstacles) {
+    const og = obstacleGrid(map);
+    for (const ob of ogCell(og, og.near, o.x, o.y)) {
       const dx = o.x - ob.x, dy = o.y - ob.y, rr = ob.r + rad;
       const dd = dx * dx + dy * dy;
       if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); o.x = ob.x + dx / d * rr; o.y = ob.y + dy / d * rr; }
     }
-    for (const p of st.plots) {
+    for (const p of (st._live || st.plots)) {
       if (!p.b || p.b.dead) continue;
       const br = BUILD[p.b.kind].radius;
+      if (Math.abs(o.x - p.x) > br + rad || Math.abs(o.y - p.y) > br + rad) continue;
       const dx = o.x - p.x, dy = o.y - p.y, rr = br + rad;
       const dd = dx * dx + dy * dy;
       if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); o.x = p.x + dx / d * rr; o.y = p.y + dy / d * rr; if (isEnemy) o.bump = p.id; }
     }
-    {
-      const k = map.keep, rr = KEEP.radius + rad;
-      const dx = o.x - k.x, dy = o.y - k.y, dd = dx * dx + dy * dy;
-      if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); o.x = k.x + dx / d * rr; o.y = k.y + dy / d * rr; }
-    }
+    const k = map.keep, rr = KEEP.radius + rad;
+    const dx = o.x - k.x, dy = o.y - k.y, dd = dx * dx + dy * dy;
+    if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); o.x = k.x + dx / d * rr; o.y = k.y + dy / d * rr; }
   }
   o.x = Math.max(0.5, Math.min(map.w - 0.5, o.x));
   o.y = Math.max(0.5, Math.min(map.h - 0.5, o.y));
 }
 
 function separate(h, o, rad, arr, strength) {
-  query(h, arr, o.x, o.y, 1.6, (q) => {
-    if (q === o || q.dead) return;
-    const dx = o.x - q.x, dy = o.y - q.y, dd = dx * dx + dy * dy;
-    const rr = rad + (q.rad || 0.45);
-    if (dd < rr * rr && dd > 1e-6) {
-      const d = Math.sqrt(dd), push = (rr - d) * strength;
-      o.x += dx / d * push; o.y += dy / d * push;
-    } else if (dd <= 1e-6) { o.x += (o.id % 7 - 3) * 0.01; o.y += (o.id % 5 - 2) * 0.01; }
-  });
+  // inlined grid walk (hot path: every body, every step)
+  const r = rad + 0.75, cw = h.cw; // partners up to 0.75 m; big bodies push themselves off
+  const x0 = Math.max(0, ((o.x - r) / CELL) | 0), x1 = Math.min(cw - 1, ((o.x + r) / CELL) | 0);
+  const y0 = Math.max(0, ((o.y - r) / CELL) | 0), y1 = Math.min(h.ch - 1, ((o.y + r) / CELL) | 0);
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+    const c = arr[cy * cw + cx];
+    for (let i = 0; i < c.length; i++) {
+      const q = c[i];
+      if (q === o || q.dead) continue;
+      const dx = o.x - q.x, dy = o.y - q.y, dd = dx * dx + dy * dy;
+      const rr = rad + (q.rad || 0.45);
+      if (dd < rr * rr && dd > 1e-6) {
+        const d = Math.sqrt(dd), push = (rr - d) * strength;
+        o.x += dx / d * push; o.y += dy / d * push;
+      } else if (dd <= 1e-6) { o.x += (o.id % 7 - 3) * 0.01; o.y += (o.id % 5 - 2) * 0.01; }
+    }
+  }
 }
 
 // ---------- damage ----------
@@ -338,7 +428,7 @@ function hurtEnemy(st, e, dmg, src) {
   const def = ENEMY[e.t];
   let d = dmg;
   if (src.arrow && def.arrowResist && !src.fire) d *= def.arrowResist;
-  if (src.fire && e.t === 'skel') d *= 1.4;
+  if (src.fire && def.revive) d *= 1.4;
   if (def.large && src.large) d *= src.large;
   e.hp -= d; e.hitT = 0.12;
   if (src.fire) e.burnt = true;
@@ -351,7 +441,7 @@ function hurtEnemy(st, e, dmg, src) {
     }
     e.dead = true; e.gone = true;
     st.stats.kills++;
-    const g = def.gold * 0.3 * (has(st, 'loot') ? 1.5 : 1);
+    const g = def.gold * 0.3 * (has(st, 'loot') ? 2 : 1);
     st.gold += g; st.stats.goldEarned += g;
     st.events.push({ e: 'kill', x: e.x, y: e.y, t: e.t, g });
   }
@@ -359,29 +449,37 @@ function hurtEnemy(st, e, dmg, src) {
 function hurtFriend(st, u, dmg, src) {
   let d = dmg;
   if (src.arrow && u.shield) d *= 0.25;
+  if (u.aura) d *= 0.8;
+  if (u.guard && has(st, 'bulwark')) d *= 0.7;
   u.hp -= d; u.hitT = 0.12;
   if (src.knock) { u.x += src.kx * src.knock; u.y += src.ky * src.knock; }
   if (u.hp <= 0) { u.dead = true; st.events.push({ e: 'die', x: u.x, y: u.y, t: u.t }); }
 }
 function hurtLord(st, dmg) {
-  const L = st.lord; if (L.dead) return;
+  const L = st.lord; if (L.dead || L.dashT > 0) return;
   L.hp -= dmg; L.hitT = 0.15; L.regenWait = 3;
   st.events.push({ e: 'lordHit' });
   if (L.hp <= 0) {
-    L.dead = true; L.respawnT = has(st, 'rally') ? 3 : LORD.respawn; L.hp = 0; st.stats.lordDeaths++;
-    st.events.push({ e: 'lordDown', x: L.x, y: L.y });
+    st.stats.lordDeaths++;
+    const base = mut(st, 'frail') ? 20 : LORD.respawn;
+    L.dead = true; L.hp = 0;
+    L.respawnT = has(st, 'rally') ? 3 : Math.min(30, base + 5 * (st.stats.lordDeaths - 1));
+    L.respawnMax = L.respawnT;
+    st.events.push({ e: 'lordDown', x: L.x, y: L.y, t: L.respawnT });
   }
 }
 function hurtBuilding(st, p, dmg) {
   if (!p.b || p.b.dead) return;
   p.b.hp -= dmg; p.b.hitT = 0.15;
+  if (st.t - (p.b.alertT ?? -9) > 4) { p.b.alertT = st.t; st.events.push({ e: 'bhit', x: p.x, y: p.y, kind: p.b.kind }); }
   if (p.b.hp <= 0) {
     p.b.dead = true; p.b.hp = 0; st.stats.lost++;
-    st.events.push({ e: 'ruin', x: p.x, y: p.y });
+    st.events.push({ e: 'ruin', x: p.x, y: p.y, kind: p.b.kind });
   }
 }
-function hurtKeep(st, dmg) {
+function hurtKeep(st, dmg, ax, ay) {
   st.keep.hp -= dmg; st.keep.hitT = 0.15;
+  if (st.t - (st.keep.alertT ?? -9) > 3) { st.keep.alertT = st.t; st.events.push({ e: 'keepHit', x: ax, y: ay, f: st.keep.hp / st.keep.maxHp }); }
   st.stats.keepMin = Math.min(st.stats.keepMin, Math.max(0, st.keep.hp) / st.keep.maxHp);
   if (st.keep.hp <= 0 && st.phase === 'night') {
     st.keep.hp = 0; st.phase = 'lost';
@@ -399,25 +497,33 @@ function fire(st, from, x0, y0, tgt, kind, dmg, extra) {
 export function step(st, dt = DT) {
   if (st.phase === 'won' || st.phase === 'lost') return;
   st.t += dt;
-  const map = mapOf(st);
+  if (!Number.isFinite(st.input.x) || !Number.isFinite(st.input.y)) { st.input.x = 0; st.input.y = 0; }
+  // never let a bad number spread: put a broken lord back at the keep, drop broken bodies
+  if (!Number.isFinite(st.lord.x) || !Number.isFinite(st.lord.y)) { const k = mapOf(st).keep; st.lord.x = k.x; st.lord.y = k.y + 4; st.lord.vx = st.lord.vy = 0; }
+  if (st.units.some((u) => !Number.isFinite(u.x + u.y))) st.units = st.units.filter((u) => Number.isFinite(u.x + u.y));
+  if (st.enemies.some((e) => !Number.isFinite(e.x + e.y))) st.enemies = st.enemies.filter((e) => Number.isFinite(e.x + e.y));
   const h = buildHash(st);
   st._h = h;
+  st._live = st.plots.filter((p) => p.b && !p.b.dead);
   h.eById = new Map(); for (const e of st.enemies) h.eById.set(e.id, e);
   h.uById = new Map(); for (const u of st.units) h.uById.set(u.id, u);
+  if (st.keep.hitT > 0) st.keep.hitT -= dt;
+  for (const p of st.plots) if (p.b && p.b.hitT > 0) p.b.hitT -= dt;
 
   stepLord(st, h, dt);
   stepSoldiers(st, h, dt);
   if (st.phase === 'night') {
     st.nightT += dt;
+    advancePush(st);
     while (st.spawnQ.length && st.spawnQ[0].t <= st.nightT) spawn(st, st.spawnQ.shift());
     stepEnemies(st, h, dt);
     stepTowers(st, h, dt);
     stepShots(st, dt);
     if (st.order.chargeT > 0) st.order.chargeT -= dt;
     if (st.order.chargeCd > 0) st.order.chargeCd -= dt;
-    // the night ends when nothing is left
     st.enemies = st.enemies.filter((e) => !e.gone);
     st.units = st.units.filter((u) => !u.dead);
+    if (st.units.length > st.stats.maxArmy) st.stats.maxArmy = st.units.length;
     if (st.phase === 'night' && !st.spawnQ.length && !st.enemies.length) endNight(st);
   } else if (st.phase === 'dawn') {
     st.dawnT -= dt;
@@ -427,21 +533,43 @@ export function step(st, dt = DT) {
     st.units = st.units.filter((u) => !u.dead);
     if (st.order.chargeCd > 0) st.order.chargeCd -= dt;
   }
-  void map;
+}
+
+// When a push is nearly beaten, bring the next one forward (no dead time).
+function advancePush(st) {
+  if (!st.spawnQ.length) return;
+  const next = st.spawnQ[0];
+  if (next.push <= st.push) return;
+  const alive = st.enemies.length;
+  if (alive <= Math.max(2, st.pushCount * 0.2)) {
+    const shift = next.t - (st.nightT + 4);
+    if (shift > 0) st.spawnQ.forEach((q) => { q.t -= shift; });
+  }
+  if (next.t <= st.nightT + 0.01) {
+    st.push = next.push;
+    st.pushCount = st.spawnQ.filter((q) => q.push === next.push).length;
+    if (has(st, 'reserve') && !st.reserveUsed && st.push >= 1) {
+      st.reserveUsed = true;
+      let n = 0; st.plots.forEach((p) => { n += fillSquad(st, p); });
+      if (n) st.events.push({ e: 'reserve', n });
+    }
+    st.events.push({ e: 'push', n: next.push });
+  }
 }
 
 function endNight(st) {
   st.stats.nightsWon++;
   st.stats.nightDur.push(Math.round(st.nightT));
-  const map = mapOf(st);
-  if (st.night >= map.nights) {
+  if (!isEndless(st) && st.night >= mapOf(st).nights) {
     st.phase = 'won';
     st.events.push({ e: 'won' });
     return;
   }
   st.phase = 'dawn'; st.dawnT = 2.2; st.shots = [];
-  // income
-  const poor = mut(st, 'poor') ? 0.7 : 1;
+  let promoted = 0;
+  st.units.forEach((u) => { if (u.vet < 3) { u.vet++; promoted++; } });
+  st.stats.vets += promoted;
+  const poor = mut(st, 'poor') && st.night >= 2 ? 0.7 : 1;
   let inc = KEEP.income[st.keep.lv - 1];
   const parts = [{ what: '성', g: inc }];
   let farmG = 0;
@@ -451,7 +579,7 @@ function endNight(st) {
   if (farmG) parts.push({ what: '농가', g: farmG });
   inc = Math.round((inc + farmG) * poor);
   st.gold += inc; st.stats.goldEarned += inc;
-  st.dawnInfo = { night: st.night, inc, parts, kills: st.stats.kills };
+  st.dawnInfo = { night: st.night, inc, parts, kills: st.stats.kills, promoted, army: st.units.length };
   st.events.push({ e: 'dawn', inc });
 }
 
@@ -464,9 +592,15 @@ function startDay(st) {
     if (p.b.dead && mut(st, 'ruin')) { p.b = null; return; }
     p.b.dead = false; p.b.hp = p.b.maxHp;
   });
-  // the fallen are replaced, the wounded healed
-  st.units.forEach((u) => { u.hp = u.maxHp; u.tgt = 0; });
-  st.plots.forEach((p) => fillSquad(st, p));
+  const pm = {}; st.plots.forEach((p) => { pm[p.id] = p; });
+  st.units = st.units.filter((u) => pm[u.plot] && pm[u.plot].b);
+  st.units.forEach((u) => { u.maxHp = soldierMaxHp(st, pm[u.plot].b, u.vet); u.hp = u.maxHp; u.tgt = 0; });
+  const greedy = mut(st, 'greedy');
+  st.plots.forEach((p) => {
+    if (!p.b || !BUILD[p.b.kind].unit) return;
+    const missing = squadSize(st, p.b) - st.units.filter((u) => u.plot === p.id).length;
+    fillSquad(st, p, greedy ? Math.ceil(missing / 2) : Infinity);
+  });
   const L = st.lord;
   if (L.dead) { L.dead = false; const k = mapOf(st).keep; L.x = k.x; L.y = k.y + 6; }
   L.hp = L.maxHp;
@@ -480,26 +614,23 @@ function spawn(st, q) {
   const lane = map.lanes[q.lane];
   const def = ENEMY[q.type];
   const [sx, sy] = lane.pts[0];
-  const hpMul = mut(st, 'tough') ? 1.35 : 1;
+  let hpMul = mut(st, 'tough') ? 1.35 : 1;
+  if (st.special === 'elite') hpMul *= 1.6;
+  if (mut(st, 'bossy') && def.large) hpMul *= 1.6;
+  if (isEndless(st) && st.night > map.nights) hpMul *= 1 + (st.night - map.nights) * 0.04;
   const hp = def.hp * hpMul;
   st.enemies.push({
     id: st.nextId++, t: q.type, x: sx + (rand(st) - 0.5) * 3, y: sy + (rand(st) - 0.5) * 3, vx: 0, vy: 0, fx: 0, fy: 1,
     hp, maxHp: hp, cd: 0.5 + rand(st), lane: q.lane, wp: 1, tgt: 0, tk: '', rt: rand(st) * 0.3, rad: def.radius, hitT: 0,
+    elite: st.special === 'elite',
   });
   if (def.boss) st.events.push({ e: 'boss', t: q.type });
 }
 
 // ---------- the lord ----------
-function lordCap(st) {
-  if (st.order.mode !== 'follow') return LORD.speed;
-  let min = Infinity;
-  for (const u of st.units) { const s = SOLDIER[u.t].speed; if (s < min) min = s; }
-  if (min === Infinity) return LORD.speed;
-  return Math.min(LORD.speed, min * (has(st, 'boots') ? 1.12 : 1) * 1.1);
-}
-
 function stepLord(st, h, dt) {
   const L = st.lord, map = mapOf(st);
+  if (L.hitT > 0) L.hitT -= dt;
   if (L.dead) {
     L.respawnT -= dt;
     if (L.respawnT <= 0) {
@@ -511,9 +642,20 @@ function stepLord(st, h, dt) {
   let ix = st.input.x, iy = st.input.y;
   const m = Math.hypot(ix, iy);
   if (m > 1) { ix /= m; iy /= m; }
-  const cap = lordCap(st);
-  const tvx = ix * cap, tvy = iy * cap;
-  // near-instant response: 90 % of the change in about 0.08 s
+  if (L.dashT > 0) {
+    // lance charge: a straight burst that runs through the foe
+    L.dashT -= dt;
+    L.vx = L.fx * 28; L.vy = L.fy * 28;
+    L.x += L.vx * dt; L.y += L.vy * dt;
+    query(h, h.en, L.x, L.y, 2.5, (e) => {
+      if (e.dead || L.dashHit[e.id] || ENEMY[e.t].fly) return;
+      if (d2(L.x, L.y, e.x, e.y) < (1.6 + ENEMY[e.t].radius) ** 2) { L.dashHit[e.id] = 1; hurtEnemy(st, e, WEAPONS.lance.skill.dmg, { knock: 2, kx: L.fx, ky: L.fy }); }
+    });
+    collide(st, L, LORD.radius, false, false);
+    if (L.dashT <= 0) { L.vx *= 0.2; L.vy *= 0.2; }
+    return;
+  }
+  const tvx = ix * LORD.speed, tvy = iy * LORD.speed;
   const k = Math.min(1, dt * 28);
   L.vx += (tvx - L.vx) * k; L.vy += (tvy - L.vy) * k;
   if (m < 0.05 && Math.hypot(L.vx, L.vy) < 0.25) { L.vx = 0; L.vy = 0; }
@@ -521,12 +663,10 @@ function stepLord(st, h, dt) {
   L.speed = Math.hypot(L.vx, L.vy);
   if (m > 0.1) { const n = Math.hypot(ix, iy); L.fx = ix / n; L.fy = iy / n; }
   collide(st, L, LORD.radius, false, false);
-  // regen
   if (L.regenWait > 0) L.regenWait -= dt;
   else if (L.hp < L.maxHp) L.hp = Math.min(L.maxHp, L.hp + LORD.regen * (st.phase === 'night' ? 1 : 6) * dt);
-  if (L.hitT > 0) L.hitT -= dt;
-  // attack
   L.cd -= dt;
+  if (L.atk > 0) L.atk -= dt;
   if (st.phase !== 'night' || L.cd > 0) return;
   const w = WEAPONS[st.weapon];
   const filter = w.air ? null : (e) => !ENEMY[e.t].fly;
@@ -537,12 +677,16 @@ function stepLord(st, h, dt) {
   if (w.ranged) {
     fire(st, 'e', L.x, L.y, tgt, 'arrow', w.dmg, { lord: true });
   } else if (w.arc) {
+    const near = [];
     query(h, h.en, L.x, L.y, w.range + 1.5, (e) => {
-      if (e.dead) return;
-      if (d2(L.x, L.y, e.x, e.y) <= (w.range + ENEMY[e.t].radius) ** 2) {
-        const dd = Math.hypot(e.x - L.x, e.y - L.y) || 1;
-        hurtEnemy(st, e, w.dmg, { knock: 0.5, kx: (e.x - L.x) / dd, ky: (e.y - L.y) / dd });
-      }
+      if (e.dead || (!w.air && ENEMY[e.t].fly)) return;
+      const dd = d2(L.x, L.y, e.x, e.y);
+      if (dd <= (w.range + ENEMY[e.t].radius) ** 2) near.push([dd, e]);
+    });
+    near.sort((a, b) => a[0] - b[0]);
+    near.slice(0, w.arc).forEach(([, e]) => {
+      const dd = Math.hypot(e.x - L.x, e.y - L.y) || 1;
+      hurtEnemy(st, e, w.dmg, { knock: 0.5, kx: (e.x - L.x) / dd, ky: (e.y - L.y) / dd });
     });
     st.events.push({ e: 'swing', x: L.x, y: L.y, r: w.range });
   } else {
@@ -554,20 +698,18 @@ function stepLord(st, h, dt) {
 }
 
 // ---------- soldiers ----------
-// Formation slot for a soldier: around its building (guard) or behind the lord (follow).
+// Guard: a block in front of each building. Follow: a wide battle line with the lord at its front centre.
 function squadLayout(st) {
-  // which squads follow, and the block each one takes
   const L = st.lord, map = mapOf(st);
-  const follow = st.order.mode === 'follow';
+  const follow = st.order.mode === 'follow' && !L.dead;
   const out = {};
-  const ax = L.dead ? map.keep.x : L.x, ay = L.dead ? map.keep.y + 6 : L.y;
-  // smoothed facing for the formation, so it does not whip around
+  const ax = L.x, ay = L.y;
   if (!st._ff) st._ff = { x: 0, y: 1 };
   if (L.speed > 1) {
-    st._ff.x += (L.fx - st._ff.x) * 0.04; st._ff.y += (L.fy - st._ff.y) * 0.04;
+    st._ff.x += (L.fx - st._ff.x) * 0.05; st._ff.y += (L.fy - st._ff.y) * 0.05;
     const n = Math.hypot(st._ff.x, st._ff.y) || 1; st._ff.x /= n; st._ff.y /= n;
   }
-  const fx = st._ff.x, fy = st._ff.y, rx = -fy, ry = fx; // forward and right
+  const fx = st._ff.x, fy = st._ff.y, rx = -fy, ry = fx;
   const groups = { inf: [], arch: [], cav: [] };
   const counts = {};
   for (const u of st.units) counts[u.plot] = (counts[u.plot] || 0) + 1;
@@ -575,37 +717,40 @@ function squadLayout(st) {
     if (!p.b || !BUILD[p.b.kind].unit) return;
     const n = counts[p.id] || 0;
     if (!n) return;
+    const sp = BUILD[p.b.kind].unit === 'cav' ? 1.4 : 1.05;
     if (!follow) {
-      // block in front of the building, facing away from the keep
       let ox = p.x - map.keep.x, oy = p.y - map.keep.y; const on = Math.hypot(ox, oy) || 1; ox /= on; oy /= on;
-      out[p.id] = { cx: p.x + ox * 3.6, cy: p.y + oy * 3.6, fx: ox, fy: oy, n, sp: BUILD[p.b.kind].unit === 'cav' ? 1.5 : 1.15 };
-    } else groups[BUILD[p.b.kind].unit].push({ p, n });
+      out[p.id] = { cx: p.x + ox * 3.8, cy: p.y + oy * 3.8, fx: ox, fy: oy, n, sp };
+    } else groups[BUILD[p.b.kind].unit].push({ p, n, sp });
   });
   if (follow) {
-    // infantry ahead-and-around the lord, archers behind, horse on the flanks
-    let back = 2.2;
-    const place = (list, dist0, side) => {
-      let offset = dist0;
-      list.forEach(({ p, n }, i) => {
-        const cols = Math.max(3, Math.ceil(Math.sqrt(n * 2)));
-        const rows = Math.ceil(n / cols);
-        const sp = BUILD[p.b.kind].unit === 'cav' ? 1.5 : 1.15;
-        let cx, cy;
-        if (side) {
-          const s = i % 2 === 0 ? 1 : -1, k = Math.floor(i / 2);
-          const lat = 3 + cols * sp * 0.5 + k * (cols * sp + 1);
-          cx = ax + rx * lat * s - fx * 1; cy = ay + ry * lat * s - fy * 1;
-        } else {
-          cx = ax - fx * (offset + rows * sp * 0.5); cy = ay - fy * (offset + rows * sp * 0.5);
-          offset += rows * sp + 0.8;
-        }
-        out[p.id] = { cx, cy, fx, fy, n, sp, cols };
+    let back = 1.2;
+    const infN = groups.inf.reduce((a, q) => a + q.n, 0);
+    const line = (list) => {
+      if (!list.length) return;
+      const total = list.reduce((a, g) => a + g.n, 0);
+      const cols = Math.max(6, Math.ceil(Math.sqrt(total * 2.2)));
+      const rows = Math.ceil(total / cols);
+      const sp = list[0].sp;
+      let c0 = 0;
+      list.forEach((g) => {
+        const w = g.n / total * cols;
+        const centre = c0 + w / 2 - cols / 2;
+        c0 += w;
+        const gcols = Math.max(2, Math.round(w));
+        const depth = back + Math.ceil(g.n / gcols) * sp / 2;
+        out[g.p.id] = { cx: ax + rx * centre * sp - fx * depth, cy: ay + ry * centre * sp - fy * depth, fx, fy, n: g.n, sp, cols: gcols };
       });
-      return offset;
+      back += rows * sp + 0.8;
     };
-    back = place(groups.inf, 1.6, false);
-    place(groups.arch, back + 0.5, false);
-    place(groups.cav, 0, true);
+    line(groups.inf);
+    line(groups.arch);
+    groups.cav.forEach((g, i) => {
+      const s = i % 2 === 0 ? 1 : -1, k = Math.floor(i / 2);
+      const cols = Math.max(2, Math.ceil(Math.sqrt(g.n)));
+      const lat = 3 + cols * g.sp * 0.5 + k * (cols * g.sp + 1.2) + Math.sqrt(infN) * 1.05;
+      out[g.p.id] = { cx: ax + rx * lat * s - fx * 1.5, cy: ay + ry * lat * s - fy * 1.5, fx, fy, n: g.n, sp: g.sp, cols };
+    });
   }
   return out;
 }
@@ -623,92 +768,108 @@ function slotPos(lay, u) {
 function stepSoldiers(st, h, dt) {
   const lay = squadLayout(st);
   const night = st.phase === 'night';
-  const follow = st.order.mode === 'follow';
+  const L = st.lord;
+  const follow = st.order.mode === 'follow' && !L.dead;
   const charging = night && st.order.chargeT > 0 && follow;
+  const ar = auraR(st), ar2 = ar * ar;
   const idx = {};
   const pmap = {};
   st.plots.forEach((p) => { pmap[p.id] = p; });
+  let engaged = 0, alive = 0;
+  // big armies think at half rate (alternate halves each step); everyone still moves every step
+  const lod = st.units.length > 160, fr = (st.t * 60) | 0;
   for (const u of st.units) {
     if (u.dead) continue;
+    alive++;
     u.slotIdx = idx[u.plot] = (idx[u.plot] ?? -1) + 1;
+    if (lod && ((u.id + fr) & 1)) {
+      u.x += u.vx * dt; u.y += u.vy * dt;
+      u.cd -= dt; u.rt -= dt; if (u.hitT > 0) u.hitT -= dt; if (u.atk > 0) u.atk -= dt;
+      if (night && u.tgt) engaged++;
+      continue;
+    }
     const l = lay[u.plot];
     const p = pmap[u.plot];
     const b = p && p.b;
     u.shield = !!(b && b.branch === 'shield');
-    let def = SOLDIER[u.t];
-    const ranged = def.ranged || (b && b.branch === 'horsearch');
-    const range = ranged ? (u.t === 'cav' ? 8 : def.range + (b && b.branch === 'long' ? 5 : 0) + (has(st, 'marks') ? 2 : 0)) : def.range;
-    const speed = def.speed * (has(st, 'boots') ? 1.12 : 1);
+    u.guard = !follow;
+    u.aura = follow && d2(u.x, u.y, L.x, L.y) < ar2;
+    const def = SOLDIER[u.t];
+    const harch = !!(b && b.branch === 'horsearch');
+    const ranged = def.ranged || harch;
+    const hillR = p && p.hill && !follow ? 3 : 0;
+    const range = ranged ? (harch ? 8 : def.range + (b && b.branch === 'long' ? 5 : 0)) + (has(st, 'marks') ? 2 : 0) + hillR : def.range;
+    let speed = def.speed * (has(st, 'boots') ? 1.12 : 1) * (u.t === 'cav' && has(st, 'knights') ? 1.2 : 1);
+    if (follow) speed = Math.max(speed, MARCH);
     const [sx, sy] = l ? slotPos(l, u) : [u.x, u.y];
     if (u.hitT > 0) u.hitT -= dt;
     u.cd -= dt;
-    // pick a foe now and then
     u.rt -= dt;
     let tgt = u.tgt ? h.eById.get(u.tgt) : null;
     if (tgt && tgt.dead) tgt = null;
     if (u.rt <= 0 && night) {
       u.rt = 0.25;
-      const leash = charging && u.t !== 'arch' ? 26 : follow ? (ranged ? range + 2 : 9) : (ranged ? range + 2 : 13);
-      const cx = charging && u.t !== 'arch' ? st.order.cx : sx, cy = charging && u.t !== 'arch' ? st.order.cy : sy;
-      if (charging && u.t !== 'arch') { st.order.cx = st.lord.x + st._ff.x * 6; st.order.cy = st.lord.y + st._ff.y * 6; }
-      const canAir = ranged;
-      const found = nearestEnemy(st, h, cx, cy, leash, (e) => canAir || !ENEMY[e.t].fly);
-      // ranged men shoot whatever is in reach from where they stand
+      let cx, cy, r;
+      if (charging && !ranged) { cx = st.order.cx; cy = st.order.cy; r = 22; st.order.cx = L.x + st._ff.x * 6; st.order.cy = L.y + st._ff.y * 6; }
+      else if (follow) { cx = L.x; cy = L.y; r = ranged ? Math.max(range, ar) : ar + 2; }
+      else { cx = sx; cy = sy; r = ranged ? range + 2 : 9; }
+      const found = nearestEnemy(st, h, cx, cy, r, (e) => ranged || !ENEMY[e.t].fly);
       const near = ranged ? nearestEnemy(st, h, u.x, u.y, range, null) : null;
       tgt = near || found;
       u.tgt = tgt ? tgt.id : 0;
     }
     if (tgt && night) {
+      engaged++;
       const dd = Math.hypot(tgt.x - u.x, tgt.y - u.y);
       const reach = range + ENEMY[tgt.t].radius;
       if (dd > reach) {
-        steer(st, u, tgt.x, tgt.y, speed * (charging ? 1.15 : 1), dt, def.radius, false);
+        steer(st, u, tgt.x, tgt.y, speed * (charging ? 1.4 : 1), dt, def.radius, false);
       } else {
         u.vx *= 0.5; u.vy *= 0.5;
         u.fx = (tgt.x - u.x) / (dd || 1); u.fy = (tgt.y - u.y) / (dd || 1);
         if (u.cd <= 0) {
           u.cd = def.cd * (0.9 + rand(st) * 0.2);
           u.atk = 0.15;
-          let dmg = def.dmg * (1 + 0.2 * ((b && b.lv) - 1));
+          let dmg = (harch ? [8, 10, 13][b.lv - 1] * 0.75 : def.dmg) * (1 + 0.2 * ((b && b.lv) - 1)) * (1 + 0.1 * u.vet);
+          if (u.aura) dmg *= 1.3 + (has(st, 'warlord') ? 0.2 : 0);
+          if (charging) dmg *= 1.5;
           if (ranged) {
-            const fireA = b && b.branch === 'fire';
-            fire(st, 'e', u.x, u.y, tgt, 'arrow', ranged && u.t === 'cav' ? 8 : dmg, { fire: fireA });
+            fire(st, 'e', u.x, u.y, tgt, 'arrow', dmg, { fire: !!(b && b.branch === 'fire') });
           } else {
             let large = 1;
             if (b && b.branch === 'pike') large = 3;
             if (b && b.branch === 'lancer') large = 2;
             const sp = Math.hypot(u.vx, u.vy);
-            if (u.t === 'cav' && (charging || sp > 3)) dmg += SOLDIER.cav.chargeBonus * (b && b.branch === 'lancer' ? 2 : 1);
-            hurtEnemy(st, tgt, dmg, { large, knock: u.t === 'cav' ? 0.6 : 0.15, kx: u.fx, ky: u.fy });
+            if (u.t === 'cav' && (charging || sp > 3)) dmg += SOLDIER.cav.chargeBonus * (b && b.branch === 'lancer' ? 2 : 1) * (has(st, 'knights') ? 1.5 : 1);
+            hurtEnemy(st, tgt, dmg, { large, knock: u.t === 'cav' || charging ? 0.8 : 0.15, kx: u.fx, ky: u.fy });
           }
         }
       }
-      u.idle = 0;
     } else {
       const dd = Math.hypot(sx - u.x, sy - u.y);
-      if (dd > 0.3) steer(st, u, sx, sy, speed * (dd > 6 ? 1.15 : 1), dt, def.radius, false);
+      if (dd > 0.3) steer(st, u, sx, sy, speed * (dd > 6 ? 1.35 : 1), dt, def.radius, false);
       else { u.vx *= 0.6; u.vy *= 0.6; if (l) { u.fx = l.fx; u.fy = l.fy; } }
-      // metric: standing idle with a foe close by
-      if (night) {
+      // idle-near-a-foe statistic, sampled on 1 frame in 8 per soldier
+      if (night && dd <= 0.3 && ((u.id + (st.t * 60 | 0)) & 7) === 0) {
         const foe = nearestEnemy(st, h, u.x, u.y, 6, (e) => ranged || !ENEMY[e.t].fly);
-        if (foe && dd <= 0.3) st.stats.idleNear += dt;
+        if (foe) st.stats.idleNear += dt * 8;
       }
     }
-    if (night) st.stats.soldierSec += dt;
     u.rad = def.radius;
     separate(h, u, def.radius, h.fr, 0.35);
     separate(h, u, def.radius, h.en, 0.25);
     collide(st, u, def.radius, false, false);
     if (u.atk > 0) u.atk -= dt;
-    // day: heal
     if (!night && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + 20 * dt);
   }
+  if (night && st.enemies.length) { st.stats.soldierSec += alive * dt; st.stats.engaged += engaged * dt; }
 }
 
 // ---------- enemies ----------
 function stepEnemies(st, h, dt) {
   const map = mapOf(st), L = st.lord, k = map.keep;
-  const speedMul = mut(st, 'swift') ? 1.15 : 1;
+  const speedMul = mut(st, 'swift') ? 1.3 : 1;
+  const spawned = [];
   for (const e of st.enemies) {
     const def = ENEMY[e.t];
     if (e.dead) {
@@ -719,9 +880,19 @@ function stepEnemies(st, h, dt) {
       continue;
     }
     if (e.hitT > 0) e.hitT -= dt;
+    if (e.stun > 0) { e.stun -= dt; e.vx = 0; e.vy = 0; continue; }
     e.cd -= dt;
     e.rt -= dt;
-    // choose what to fight
+    if (def.summon) {
+      e.sumT = (e.sumT ?? def.summon) - dt;
+      if (e.sumT <= 0) {
+        e.sumT = def.summon;
+        if (st.enemies.filter((q) => q.t === 'skel' && !q.dead).length < 40) {
+          for (let i = 0; i < 4; i++) spawned.push({ x: e.x + Math.cos(i * 1.6) * 2.5, y: e.y + Math.sin(i * 1.6) * 2.5, lane: e.lane, wp: e.wp });
+          st.events.push({ e: 'rise', x: e.x, y: e.y });
+        }
+      }
+    }
     if (e.rt <= 0) {
       e.rt = 0.3;
       e.tgt = 0; e.tk = '';
@@ -733,14 +904,13 @@ function stepEnemies(st, h, dt) {
         const dd = d2(e.x, e.y, u.x, u.y);
         if (dd < bd) { bd = dd; best = u; bk = 'u'; }
       });
-      // trolls and harpies go for buildings first
       if (def.large || def.fly || e.bump) {
         const br = def.fly ? 10 : def.large ? 7 : 0;
         for (const p of st.plots) {
           if (!p.b || p.b.dead) continue;
           const dd = d2(e.x, e.y, p.x, p.y);
           if ((e.bump === p.id && dd < (BUILD[p.b.kind].radius + def.radius + 1.2) ** 2) || dd < br * br) {
-            if (!best || bk !== 'b' && (def.large || def.fly) && dd < bd * 4) { best = p; bk = 'b'; bd = dd; }
+            if (!best || (bk !== 'b' && (def.large || def.fly) && dd < bd * 4)) { best = p; bk = 'b'; bd = dd; }
           }
         }
       }
@@ -753,15 +923,14 @@ function stepEnemies(st, h, dt) {
     if (e.slow > 0) e.slow -= dt;
     let tx, ty, reach;
     if (t) {
-      tx = e.tk === 'b' ? t.x : t.x; ty = t.y;
+      tx = t.x; ty = t.y;
       reach = def.range + (e.tk === 'b' ? BUILD[t.b.kind].radius : e.tk === 'l' ? LORD.radius : 0.45);
     } else {
-      // walk the lane, then go for the keep
       const lane = map.lanes[e.lane];
       if (e.wp < lane.pts.length && !def.fly) {
         const [wx, wy] = lane.pts[e.wp];
         if (d2(e.x, e.y, wx, wy) < 9) e.wp++;
-        tx = wx; ty = wy; reach = 0;
+        tx = wx; ty = wy;
       } else { tx = k.x; ty = k.y; }
       reach = KEEP.radius + def.range + 0.2;
       if (e.wp < lane.pts.length && !def.fly) reach = 0;
@@ -774,14 +943,12 @@ function stepEnemies(st, h, dt) {
       if (e.cd <= 0) {
         e.cd = def.cd; e.atk = 0.2;
         if (def.breath) {
-          // fire on everything around the mark
-          const mx = tx, my = ty;
-          fire(st, 'pt', e.x, e.y, { x: mx, y: my, id: 0 }, 'breath', def.dmg, { aoe: 3.6 });
+          fire(st, 'pt', e.x, e.y, { x: tx, y: ty, id: 0 }, 'breath', def.dmg, { aoe: 3.6 });
         } else if (def.ranged) {
-          if (atKeep) hurtKeep(st, def.dmg);
+          if (atKeep) hurtKeep(st, def.dmg, e.x, e.y);
           else fire(st, e.tk, e.x, e.y, t, 'earrow', def.dmg, {});
         } else {
-          if (atKeep) hurtKeep(st, def.dmg);
+          if (atKeep) hurtKeep(st, def.dmg, e.x, e.y);
           else if (e.tk === 'b') hurtBuilding(st, t, def.dmg * (def.fly ? 2 : 1));
           else if (e.tk === 'l') hurtLord(st, def.dmg);
           else hurtFriend(st, t, def.dmg, {});
@@ -797,7 +964,6 @@ function stepEnemies(st, h, dt) {
       }
     } else {
       steer(st, e, tx, ty, sp, dt, def.radius, def.fly || e.ghost > 0);
-      // unstick: no progress for 4 s -> slip through obstacles for a moment
       e.pt = (e.pt || 0) + dt;
       if (e.pt > 4) {
         if (Math.hypot(e.x - (e.px ?? 0), e.y - (e.py ?? 0)) < 1.5) e.ghost = 2.5;
@@ -811,6 +977,10 @@ function stepEnemies(st, h, dt) {
     }
     collide(st, e, def.radius, def.fly || e.ghost > 0, true);
     if (e.atk > 0) e.atk -= dt;
+  }
+  for (const s of spawned) {
+    const hp = ENEMY.skel.hp;
+    st.enemies.push({ id: st.nextId++, t: 'skel', x: s.x, y: s.y, vx: 0, vy: 0, fx: 0, fy: 1, hp, maxHp: hp, cd: 1, lane: s.lane, wp: s.wp, tgt: 0, tk: '', rt: 0, rad: ENEMY.skel.radius, hitT: 0 });
   }
 }
 
@@ -833,17 +1003,17 @@ function stepTowers(st, h, dt) {
     const def = BUILD.tower;
     b.cd -= dt;
     if (b.cd > 0) continue;
-    const range = def.range + extra + (b.branch === 'ballista' ? 3 : 0) - (b.branch === 'flame' ? 5 : 0);
+    const range = def.range + extra + (p.hill ? 3 : 0) + (b.branch === 'ballista' ? 3 : 0) - (b.branch === 'flame' ? 4 : 0);
     let t;
     if (b.branch === 'ballista') {
       t = nearestEnemy(st, h, p.x, p.y, range, (e) => ENEMY[e.t].large) || nearestEnemy(st, h, p.x, p.y, range, null);
     } else t = nearestEnemy(st, h, p.x, p.y, range, null);
     if (!t) continue;
     const dmg = def.dmg[b.lv - 1];
-    if (b.branch === 'ballista') { b.cd = 2.4; fire(st, 'e', p.x, p.y - 1.5, t, 'bolt', dmg * 4, { large: 2.5 }); }
+    if (b.branch === 'ballista') { b.cd = 2.4; fire(st, 'e', p.x, p.y - 1.5, t, 'bolt', dmg * 2.5, { large: 4 }); }
     else if (b.branch === 'flame') {
       b.cd = 1.4;
-      fire(st, 'pt', p.x, p.y - 1.5, { x: t.x, y: t.y, id: 0 }, 'flame', dmg * 1.2, { aoe: 2.6, fireE: true });
+      fire(st, 'pt', p.x, p.y - 1.5, { x: t.x, y: t.y, id: 0 }, 'flame', dmg * 0.9, { aoe: 3 });
     } else { b.cd = def.cd; fire(st, 'e', p.x, p.y - 1.5, t, 'arrow', dmg, {}); }
   }
 }
@@ -851,27 +1021,27 @@ function stepTowers(st, h, dt) {
 function stepShots(st, dt) {
   const L = st.lord;
   const keep = [];
+  const h = st._h;
   for (const s of st.shots) {
     s.t += dt;
     let tgt = null;
-    if (s.tk === 'e') { tgt = st._h.eById.get(s.tid); if (tgt && tgt.dead) tgt = null; }
-    else if (s.tk === 'u') { tgt = st._h.uById.get(s.tid); if (tgt && tgt.dead) tgt = null; }
+    if (s.tk === 'e') { tgt = h.eById.get(s.tid); if (tgt && tgt.dead) tgt = null; }
+    else if (s.tk === 'u') { tgt = h.uById.get(s.tid); if (tgt && tgt.dead) tgt = null; }
     else if (s.tk === 'l') tgt = L.dead ? null : L;
     else if (s.tk === 'b') tgt = st.plots.find((p) => p.id === s.tid);
     if (tgt) { s.tx = tgt.x; s.ty = tgt.y; }
     if (s.t < s.dur) { keep.push(s); continue; }
-    // land
     if (s.tk === 'pt') {
-      const enemiesSide = s.kind === 'flame';
-      if (enemiesSide) {
-        st.enemies.forEach((e) => { if (!e.dead && Math.hypot(e.x - s.tx, e.y - s.ty) < s.aoe + ENEMY[e.t].radius) hurtEnemy(st, e, s.dmg, { fire: true }); });
+      if (s.kind === 'flame' || s.kind === 'rain') {
+        st.enemies.forEach((e) => {
+          if (!e.dead && Math.hypot(e.x - s.tx, e.y - s.ty) < s.aoe + ENEMY[e.t].radius) hurtEnemy(st, e, s.dmg, { fire: s.kind === 'flame' });
+        });
       } else {
-        // dragon fire: soldiers, lord, buildings
         st.units.forEach((u) => { if (!u.dead && Math.hypot(u.x - s.tx, u.y - s.ty) < s.aoe) hurtFriend(st, u, s.dmg, {}); });
         if (!L.dead && Math.hypot(L.x - s.tx, L.y - s.ty) < s.aoe) hurtLord(st, s.dmg);
         st.plots.forEach((p) => { if (p.b && !p.b.dead && Math.hypot(p.x - s.tx, p.y - s.ty) < s.aoe + 1.5) hurtBuilding(st, p, s.dmg * 2); });
         const k = mapOf(st).keep;
-        if (Math.hypot(k.x - s.tx, k.y - s.ty) < s.aoe + KEEP.radius) hurtKeep(st, s.dmg * 2);
+        if (Math.hypot(k.x - s.tx, k.y - s.ty) < s.aoe + KEEP.radius) hurtKeep(st, s.dmg * 2, s.x0, s.y0);
       }
       st.events.push({ e: 'burst', x: s.tx, y: s.ty, r: s.aoe, kind: s.kind });
       continue;
@@ -894,7 +1064,7 @@ export function plotNear(st, x, y, r = 2.6) {
 export function atKeep(st) { const k = mapOf(st).keep; return Math.hypot(st.lord.x - k.x, st.lord.y - k.y) < KEEP.radius + 2.2; }
 export function armySize(st) { return st.units.length; }
 
-// Options available where the lord stands. Each: { key, label, icon, desc, cost, cmd, ok, why }
+// Options available where the lord stands. Each: { key, label, icon, desc, cost, cmd, ok }
 export function optionsHere(st) {
   if (st.phase !== 'day' || st.lord.dead) return null;
   const map = mapOf(st);
@@ -903,24 +1073,28 @@ export function optionsHere(st) {
     const cost = costOf(st, KEEP.cost[st.keep.lv]);
     return {
       kind: 'keep', title: `성 ${st.keep.lv}단계`,
-      opts: [{ key: 'keep', icon: '🏰', label: '성 키우기', desc: '성 체력·화살 증가, 새 터가 열림', cost, cmd: { type: 'keep' }, ok: st.gold >= cost }],
+      opts: [{ key: 'keep', icon: '🏰', label: '성 키우기', desc: '튼튼해지고 바깥 터가 열림', cost, cmd: { type: 'keep' }, ok: st.gold >= cost }],
     };
   }
   const p = plotNear(st, st.lord.x, st.lord.y);
   if (!p) return null;
-  if (!plotOpen(st, p)) return { kind: 'locked', plot: p, title: `성 ${p.ring + 1}단계에 열리는 터`, opts: [] };
+  const tag = `${p.hill ? ' · 언덕(사거리 +3m)' : ''}${p.gate ? ' · 길목' : ''}`;
+  if (!plotOpen(st, p)) return { kind: 'locked', plot: p, title: `성 ${p.ring + 1}단계에 열리는 터${tag}`, opts: [] };
   if (!p.b) {
     return {
-      kind: 'empty', plot: p, title: '빈 터',
+      kind: 'empty', plot: p, title: `빈 터${tag}`,
       opts: map.kinds.map((k) => {
         const def = BUILD[k], cost = costOf(st, def.cost[0]);
-        return { key: k, icon: def.icon, label: def.name, desc: def.desc, cost, cmd: { type: 'build', plot: p.id, kind: k }, ok: st.gold >= cost };
+        const full = def.max && st.plots.filter((q) => q.b && q.b.kind === k).length >= def.max;
+        return { key: k, icon: def.icon, label: def.name, desc: full ? `${def.max}채까지` : def.desc, cost, cmd: { type: 'build', plot: p.id, kind: k }, ok: st.gold >= cost && !full, full };
       }),
     };
   }
   const b = p.b, def = BUILD[b.kind];
-  const title = `${def.name} ${b.lv}단계${b.branch ? ' · ' + def.branch[b.branch].name : ''}${def.size ? ` · ${st.units.filter((u) => u.plot === p.id).length}명` : ''}`;
-  const sell = { key: 'sell', icon: '🪓', label: '허물기', desc: '금화 절반을 돌려받음', cost: Math.floor((b.spent || 0) / 2), refund: true, cmd: { type: 'demolish', plot: p.id }, ok: true };
+  const men = st.units.filter((u) => u.plot === p.id);
+  const vets = men.filter((u) => u.vet >= 2).length;
+  const title = `${def.name} ${b.lv}단계${b.branch ? ' · ' + def.branch[b.branch].name : ''}${def.size ? ` · ${men.length}명${vets ? ` (고참 ${vets})` : ''}` : ''}${tag}`;
+  const sell = { key: 'sell', icon: '🪓', label: '허물기', desc: '금화 절반 돌려받음', cost: Math.floor((b.spent || 0) / 2), refund: true, cmd: { type: 'demolish', plot: p.id }, ok: true };
   if (b.dead) return { kind: 'ruin', plot: p, title: title + ' (무너짐)', opts: [], note: '새벽에 다시 섭니다' };
   if (b.lv >= def.cost.length) return { kind: 'max', plot: p, title: title + ' (최고)', opts: [sell] };
   const cost = costOf(st, def.cost[b.lv]);
@@ -939,14 +1113,20 @@ export function optionsHere(st) {
 }
 
 export function save(st) {
-  const { _h, _ff, events, ...rest } = st;
+  const { _h, _ff, _live, events, ...rest } = st;
   const enemies = rest.enemies.map(({ _t, ...e }) => e);
   return JSON.stringify({ ...rest, enemies, _ff, events: [] });
 }
+// Throws on anything that is not a usable save.
 export function load(json) {
   const st = JSON.parse(json);
+  const ok = st && typeof st === 'object' && st.v === 2 && Number.isInteger(st.mapIndex) && MAPS[st.mapIndex]
+    && Array.isArray(st.plots) && Array.isArray(st.units) && Array.isArray(st.enemies) && Array.isArray(st.spawnQ)
+    && st.lord && st.keep && st.order && st.stats && st.input !== undefined && ['day', 'night', 'dawn'].includes(st.phase);
+  if (!ok) throw new Error('bad save');
   st.events = [];
-  // re-link enemy targets
+  st.shots = Array.isArray(st.shots) ? st.shots : [];
+  st.input = { x: 0, y: 0 };
   st.enemies.forEach((e) => { e._t = null; e.rt = 0; });
   return st;
 }
@@ -955,4 +1135,4 @@ export function scoreOf(st) {
   const m = st.muts.reduce((a, k) => a + MUTATORS[k].score, 0);
   return Math.round((st.stats.nightsWon * 100 + st.stats.kills * 2) * (1 + m) * (0.5 + 0.5 * st.stats.keepMin));
 }
-export { PERKS, MUTATORS };
+export { PERKS, MUTATORS, SPECIAL };

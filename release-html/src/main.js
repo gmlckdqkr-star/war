@@ -1,8 +1,12 @@
 // App shell: input, HUD, menus, first-run guide, saving.
 import { MAPS, WEAPONS, PERKS, MUTATORS, XP_LEVEL, ENEMY, BUILD, KEEP } from './data.js';
 import {
-  newRun, step, command, optionsHere, mapOf, save, load, scoreOf, DT, costOf,
+  newRun, step, command, optionsHere, mapOf, save, load, scoreOf, DT, costOf, isEndless, nightsOf, SPECIAL,
 } from './sim.js';
+
+export const VERSION = '0.9.0 (HTML 시제품)';
+// Trial: the first three lands are free; the rest need the full game (test purchase only, no real payment here).
+const FREE_MAPS = 3;
 import { createRenderer, render, updateCamera, snapCamera, takeEvents, TILT } from './render.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,15 +22,37 @@ const store = {
 function defaultProfile() {
   return {
     xp: 0, maps: {}, tut: false, hints: {}, last: { map: 0, weapon: 'sword', perks: [], muts: [] },
-    set: { vibe: true, shake: true, joy: 'float', left: false, fast: false },
+    set: { vibe: true, shake: true, joy: 'float', left: false, fast: false, big: false, cb: false, lite: false },
+    full: false, daily: {}, endless: {},
   };
 }
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+function cleanProfile(raw) {
+  const d = defaultProfile();
+  if (!isObj(raw)) return d;
+  const p = { ...d, ...raw };
+  p.xp = Number.isFinite(+p.xp) && +p.xp >= 0 ? +p.xp : 0;
+  p.maps = isObj(p.maps) ? p.maps : {};
+  Object.keys(p.maps).forEach((k) => { const m = p.maps[k]; if (!isObj(m)) delete p.maps[k]; else { m.stars = Math.max(0, Math.min(3, m.stars | 0)); m.best = +m.best || 0; m.clears = m.clears | 0; } });
+  p.hints = isObj(p.hints) ? p.hints : {};
+  p.last = isObj(p.last) ? { ...d.last, ...p.last } : d.last;
+  if (!Array.isArray(p.last.perks)) p.last.perks = [];
+  if (!Array.isArray(p.last.muts)) p.last.muts = [];
+  p.last.map = Math.max(0, Math.min(MAPS.length - 1, p.last.map | 0));
+  p.set = isObj(p.set) ? { ...d.set, ...p.set } : d.set;
+  p.tut = !!p.tut; p.full = !!p.full;
+  p.daily = isObj(p.daily) ? p.daily : {};
+  p.endless = isObj(p.endless) ? p.endless : {};
+  return p;
+}
 let profile = defaultProfile();
-try { profile = { ...defaultProfile(), ...JSON.parse(store.get(PKEY) || '{}') }; profile.set = { ...defaultProfile().set, ...profile.set }; } catch { /* fresh */ }
+try { profile = cleanProfile(JSON.parse(store.get(PKEY) || '{}')); } catch { profile = defaultProfile(); }
 const saveProfile = () => store.set(PKEY, JSON.stringify(profile));
 export function levelOf(xp) { let l = 1; while (l < XP_LEVEL.length && xp >= XP_LEVEL[l]) l++; return l; }
 const perkSlots = (lv) => (lv >= 9 ? 3 : lv >= 5 ? 2 : lv >= 2 ? 1 : 0);
-const mapOpen = (i) => i === 0 || !!(profile.maps[MAPS[i - 1].id] && profile.maps[MAPS[i - 1].id].stars > 0);
+const mapCleared = (i) => !!(profile.maps[MAPS[i].id] && profile.maps[MAPS[i].id].stars > 0);
+const mapOpen = (i) => i === 0 || mapCleared(i - 1);
+const mapPaid = (i) => i < FREE_MAPS || profile.full;
 
 // ---------- state ----------
 let st = null;
@@ -43,7 +69,9 @@ const keys = new Set();
 function joyHome() {
   const r = app.getBoundingClientRect();
   const left = profile.set.left;
-  return { x: left ? r.width - 120 : 120, y: r.height - 110 };
+  if (!left) return { x: 120, y: r.height - 110 };
+  const act = $('act').getBoundingClientRect();
+  return { x: r.width - 120, y: Math.max(140, (act.height ? act.top : r.height - 110) - 90) };
 }
 function showJoy(x, y, kx, ky, idle) {
   const j = $('joy');
@@ -59,6 +87,10 @@ app.addEventListener('pointerdown', (e) => {
   if (!inRun || paused) return;
   if (e.target.closest('button') || e.target.closest('#screen')) return;
   if (joy.id !== null) return;
+  if (profile.set.joy === 'fixed') {
+    const h = joyHome();
+    if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 130) return; // only touches on the stick itself
+  }
   joy.id = e.pointerId; joy.active = true;
   if (profile.set.joy === 'fixed') { const h = joyHome(); joy.ox = h.x; joy.oy = h.y; } else {
     const r = app.getBoundingClientRect();
@@ -95,6 +127,7 @@ window.addEventListener('keydown', (e) => {
   if (!inRun) return;
   if (e.code === 'Escape') { paused ? resume() : pause(); }
   if (paused) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && e.target && e.target.closest && e.target.closest('button')) return;
   if (e.code === 'Space') { e.preventDefault(); if (st.phase === 'night') doCharge(); else { const first = document.querySelector('#cards .card:not(.no)'); if (first) first.click(); } }
   if (e.code === 'KeyF') doMode();
   if (e.code === 'Enter' && st.phase === 'day') doNight();
@@ -119,19 +152,36 @@ function doCmd(c) {
   return r;
 }
 function doNight() {
-  if (st.phase !== 'day') return;
+  if (!st || st.phase !== 'day') return;
+  if (G.step >= 0 && G.step < 4) { tip('먼저 안내를 따라 막사를 지어 보세요', 1.5); return; }
   doCmd({ type: 'night' });
   speed = profile.set.fast ? 2 : 1;
-  banner(`${st.night}번째 밤`, mapOf(st).boss[st.night] ? '거대한 적이 온다!' : '적이 몰려옵니다', 2.2);
+  const sp = st.special && SPECIAL[st.special];
+  banner(`${st.night}번째 밤`, sp ? `${sp.icon} ${sp.name}: ${sp.desc}` : (mapOf(st).boss || {})[st.night] ? '거대한 적이 온다!' : '적이 몰려옵니다', 2.6);
   autosave(true);
 }
-function doMode() { if (!st) return; doCmd({ type: 'mode' }); tip(st.order.mode === 'follow' ? '🚩 병사들이 영주를 따릅니다' : '🛡️ 병사들이 제자리를 지킵니다', 1.4); }
-function doCharge() { const r = doCmd({ type: 'charge' }); if (r.ok) { vibe(40); tip('📯 돌격!', 1); } }
-$('nightBtn').onclick = doNight;
-$('modeBtn').onclick = doMode;
-$('chargeBtn').onclick = doCharge;
-$('pauseBtn').onclick = () => pause();
-$('speedBtn').onclick = () => { profile.set.fast = !profile.set.fast; speed = profile.set.fast && st.phase === 'night' ? 2 : 1; saveProfile(); syncHud(true); };
+function doMode() { if (!st) return; doCmd({ type: 'mode' }); tip(st.order.mode === 'follow' ? '🚩 병사들이 영주를 따릅니다. 깃발 곁에서 더 세게 싸워요' : '🛡️ 병사들이 제자리를 지킵니다', 1.6); }
+function doCharge() { const r = doCmd({ type: 'charge' }); if (r.ok) { vibe(40); tip(`📯 돌격! ${WEAPONS[st.weapon].skill ? WEAPONS[st.weapon].skill.name : ''}`, 1); } }
+// Many phones do not send 'click' for a second finger while the first holds the joystick:
+// fire on pointerup over the same button instead, and swallow the click that may follow.
+function tap(el, fn) {
+  let pid = null;
+  el.addEventListener('pointerdown', (e) => { pid = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch { /* old */ } });
+  el.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    const r = el.getBoundingClientRect();
+    if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return;
+    el._tapAt = performance.now(); fn(e);
+  });
+  el.addEventListener('pointercancel', () => { pid = null; });
+  el.addEventListener('click', (e) => { if (performance.now() - (el._tapAt || 0) < 600) return; fn(e); });
+}
+tap($('nightBtn'), () => doNight());
+tap($('modeBtn'), () => doMode());
+tap($('chargeBtn'), () => doCharge());
+tap($('pauseBtn'), () => pause());
+tap($('speedBtn'), () => { profile.set.fast = !profile.set.fast; speed = profile.set.fast && st.phase === 'night' ? 2 : 1; saveProfile(); syncHud(true); });
 
 // ---------- HUD ----------
 let lastOpts = '';
@@ -144,30 +194,45 @@ function syncHud(force) {
   if (force) hudCache = {};
   const map = mapOf(st);
   setText('gold', `🪙 ${Math.floor(st.gold)}`);
-  setText('day', `${st.phase === 'night' ? '🌙' : '☀️'} ${st.night}/${map.nights}`);
+  setText('day', `${st.phase === 'night' ? '🌙' : '☀️'} ${st.night}${isEndless(st) ? '' : '/' + map.nights}`);
+  const L = st.lord;
+  if (L.dead) setText('lord', `⏳ 영주 ${Math.ceil(L.respawnT || 0)}초`);
+  else setText('lord', `🐎 ${Math.round(Math.max(0, L.hp) / L.maxHp * 100)}%`);
+  $('lord').classList.toggle('low', !L.dead && L.hp < L.maxHp * 0.35);
+  $('lord').classList.toggle('dead', !!L.dead);
   const kf = Math.max(0, st.keep.hp / st.keep.maxHp);
   const bar = $('keepbar').firstElementChild;
   const w = `${Math.round(kf * 100)}%`;
   if (bar.style.width !== w) { bar.style.width = w; bar.style.background = kf > 0.5 ? '#58c35a' : kf > 0.25 ? '#e0a33a' : '#e0483a'; }
   setText('army', `👥 ${st.units.length}`);
   const night = st.phase === 'night';
-  show('nightBtn', st.phase === 'day');
+  const guideHidesNight = G.step >= 0 && G.step < 4;
+  show('nightBtn', st.phase === 'day' && !guideHidesNight);
   show('modeBtn', st.units.length > 0 && (night || st.phase === 'day'));
   show('chargeBtn', night && st.units.length > 0);
   show('speedBtn', night);
   $('speedBtn').classList.toggle('on', !!profile.set.fast);
-  setText('modeIc', st.order.mode === 'follow' ? '🚩' : '🛡️');
-  setText('modeTx', st.order.mode === 'follow' ? '따르는 중' : '지키는 중');
+  // the button names what it will do; its colour shows the current order
+  setText('modeIc', st.order.mode === 'follow' ? '🛡️' : '🚩');
+  setText('modeTx', st.order.mode === 'follow' ? '지켜라' : '따르라');
   $('modeBtn').classList.toggle('gold', st.order.mode === 'follow');
-  const cd = st.order.chargeCd > 0 ? Math.round(st.order.chargeCd / 14 * 100) : 0;
+  const cdMax = (st.perks || []).includes('horn') ? 7 : 14;
+  const cd = st.order.chargeCd > 0 ? Math.round(st.order.chargeCd / cdMax * 100) : 0;
   $('chargeBtn').style.setProperty('--p', cd + '%');
   if (st.phase === 'day') {
     const n = st.preview ? st.preview.reduce((a, p) => a + p.list.length, 0) : 0;
-    setText('nightTx', `밤 시작 · 적 ${n}`);
+    const sp = st.preview && st.preview.special && SPECIAL[st.preview.special];
+    const dark = (st.muts || []).includes('dark');
+    setText('nightTx', `밤 시작 · ${sp ? sp.icon + ' ' : ''}적 ${dark ? '?' : n}`);
   }
   // build panel
   const o = optionsHere(st);
-  const key = o ? JSON.stringify([o.title, o.opts.map((x) => [x.key, x.ok, x.cost]), o.note, Math.floor(st.gold)]) : '';
+  const key = o ? JSON.stringify([o.title, o.opts.map((x) => [x.key, x.cost, x.label, x.desc]), o.note, o.kind]) : '';
+  if (o && key === lastOpts) {
+    // same cards: only affordability may have changed
+    const els = $('cards').children;
+    o.opts.forEach((op, i) => { const el = els[i]; if (el && el._op) { el._op.ok = op.ok; el._op.cmd = op.cmd; el.classList.toggle('no', !op.ok); } });
+  }
   if (key !== lastOpts) {
     lastOpts = key;
     const show2 = !!o && (o.opts.length || o.note || o.kind === 'locked' || o.kind === 'max');
@@ -181,20 +246,25 @@ function syncHud(force) {
         const b = document.createElement('button');
         b.className = 'card' + (op.ok ? '' : ' no');
         b.dataset.key = op.key;
+        b._op = op;
         b.innerHTML = `<span class="ic">${op.icon}</span><span class="nm">${op.label}</span><span class="ds">${op.desc}</span><span class="co">🪙 ${op.refund ? '+' : ''}${op.cost}</span>`;
         if (op.refund) b.classList.add('sell');
         let armed = false;
-        b.onclick = () => {
-          if (!op.ok) { tip(`금화 ${op.cost - Math.floor(st.gold)}개가 더 필요해요`, 1.3); return; }
-          if (op.refund && !armed) { armed = true; b.querySelector('.ds').textContent = '한 번 더 누르면 허뭅니다'; b.classList.add('armed'); return; }
-          doCmd(op.cmd);
-        };
+        tap(b, () => {
+          const cur = b._op;
+          if (!cur.ok) { tip(cur.cost > Math.floor(st.gold) ? `금화 ${cur.cost - Math.floor(st.gold)}개가 더 필요해요` : (cur.why || '지금은 할 수 없어요'), 1.3); return; }
+          if (cur.refund && !armed) { armed = true; b.querySelector('.ds').textContent = '한 번 더 누르면 허뭅니다'; b.classList.add('armed'); return; }
+          doCmd(cur.cmd);
+        });
         cards.appendChild(b);
       });
       highlightGuide();
     }
   }
   placeBuild();
+  // lift the camera so the lord stays above the build cards
+  const bv = !$('build').classList.contains('hidden');
+  R.offsetY = bv ? Math.min(innerHeight * 0.18, $('build').getBoundingClientRect().height * 0.6) : 0;
 }
 
 // Keep the build cards clear of the joystick corner and the action buttons.
@@ -214,7 +284,10 @@ function placeBuild() {
 }
 
 let tipT = 0;
-function tip(text, secs) { const el = $('tip'); el.textContent = text; el.classList.remove('hidden'); el.style.opacity = 1; tipT = secs; }
+function tip(text, secs) {
+  const el = $('tip'); el.textContent = text; el.classList.remove('hidden'); el.style.opacity = 1; tipT = secs;
+  el.classList.toggle('low', !$('guide').classList.contains('hidden')); // sit below the guide line
+}
 let bannerT = 0;
 function banner(h, p, secs) { setText('bannerH', h); setText('bannerP', p || ''); show('banner', true); bannerT = secs; }
 
@@ -227,7 +300,7 @@ const GUIDE = [
   { id: 'farm', text: '🌾 다른 빈 터에 농가를 지으세요. 새벽마다 금화가 들어와요', card: 'farm' },
   { id: 'night', text: '준비되면 🌙 밤 시작! 빨간 깃발 쪽에서 적이 옵니다', btn: 'nightBtn' },
   { id: 'fight', text: '영주는 가까운 적을 저절로 벱니다. 적에게 다가가세요' },
-  { id: 'follow', text: '🚩 버튼: 병사들이 영주를 따라와 함께 싸웁니다', btn: 'modeBtn' },
+  { id: 'follow', text: '🚩 따르라: 병사들이 깃발 곁에서 더 세게 싸웁니다', btn: 'modeBtn' },
   { id: 'free', text: '' },
 ];
 function guideStart() { G.step = 0; G.t = 0; G.startX = st.lord.x; G.startY = st.lord.y; guideShow(); }
@@ -267,7 +340,7 @@ function guideCheck() {
       break;
     case 'night': if (st.phase === 'night') guideNext(); break;
     case 'fight': if (G.t > 7) guideNext(); break;
-    case 'follow': if (st.order.mode === 'follow' || st.phase !== 'night') guideNext(); break;
+    case 'follow': if (st.order.mode === 'follow' || st.phase !== 'night' || st.units.length === 0 || G.t > 20) guideNext(); break;
     default: break;
   }
 }
@@ -291,6 +364,8 @@ const FOE_HINT = {
   troll: '🧌 트롤은 건물을 부숩니다. 창병·노포·창기병이 잘 듣습니다',
   chief: '👑 트롤 족장이 옵니다! 창병과 노포를 준비하세요',
   dragon: '🐉 드래곤이 깨어났습니다! 궁수를 모으고 망루를 세우세요',
+  wraith: '👻 망령 기사는 화살을 흘려 냅니다. 보병과 기병으로 막으세요',
+  lich: '☠️ 해골 왕이 옵니다! 해골을 불러내니 빨리 쓰러뜨리세요',
 };
 function foeHint() {
   if (!st.preview || st.phase !== 'day') return;
@@ -305,14 +380,18 @@ function foeHint() {
 
 // ---------- run lifecycle ----------
 function startRun(mi, opts) {
-  st = newRun(mi, { ...opts, seed: (Date.now() % 100000) + 1 });
+  st = newRun(mi, { seed: (Date.now() % 100000) + 1, ...opts });
   beginRun();
   checkpoint();
   if (mi === 0 && !profile.tut) guideStart(); else { G.step = -1; show('guide', false); }
   banner(MAPS[mi].name, MAPS[mi].sub, 2.4);
 }
+let endTimer = 0;
 function beginRun() {
-  inRun = true; paused = false; speed = 1;
+  clearTimeout(endTimer); endTimer = 0;
+  inRun = true; paused = false; speed = 1; prevPhase = st.phase;
+  keys.clear();
+  try { if (!history.state || !history.state.run) history.pushState({ run: 1 }, ''); } catch { /* sandboxed */ }
   R.fx = [];
   snapCamera(R, st);
   ['hud', 'act'].forEach((id) => show(id, true));
@@ -321,7 +400,14 @@ function beginRun() {
   syncHud(true);
   foeHint();
 }
-function checkpoint() { store.set(CKEY, save(st)); }
+// up to three checkpoints, one per day start, newest first
+function checkpoints() { try { const a = JSON.parse(store.get(CKEY) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; } }
+function checkpoint() { const a = checkpoints(); a.unshift(save(st)); store.set(CKEY, JSON.stringify(a.slice(0, 3))); }
+function loadCheckpoint(i) {
+  const a = checkpoints();
+  for (let k = Math.min(i, a.length - 1); k >= 0; k--) { try { return load(a[k]); } catch { /* broken, try newer */ } }
+  return null;
+}
 let saveT = 0;
 function autosave(force) {
   if (!st || !inRun) return;
@@ -340,23 +426,36 @@ function pause() {
 function resume() { if (!inRun) return; paused = false; closeScreen(); placeIdleJoy(); syncHud(true); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('pagehide', () => autosave(true));
-window.addEventListener('blur', () => pause());
+window.addEventListener('blur', () => { keys.clear(); pause(); });
+// Android back button / browser back: pause instead of leaving the game
+window.addEventListener('popstate', () => {
+  if (inRun && !paused) { pause(); try { history.pushState({ run: 1 }, ''); } catch { /* sandboxed */ } }
+  else if (inRun && paused) { try { history.pushState({ run: 1 }, ''); } catch { /* sandboxed */ } resume(); }
+});
+// turning the phone upright pauses the game behind the rotate notice
+const portrait = matchMedia('(orientation:portrait) and (pointer:coarse)');
+const onPortrait = () => { if (portrait.matches) pause(); };
+if (portrait.addEventListener) portrait.addEventListener('change', onPortrait); else if (portrait.addListener) portrait.addListener(onPortrait);
 
 function endRun(won) {
   inRun = false; paused = true;
   const map = mapOf(st);
   const mi = st.mapIndex;
+  if (st.daily) { profile.daily[st.daily] = Math.max(profile.daily[st.daily] || 0, scoreOf(st)); }
+  if (isEndless(st)) { profile.endless[map.id] = Math.max(profile.endless[map.id] || 0, st.night - 1); }
   const mscore = st.muts.reduce((a, k) => a + MUTATORS[k].score, 0);
   const score = scoreOf(st);
   let stars = 0;
-  if (won) { stars = 1; if (st.stats.keepMin >= 0.5) stars = 2; if (stars === 2 && st.muts.length >= 2) stars = 3; }
+  if (won && !isEndless(st)) { stars = 1; if (st.stats.keepMin >= 0.5) stars = 2; if (stars === 2 && st.muts.length >= 2) stars = 3; }
   const xp = Math.round((st.stats.nightsWon * (10 + mi * 4) + st.stats.kills * 0.2 + (won ? 50 * (mi + 1) : 0)) * (1 + mscore));
   const lv0 = levelOf(profile.xp);
   profile.xp += xp;
   const lv1 = levelOf(profile.xp);
-  const rec = profile.maps[map.id] || { stars: 0, best: 0, clears: 0 };
-  rec.stars = Math.max(rec.stars, stars); rec.best = Math.max(rec.best, score); if (won) rec.clears = (rec.clears || 0) + 1;
-  profile.maps[map.id] = rec;
+  if (!isEndless(st) && !st.daily) {
+    const rec = profile.maps[map.id] || { stars: 0, best: 0, clears: 0 };
+    rec.stars = Math.max(rec.stars, stars); rec.best = Math.max(rec.best, score); if (won) rec.clears = (rec.clears || 0) + 1;
+    profile.maps[map.id] = rec;
+  }
   saveProfile();
   if (won) clearRun(); else store.del(RKEY);
   ['hud', 'act', 'build', 'joy', 'guide', 'tip', 'hand'].forEach((id) => show(id, false));
@@ -371,28 +470,61 @@ function on(id, fn) { const el = $(id); if (el) el.onclick = fn; }
 
 function titleScreen() {
   inRun = false; paused = true;
-  ['hud', 'act', 'build', 'joy', 'guide', 'hand', 'banner'].forEach((id) => show(id, false));
+  clearTimeout(endTimer); endTimer = 0;
+  ['hud', 'act', 'build', 'joy', 'guide', 'hand', 'banner', 'tip'].forEach((id) => show(id, false));
   const runJson = store.get(RKEY);
   let cont = null;
-  if (runJson) { try { cont = load(runJson); } catch { cont = null; } }
+  if (runJson) { try { cont = load(runJson); } catch { cont = null; store.del(RKEY); } }
   const lv = levelOf(profile.xp);
+  const contLabel = cont ? `이어하기 · ${MAPS[cont.mapIndex].name} ${cont.night}밤${cont.mode === 'endless' ? ' (끝없는 밤)' : ''}` : '';
   openScreen(`<div class="panel title">
-    <h1>성주의 깃발</h1>
-    <p>낮에는 성을 키우고, 밤에는 내 군대를 이끌고 싸운다</p>
+    <h1>영주의 깃발</h1>
+    <p>낮에는 성을 키우고, 밤에는 내가 키운 군대를 이끌고 싸운다</p>
     <div class="row">
-      ${cont ? btn('bCont', `이어하기 · ${MAPS[cont.mapIndex].name} ${cont.night}밤`, 'pri') : ''}
+      ${cont ? btn('bCont', contLabel, 'pri') : ''}
       ${btn('bPlay', profile.tut ? '영지 고르기' : '시작하기', cont ? '' : 'pri')}
-      ${btn('bSet', '설정')}
+      ${btn('bSet', '설정')}${btn('bInfo', '정보')}
     </div>
-    <p style="margin-top:16px;font-size:13px">성주 ${lv}레벨 · 별 ${Object.values(profile.maps).reduce((a, m) => a + (m.stars || 0), 0)}/${MAPS.length * 3}</p>
+    <p class="meta">영주 ${lv}레벨 · 별 ${Object.values(profile.maps).reduce((a, m) => a + (m.stars || 0), 0)}/${MAPS.length * 3}${profile.full ? ' · 정식판' : ' · 체험판'}</p>
   </div>`);
-  on('bCont', () => { goFull(); st = cont; beginRun(); if (st.mapIndex === 0 && !profile.tut) guideStart(); });
+  on('bCont', () => { goFull(); st = cont; beginRun(); if (st.mapIndex === 0 && !profile.tut) guideStart(); else { G.step = -1; show('guide', false); } });
   on('bPlay', () => {
     goFull();
-    if (!profile.tut) { startRun(0, { weapon: 'sword', perks: [], muts: [] }); return; }
+    if (!profile.tut) { clearRun(); startRun(0, { weapon: 'sword', perks: [], muts: [] }); return; }
     mapScreen();
   });
   on('bSet', () => settingsScreen(titleScreen));
+  on('bInfo', () => infoScreen(titleScreen));
+}
+
+function infoScreen(back) {
+  openScreen(`<div class="panel">
+    <h2>정보</h2>
+    <div class="stat"><span>판</span><span>${VERSION}</span>
+      <span>저장</span><span>기록은 이 기기의 브라우저에만 저장됩니다. 서버로 보내는 정보는 없습니다.</span>
+      <span>광고·추적</span><span>없음</span>
+      <span>만든 곳</span><span>GG전쟁게임 · 기획·제작 Claude</span>
+      <span>그림·소리</span><span>시제품이라 도형으로 그렸고 소리는 아직 없습니다</span></div>
+    <h3>조작</h3>
+    <p class="sub">화면 아무 곳이나 누르고 끌면 영주가 움직입니다 · 빈 터에 멈추면 지을 것이 나옵니다 · 성 앞에 서면 성을 키웁니다<br>
+    밤: 🚩 따르라 / 🛡️ 지켜라 · 📯 돌격(무기 기술) · 키보드: WASD·방향키, F 따르라, Space 돌격, Enter 밤 시작, Esc 멈춤</p>
+    <div class="row act">${btn('bBack', '돌아가기', 'pri')}</div>
+  </div>`);
+  on('bBack', back);
+}
+
+// Test-only purchase: there is no payment in this build. It only flips a flag so the trial boundary can be tried.
+function purchaseScreen(back) {
+  openScreen(`<div class="panel">
+    <h2>정식판</h2>
+    <p class="sub">체험판에서는 앞의 영지 ${FREE_MAPS}곳을 끝까지 할 수 있습니다. 정식판은 한 번 사면 영지 ${MAPS.length}곳 모두와 끝없는 밤, 오늘의 도전이 열립니다. 광고와 추가 결제는 없습니다.</p>
+    <div class="testpay">⚠ 시험용 화면입니다. 실제 결제는 일어나지 않습니다.</div>
+    <div class="row act">${btn('bBuy', '정식판 열기 (시험)', 'pri')}${btn('bRestore', '구매 복원 (시험)')}${btn('bBack', '돌아가기')}</div>
+  </div>`);
+  const unlock = (msg) => { profile.full = true; saveProfile(); tip(msg, 2); back(); };
+  on('bBuy', () => unlock('정식판이 열렸습니다 (시험)'));
+  on('bRestore', () => unlock('구매를 복원했습니다 (시험)'));
+  on('bBack', back);
 }
 
 function goFull() {
@@ -404,22 +536,42 @@ function goFull() {
   }
 }
 
-let sel = { map: 0 };
+// Today's challenge: same land, weapon and twists for everyone on the same date.
+function dailyOf(date = new Date()) {
+  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const r = (n) => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return h % n; };
+  const map = 1 + r(4);
+  const weapons = Object.keys(WEAPONS);
+  const muts = Object.keys(MUTATORS).filter((k) => k !== 'dark' && k !== 'greedy');
+  const m1 = muts[r(muts.length)]; let m2 = muts[r(muts.length)]; if (m2 === m1) m2 = muts[(muts.indexOf(m1) + 1) % muts.length];
+  return { key, map, weapon: weapons[r(weapons.length)], muts: [m1, m2], seed: (h % 99991) + 1 };
+}
+
+let sel = { map: 0, mode: 'campaign' };
 function mapScreen() {
   const lv = levelOf(profile.xp);
   sel.map = Math.min(profile.last.map || 0, MAPS.length - 1);
   if (!mapOpen(sel.map)) sel.map = 0;
+  sel.mode = 'campaign';
   const next = XP_LEVEL[lv] ?? XP_LEVEL[XP_LEVEL.length - 1];
   const prev = XP_LEVEL[lv - 1];
   const f = lv >= XP_LEVEL.length ? 1 : (profile.xp - prev) / (next - prev);
+  const endlessOpen = mapCleared(2);
+  const d = dailyOf();
   openScreen(`<div class="panel">
     <h2>영지 고르기</h2>
-    <p class="sub">성주 ${lv}레벨</p><div class="xp"><i style="width:${Math.round(f * 100)}%"></i></div>
+    <p class="sub">영주 ${lv}레벨${lv < XP_LEVEL.length ? ` · 다음 레벨까지 ${next - profile.xp}` : ''}</p><div class="xp"><i style="width:${Math.round(f * 100)}%"></i></div>
+    <div class="row modes" style="margin:4px 0 10px">
+      <button class="chip mode on" data-m="campaign"><span class="ic">🏰</span><span class="tx"><b>영지 지키기</b><span>정해진 밤을 모두 버티면 승리</span></span></button>
+      <button class="chip mode ${endlessOpen ? '' : 'lock'}" data-m="endless"><span class="ic">♾️</span><span class="tx"><b>끝없는 밤</b><span>${endlessOpen ? '쓰러질 때까지 점점 강해지는 밤' : '세 번째 영지를 지키면 열림'}</span></span></button>
+      <button class="chip mode ${endlessOpen ? '' : 'lock'}" data-m="daily"><span class="ic">📅</span><span class="tx"><b>오늘의 도전</b><span>${endlessOpen ? `${MAPS[d.map].name} · ${WEAPONS[d.weapon].icon} · ${d.muts.map((k) => MUTATORS[k].icon).join('')}${profile.daily[d.key] ? ` · 최고 ${profile.daily[d.key]}` : ''}` : '세 번째 영지를 지키면 열림'}</span></span></button>
+    </div>
     <div class="maps">${MAPS.map((m, i) => {
       const rec = profile.maps[m.id];
-      const open = mapOpen(i);
-      return `<button class="map ${open ? '' : 'lock'} ${i === sel.map ? 'sel' : ''}" data-i="${i}">
-        <b>${open ? '' : '🔒 '}${m.name}</b><span>${m.sub}</span><span>${m.nights}밤</span>
+      const open = mapOpen(i), paid = mapPaid(i);
+      return `<button class="map ${open && paid ? '' : 'lock'} ${i === sel.map ? 'sel' : ''}" data-i="${i}">
+        <b>${!paid ? '🛒 ' : open ? '' : '🔒 '}${m.name}</b><span>${m.sub}</span><span>${m.nights}밤${profile.endless[m.id] ? ` · 끝없는 밤 최고 ${profile.endless[m.id]}` : ''}</span>
         <span class="st">${'★'.repeat(rec ? rec.stars : 0)}${'☆'.repeat(3 - (rec ? rec.stars : 0))}</span></button>`;
     }).join('')}</div>
     <div class="row act" style="margin-top:14px">${btn('bBack', '뒤로')}${btn('bNext', '준비하기', 'pri')}</div>
@@ -427,12 +579,23 @@ function mapScreen() {
   document.querySelectorAll('.map').forEach((el) => {
     el.onclick = () => {
       const i = +el.dataset.i;
+      if (!mapPaid(i)) { purchaseScreen(mapScreen); return; }
       if (!mapOpen(i)) { tip('앞 영지를 지켜내면 열립니다', 1.5); return; }
       sel.map = i; document.querySelectorAll('.map').forEach((q) => q.classList.toggle('sel', q === el));
     };
   });
+  document.querySelectorAll('.chip.mode').forEach((el) => {
+    el.onclick = () => {
+      if (el.classList.contains('lock')) { tip('세 번째 영지 「' + MAPS[2].name + '」을 지키면 열립니다', 1.6); return; }
+      if (!profile.full && el.dataset.m !== 'campaign') { purchaseScreen(mapScreen); return; }
+      sel.mode = el.dataset.m; document.querySelectorAll('.chip.mode').forEach((q) => q.classList.toggle('on', q === el));
+    };
+  });
   on('bBack', titleScreen);
-  on('bNext', () => loadoutScreen());
+  on('bNext', () => {
+    if (sel.mode === 'daily') { clearRun(); startRun(d.map, { weapon: d.weapon, perks: [], muts: d.muts, seed: d.seed, daily: d.key }); return; }
+    loadoutScreen();
+  });
 }
 
 function loadoutScreen() {
@@ -447,7 +610,7 @@ function loadoutScreen() {
      <span class="ic">${locked ? '🔒' : d.icon}</span><span class="tx"><b>${d.name}</b><span>${locked ? `${d.unlock}레벨에 열림` : d.desc}</span></span></button>`;
   const render2 = () => {
     openScreen(`<div class="panel">
-      <h2>${MAPS[sel.map].name}</h2><p class="sub">${MAPS[sel.map].sub} · ${MAPS[sel.map].nights}밤</p>
+      <h2>${MAPS[sel.map].name}${sel.mode === 'endless' ? ' · 끝없는 밤' : ''}</h2><p class="sub">${MAPS[sel.map].sub} · ${sel.mode === 'endless' ? '쓰러질 때까지' : MAPS[sel.map].nights + '밤'}</p>
       <h3>영주 무기</h3><div class="chips">${Object.entries(WEAPONS).map(([k, d]) => chip('w', k, d, L.weapon === k, d.unlock > lv)).join('')}</div>
       <h3>특성 (${L.perks.length}/${slots})${slots === 0 ? ' · 2레벨부터' : ''}</h3><div class="chips">${Object.entries(PERKS).map(([k, d]) => chip('p', k, d, L.perks.includes(k), d.unlock > lv)).join('')}</div>
       <h3>변이 (켜면 어려워지고 점수·경험치 증가)</h3><div class="chips">${Object.entries(MUTATORS).map(([k, d]) => chip('m', k, { ...d, desc: `${d.desc} · +${Math.round(d.score * 100)}%` }, L.muts.includes(k), d.unlock > lv)).join('')}</div>
@@ -468,7 +631,7 @@ function loadoutScreen() {
       };
     });
     on('bBack', mapScreen);
-    on('bGo', () => { saveProfile(); clearRun(); startRun(sel.map, { weapon: L.weapon, perks: [...L.perks], muts: [...L.muts] }); });
+    on('bGo', () => { saveProfile(); clearRun(); startRun(sel.map, { weapon: L.weapon, perks: [...L.perks], muts: [...L.muts], mode: sel.mode === 'endless' ? 'endless' : 'campaign' }); });
   };
   render2();
 }
@@ -484,18 +647,25 @@ function waveHtml() {
 
 function pauseScreen() {
   const map = mapOf(st);
+  const cks = checkpoints().length;
   openScreen(`<div class="panel">
-    <h2>일시정지</h2><p class="sub">${map.name} · ${st.night}/${map.nights}밤 · ${st.phase === 'night' ? '밤' : '낮'}</p>
+    <h2>일시정지</h2><p class="sub">${map.name} · ${st.night}${isEndless(st) ? '' : '/' + map.nights}밤 · ${st.phase === 'night' ? '밤' : '낮'} · ${WEAPONS[st.weapon].icon} ${WEAPONS[st.weapon].name}${st.perks.length ? ' · ' + st.perks.map((k) => PERKS[k].icon).join('') : ''}${st.muts.length ? ' · ' + st.muts.map((k) => MUTATORS[k].icon).join('') : ''}</p>
     <h3>${st.phase === 'night' ? '오늘 밤 적' : '다가오는 밤의 적'}</h3>${waveHtml()}
-    <h3>조작</h3><p class="sub" style="margin:0">화면을 누르고 끌면 이동 · 빈 터에 멈추면 건설 · 🚩 따르라/지켜라 · 📯 돌격</p>
-    <div class="row act" style="margin-top:14px">${btn('bRes', '계속하기', 'pri')}${btn('bRetry', '이 밤 다시')}${btn('bSet', '설정')}${btn('bQuit', '나가기')}</div>
+    <h3>조작</h3><p class="sub" style="margin:0">화면을 누르고 끌면 이동 · 빈 터에 멈추면 건설 · 🚩 따르라 / 🛡️ 지켜라 · 📯 돌격(${WEAPONS[st.weapon].skill ? WEAPONS[st.weapon].skill.name : ''})</p>
+    <div class="row act" style="margin-top:14px">${btn('bRes', '계속하기', 'pri')}${cks ? btn('bRetry', '이 낮부터 다시') : ''}${cks > 1 ? btn('bRetry2', '하루 전으로') : ''}${btn('bSet', '설정')}${btn('bQuit', '나가기')}</div>
   </div>`);
   on('bRes', resume);
-  on('bRetry', () => {
-    const ck = store.get(CKEY);
-    if (!ck) return;
-    st = load(ck); beginRun(); tip('낮부터 다시 시작합니다', 1.5);
-  });
+  const retry = (id, i, label) => {
+    let sure = false;
+    on(id, () => {
+      if (!sure) { sure = true; $(id).textContent = '한 번 더 누르면 되돌립니다'; return; }
+      const ck = loadCheckpoint(i);
+      if (!ck) { tip('되돌릴 기록이 없어요', 1.5); return; }
+      st = ck; G.step = -1; show('guide', false); beginRun(); tip(label, 1.6);
+    });
+  };
+  retry('bRetry', 0, '이 낮부터 다시 시작합니다');
+  retry('bRetry2', 1, '하루 전 낮부터 다시 시작합니다');
   on('bSet', () => settingsScreen(pauseScreen));
   on('bQuit', () => { autosave(true); inRun = false; titleScreen(); });
 }
@@ -510,19 +680,22 @@ function settingsScreen(back) {
     ${row('vibe', '진동', [true, '켬'], [false, '끔'])}
     ${row('shake', '화면 흔들림', [true, '켬'], [false, '끔'])}
     ${row('fast', '밤 2배속', [false, '끔'], [true, '켬'])}
+    ${row('big', '글자 크기', [false, '보통'], [true, '크게'])}
+    ${row('cb', '적 표시 강조(색약)', [false, '끔'], [true, '켬'])}
+    ${row('lite', '간단한 그리기', [false, '자동'], [true, '항상'])}
     <div class="row act" style="margin-top:14px">${btn('bBack', '돌아가기', 'pri')}${btn('bReset', '기록 지우기')}</div>
   </div>`);
   document.querySelectorAll('.toggle .btn').forEach((el) => {
     el.onclick = () => {
       const v = el.dataset.v; s[el.dataset.k] = v === 'true' ? true : v === 'false' ? false : v;
-      saveProfile(); R.settings.shake = s.shake; settingsScreen(back);
+      saveProfile(); applySettings(); settingsScreen(back);
     };
   });
   on('bBack', back);
   let sure = false;
   on('bReset', () => {
     if (!sure) { sure = true; $('bReset').textContent = '한 번 더 누르면 지워요'; return; }
-    store.del(PKEY); clearRun(); profile = defaultProfile(); titleScreen();
+    store.del(PKEY); clearRun(); profile = defaultProfile(); applySettings(); titleScreen();
   });
 }
 
@@ -534,47 +707,90 @@ function resultScreen(r) {
     Object.values(MUTATORS).forEach((d) => { if (d.unlock === l) unlocks.push(`${d.icon} 변이 ${d.name}`); });
     if (perkSlots(l) > perkSlots(l - 1)) unlocks.push('📜 특성 칸 +1');
   }
-  const nextMap = r.won && r.mi + 1 < MAPS.length ? MAPS[r.mi + 1] : null;
+  const nextMap = r.won && !isEndless(st) && !st.daily && r.mi + 1 < MAPS.length && mapPaid(r.mi + 1) ? MAPS[r.mi + 1] : null;
+  const trialEnd = r.won && !profile.full && r.mi + 1 === FREE_MAPS;
   openScreen(`<div class="panel">
-    <h2>${r.won ? '🏆 영지를 지켜냈습니다' : '🔥 성이 무너졌습니다'}</h2>
-    <p class="sub">${r.map.name} · ${r.won ? `${r.map.nights}밤 모두 버팀` : `${st.night}번째 밤`}</p>
+    <h2>${r.won ? '🏆 영지를 지켜냈습니다' : isEndless(st) ? '🌙 끝없는 밤이 끝났습니다' : '🔥 성이 무너졌습니다'}</h2>
+    <p class="sub">${r.map.name} · ${isEndless(st) ? `끝없는 밤 ${st.night - 1}밤 버팀${profile.endless[r.map.id] === st.night - 1 ? ' · 최고 기록!' : ''}` : r.won ? `${r.map.nights}밤 모두 버팀` : `${st.night}번째 밤`}${st.daily ? ' · 오늘의 도전' : ''}</p>
     ${r.won ? `<div style="font-size:34px;color:#ffd34d;letter-spacing:4px">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
       <p class="sub">★ 지켜냄 · ★★ 성 체력 절반 이상 유지 · ★★★ 변이 2개 이상 켜고 ★★</p>` : ''}
-    <div class="stat"><span>처치</span><span>${st.stats.kills}</span><span>최대 병력</span><span>${st.units.length}</span>
+    <div class="stat"><span>처치</span><span>${st.stats.kills}</span><span>최대 병력</span><span>${st.stats.maxArmy || st.units.length}</span>
       <span>무너진 건물</span><span>${st.stats.lost}</span><span>점수</span><span>${r.score}</span>
-      <span>경험치</span><span>+${r.xp}${r.lv1 > r.lv0 ? ` · 성주 ${r.lv1}레벨!` : ''}</span></div>
+      <span>고참 승급</span><span>${st.stats.vets || 0}</span>
+      <span>경험치</span><span>+${r.xp}${r.lv1 > r.lv0 ? ` · 영주 ${r.lv1}레벨!` : ''}</span></div>
+    ${!r.won && !isEndless(st) ? `<p class="sub">${defeatTip()}</p>` : ''}
     ${unlocks.length ? `<h3>새로 열림</h3><div class="wave">${unlocks.map((u) => `<div>${u}</div>`).join('')}</div>` : ''}
     ${nextMap ? `<p class="sub" style="margin-top:10px">새 영지 열림: <b>${nextMap.name}</b></p>` : ''}
+    ${trialEnd ? `<p class="sub" style="margin-top:10px">체험판의 마지막 영지를 지켜냈습니다. 정식판에서 영지 ${MAPS.length - FREE_MAPS}곳과 끝없는 밤이 이어집니다.</p>` : ''}
     <div class="row act" style="margin-top:14px">
-      ${!r.won ? btn('bRetry', '이 밤 다시', 'pri') : ''}
+      ${!r.won && !isEndless(st) && checkpoints().length ? btn('bRetry', '이 낮부터 다시', 'pri') : ''}
       ${btn('bMaps', nextMap ? '다음 영지로' : '영지 고르기', r.won ? 'pri' : '')}
+      ${trialEnd ? btn('bBuy', '정식판 보기') : ''}
     </div>
   </div>`);
   on('bRetry', () => {
-    const ck = store.get(CKEY);
+    const ck = loadCheckpoint(0);
     if (!ck) { mapScreen(); return; }
-    st = load(ck); beginRun(); tip('낮부터 다시 시작합니다', 1.5);
+    st = ck; G.step = -1; beginRun(); tip('낮부터 다시 시작합니다', 1.5);
   });
   on('bMaps', () => { if (nextMap) profile.last.map = r.mi + 1; saveProfile(); mapScreen(); });
+  on('bBuy', () => purchaseScreen(mapScreen));
+}
+
+// One concrete hint after a loss, from what went wrong.
+function defeatTip() {
+  const kinds = {}; st.plots.forEach((p) => { if (p.b) kinds[p.b.kind] = (kinds[p.b.kind] || 0) + 1; });
+  if (!kinds.farm) return '💡 농가가 없으면 금화가 모자랍니다. 첫 낮에 농가를 하나 지어 보세요.';
+  if (st.units.length + st.stats.lost < 20 && st.night >= 3) return '💡 병사가 적습니다. 막사·사격장을 더 짓고 올려 보세요.';
+  if (st.keep.lv === 1 && st.night >= 4) return '💡 성 앞에 서서 성을 키우면 새 터가 열리고 수입이 늘어요.';
+  if (st.stats.lordDeaths >= 3) return '💡 영주가 자주 쓰러졌습니다. 🚩 따르라로 병사를 곁에 두고 싸워 보세요.';
+  return '💡 다음 밤 적 구성을 보고 상성에 맞는 건물을 올려 보세요(일시정지에서 볼 수 있어요).';
+}
+function applySettings() {
+  R.settings.shake = profile.set.shake; R.settings.cb = profile.set.cb;
+  if (profile.set.lite) R.lite = true;
+  document.documentElement.classList.toggle('bigtext', !!profile.set.big);
 }
 
 // ---------- loop ----------
 let acc = 0, last = performance.now(), prevPhase = '';
 let fpsN = 0, fpsT = 0;
-window.__perf = { fps: 0, frames: [] };
+window.__perf = { fps: 0, frames: [], sim: 0, draw: 0 };
+let crashed = false, slowSecs = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  fpsN++; fpsT += dt; if (fpsT >= 1) { window.__perf.fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }
+  requestAnimationFrame(frame);
+  if (crashed) return;
+  try { tick(now); } catch (err) {
+    crashed = true;
+    try { autosave(true); } catch { /* ignore */ }
+    console.error(err);
+    openScreen(`<div class="panel"><h2>문제가 생겼어요</h2><p class="sub">진행은 저장해 두었습니다. 다시 불러오면 이어서 할 수 있어요.</p>
+      <p class="sub" style="font-size:12px;opacity:.6">${String((err && err.message) || err).replace(/[<>&]/g, '')}</p>
+      <div class="row act">${btn('bReload', '다시 불러오기', 'pri')}</div></div>`);
+    on('bReload', () => location.reload());
+  }
+}
+function tick(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  fpsN++; fpsT += dt;
+  if (fpsT >= 1) {
+    window.__perf.fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
+    // slow phone: after 3 slow seconds in a battle, draw more simply (sticky for this session)
+    if (inRun && !paused && window.__perf.fps < 45) slowSecs++; else slowSecs = 0;
+    if (slowSecs >= 3 && !R.lite) { R.lite = true; }
+  }
   if (st) {
     if (inRun && !paused) {
       readInput();
       acc += dt * (st.phase === 'night' ? speed : 1);
       let n = 0;
-      while (acc >= DT && n < 8) {
+      const ts = performance.now();
+      while (acc >= DT && n < 3) {
         step(st, DT); acc -= DT; n++;
         if (st.phase === 'won' || st.phase === 'lost') break;
       }
-      if (n >= 8) acc = 0;
+      if (n >= 3) acc = Math.min(acc, DT); // an overloaded phone slows down instead of spiralling
+      if (n) window.__perf.sim = window.__perf.sim * 0.9 + (performance.now() - ts) / n * 0.1;
       saveT -= dt; autosave(false);
       if (st.phase !== prevPhase) onPhase(prevPhase, st.phase);
       prevPhase = st.phase;
@@ -582,14 +798,15 @@ function frame(now) {
     }
     takeEvents(R, st, onEvent); st.events.length = 0;
     updateCamera(R, st, dt);
+    const tr = performance.now();
     render(R, st, dt, { hint: G.hint });
+    window.__perf.draw = window.__perf.draw * 0.9 + (performance.now() - tr) * 0.1;
     if (inRun && !paused) syncHud(false);
   } else {
     R.ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); R.ctx.fillStyle = '#1d2330'; R.ctx.fillRect(0, 0, R.w, R.h);
   }
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) show('tip', false); }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) show('banner', false); }
-  requestAnimationFrame(frame);
 }
 function onPhase(from, to) {
   if (to === 'dawn') {
@@ -600,10 +817,11 @@ function onPhase(from, to) {
   if (to === 'day' && from === 'dawn') {
     speed = 1; checkpoint(); autosave(true); foeHint(); syncHud(true);
     const map = mapOf(st);
-    if (st.night === map.nights) tip('마지막 밤입니다!', 3);
+    if (!isEndless(st) && st.night === map.nights) tip('마지막 밤입니다!', 3);
+    if (st.dawnInfo && st.dawnInfo.promoted) tip(`🎖️ 병사 ${st.dawnInfo.promoted}명이 고참으로 올랐습니다`, 2.2);
   }
-  if (to === 'won') setTimeout(() => endRun(true), 1200);
-  if (to === 'lost') setTimeout(() => endRun(false), 1200);
+  const run = st;
+  if (to === 'won' || to === 'lost') endTimer = setTimeout(() => { if (st === run && inRun) endRun(to === 'won'); }, 1200);
 }
 let hitBuzz = 0;
 function onEvent(ev) {
@@ -612,13 +830,18 @@ function onEvent(ev) {
   if (ev.e === 'boss') { banner(ENEMY[ev.t].icon + ' ' + ENEMY[ev.t].name, '거대한 적이 나타났다!', 2.5); vibe(60); }
   if (ev.e === 'ruin') vibe(25);
   if (ev.e === 'keep') tip('🏰 성이 커졌습니다! 새 터가 열렸어요', 2.5);
+  if (ev.e === 'keepHit') { const now = performance.now(); if (now - (onEvent.kt ?? -1e9) > 6000) { onEvent.kt = now; tip(`🏰 성이 공격받고 있어요! (${Math.round(ev.f * 100)}%)`, 2); vibe(50); } }
+  if (ev.e === 'bhit') { const now = performance.now(); if (now - (onEvent.bt ?? -1e9) > 8000) { onEvent.bt = now; const d = BUILD[ev.kind]; tip(`${d ? d.icon + ' ' + d.name : '건물'}이(가) 공격받아요`, 1.6); } }
+  if (ev.e === 'push') tip('⚠️ 다음 무리가 몰려옵니다', 1.6);
+  if (ev.e === 'reserve') tip(`🔁 예비대 ${ev.n}명이 합류했습니다`, 1.6);
+  if (ev.e === 'lordUp') tip('🐎 영주가 다시 일어났습니다', 1.4);
 }
 
 // ---------- boot ----------
 R = createRenderer($('cv'));
-R.settings.shake = profile.set.shake;
+applySettings();
 window.addEventListener('resize', () => { R.resize(); if (inRun) placeIdleJoy(); });
 titleScreen();
 requestAnimationFrame(frame);
 // test hooks
-window.__game = { get st() { return st; }, get profile() { return profile; }, command: (c) => command(st, c), step: (n = 1) => { for (let i = 0; i < n; i++) step(st, DT); } };
+window.__game = { get st() { return st; }, get map() { return mapOf(st); }, get profile() { return profile; }, command: (c) => command(st, c), step: (n = 1) => { for (let i = 0; i < n; i++) step(st, DT); } };
