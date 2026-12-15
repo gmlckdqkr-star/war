@@ -275,7 +275,7 @@ export const MAPS = [
     boss: { 12: ['chief'] }, special: [[4, 'rush'], [7, 'siege'], [9, 'air']],
   },
   {
-    id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.6, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },
+    id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.45, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },
     ground: '#7a7458', ground2: '#726c52', startGold: 26,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
