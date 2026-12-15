@@ -8,7 +8,7 @@ export const VERSION = '0.9.0 (HTML 시제품)';
 // Trial: the first three lands are free; the rest need the full game (test purchase only, no real payment here).
 const FREE_MAPS = 3;
 const DIFFS = {
-  easy: { name: '쉬움', icon: '🌱', desc: '적 45% 적게 · 보스 체력 절반 · 별은 1개까지' },
+  easy: { name: '쉬움', icon: '🌱', desc: '적 45% 적게 · 보스 체력 40% · 별은 1개까지' },
   normal: { name: '보통', icon: '⚔️', desc: '기본' },
   hard: { name: '어려움', icon: '🔥', desc: '적 45% 많이 · 보스 체력 +30% · 변이 1개로 ★★★' },
 };
@@ -200,10 +200,10 @@ function tap(el, fn) {
     pid = null;
     const r = el.getBoundingClientRect();
     if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return;
-    el._tapAt = performance.now(); fn(e);
+    el._tapAt = performance.now(); safe(fn)(e);
   });
   el.addEventListener('pointercancel', () => { pid = null; });
-  el.addEventListener('click', (e) => { if (performance.now() - (el._tapAt || 0) < 600) return; fn(e); });
+  el.addEventListener('click', (e) => { if (performance.now() - (el._tapAt || 0) < 600) return; safe(fn)(e); });
 }
 tap($('nightBtn'), () => doNight());
 tap($('modeBtn'), () => doMode());
@@ -236,7 +236,7 @@ function syncHud(force) {
   const night = st.phase === 'night';
   const guideHidesNight = G.step >= 0 && G.step < 4;
   show('nightBtn', st.phase === 'day' && !guideHidesNight);
-  show('modeBtn', st.units.length > 0 && (night || st.phase === 'day'));
+  show('modeBtn', st.units.length > 0 && (night || st.phase === 'day') && !(G.step >= 0 && G.step < GUIDE.length - 1)); // taught after the first-run guide
   show('chargeBtn', night && st.units.length > 0);
   show('speedBtn', night);
   $('speedBtn').classList.toggle('on', !!profile.set.fast);
@@ -314,13 +314,15 @@ function placeBuild() {
   if (el.classList.contains('hidden')) return;
   const W = innerWidth, act = $('act').getBoundingClientRect();
   const n = $('cards').children.length;
-  const left = profile.set.left && profile.set.joy === 'fixed' ? 16 : 192; // idle joystick sits bottom-left
+  let left = profile.set.left && profile.set.joy === 'fixed' ? 16 : 192; // idle joystick sits bottom-left
   const right = act.width ? act.left - 10 : W - 16;
   // widest card size that fits in one row between the two thumbs
   let cw = 78;
   const big = profile.set.big ? 10 : 0; // large text adds 10 px to each card
   const need = (w) => n * (w + big) + (n - 1) * 8 + ($('cards').querySelector('.sell') ? 10 : 0);
   while (cw > 64 && need(cw) > right - left) cw -= 2;
+  // still too wide (large text, small phone): use the joystick corner too unless the joystick is fixed there
+  if (need(cw) > right - left && !(profile.set.joy === 'fixed' && !profile.set.left)) { left = 16; cw = 78; while (cw > 64 && need(cw) > right - left) cw -= 2; }
   const key = need(cw) <= right - left ? `x${Math.round((left + right) / 2)}:${cw}` : `y${Math.round(innerHeight - act.top + 10)}:${cw}`;
   const keyB = key + (big ? "b" : "");
   if (el.dataset.pos === keyB) return;
@@ -425,7 +427,7 @@ const FOE_HINT = {
   troll: '🧌 트롤은 건물을 부숩니다. 창병·노포·창기병이 잘 듣습니다',
   chief: '👑 트롤 족장이 옵니다! 창병과 노포를 준비하세요',
   dragon: '🐉 드래곤이 깨어났습니다! 궁수를 모으고 망루를 세우세요',
-  wraith: '👻 망령 기사는 화살을 흘려 냅니다. 보병과 기병으로 막으세요',
+  wraith: '👻 망령 기사는 칼을 흘려 내고 다시 일어납니다. 기병 돌격과 불화살로 막으세요',
   lich: '☠️ 해골 왕이 옵니다! 해골을 불러내니 빨리 쓰러뜨리세요',
 };
 function foeHint() {
@@ -436,6 +438,9 @@ function foeHint() {
   }
   if (st.units.length >= 20 && !profile.hints.charge && st.night >= 2) {
     profile.hints.charge = 1; saveProfile(); tip('📯 밤에 돌격을 누르면 따르는 병사가 함께 덮치고 영주 무기 기술이 터집니다', 6); return;
+  }
+  if (st.night >= 3 && !profile.hints.guard && st.units.length >= 20) {
+    profile.hints.guard = 1; saveProfile(); tip('🛡️ 여기 지켜라: 영주가 선 자리에 깃발을 꽂아 군대가 방패를 맞대고 버팁니다. 영주가 곁에 있으면 깃발 힘도 받아요', 7); return;
   }
   if (st.keep.lv === 1 && st.gold >= costOf(st, KEEP.cost[1]) && !profile.hints.keep && st.night >= 3) {
     profile.hints.keep = 1; saveProfile(); tip('🏰 성 앞에 서면 성을 키울 수 있어요. 새 터가 열립니다', 6);
@@ -558,7 +563,7 @@ function endRun(r) {
 function openScreen(html) { const s = $('screen'); s.innerHTML = html; s.classList.remove('hidden'); show('joy', false); show('build', false); show('nightBtn', false); hudCache = {}; }
 function closeScreen() { $('screen').classList.add('hidden'); $('screen').innerHTML = ''; }
 const btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${label}</button>`;
-function on(id, fn) { const el = $(id); if (el) el.onclick = fn; }
+function on(id, fn) { const el = $(id); if (el) el.onclick = safe(fn); }
 
 function titleScreen() {
   inRun = false; paused = true;
@@ -637,7 +642,7 @@ function purchaseScreen(back) {
     <h2>정식판</h2>
     <p class="sub">체험판에서는 앞의 영지 ${FREE_MAPS}곳과 오늘의 도전을 할 수 있습니다. 정식판은 <b>${PRICE}</b> 한 번으로 영지 ${MAPS.length}곳(${MAPS.reduce((a, m) => a + m.nights, 0)}밤) 모두와 끝없는 밤이 열립니다. 지금까지의 레벨·별은 그대로 이어집니다. 광고와 추가 결제는 없습니다.</p>
     <div class="wave">${MAPS.slice(FREE_MAPS).map((m) => `<div>🛒 ${m.name} · ${m.sub}</div>`).join('')}</div>
-    <p class="sub" style="font-size:12px">결제 후 7일 안에 정식판 영지를 열지 않았다면 청약철회(환불)를 요청할 수 있습니다. 환불은 구매한 스토어(구글 플레이·앱 스토어)의 절차를 따릅니다.</p>
+    <p class="sub" style="font-size:12px">결제 후 7일 안이고 정식판 영지(4번째부터)에서 한 판도 시작하지 않았다면 청약철회(환불)를 요청할 수 있습니다. 환불은 구매한 스토어(구글 플레이·앱 스토어)의 절차를 따릅니다.</p>
     <div class="testpay">⚠ 시험용 화면입니다. 실제 결제는 일어나지 않습니다.</div>
     <div class="row act">${btn('bBuy', '정식판 열기 (시험)', 'pri')}${btn('bRestore', '구매 복원 (시험)')}${btn('bBack', '돌아가기')}</div>
   </div>`);
@@ -673,7 +678,7 @@ function dailyOf(date = new Date()) {
   const weapons = Object.keys(WEAPONS);
   const muts = Object.keys(MUTATORS).filter((k) => k !== 'dark' && k !== 'greedy');
   const m1 = muts[r(muts.length)]; let m2 = muts[r(muts.length)]; if (m2 === m1) m2 = muts[(muts.indexOf(m1) + 1) % muts.length];
-  return { key, map, weapon: weapons[r(weapons.length)], muts: [m1, m2], seed: (h % 99991) + 1 };
+  return { key, map, weapon: weapons[r(weapons.length)], muts: [m1], seed: (h % 99991) + 1 };
 }
 
 let sel = { map: 0, mode: 'campaign' };
@@ -724,6 +729,7 @@ function mapScreen() {
       if (el.classList.contains('lock')) { tip('세 번째 영지 「' + MAPS[2].name + '」을 지키면 열립니다', 1.6); return; }
       if (!profile.full && el.dataset.m === 'endless') { purchaseScreen(mapScreen); return; }
       sel.mode = el.dataset.m; document.querySelectorAll('.chip.mode').forEach((q) => q.classList.toggle('on', q === el));
+      $('bNext').textContent = sel.mode === 'daily' ? '바로 출정' : '준비하기';
       // the daily picks its own land: show that one, dim the rest
       document.querySelectorAll('.map').forEach((q) => {
         q.classList.toggle('sel', sel.mode === 'daily' ? +q.dataset.i === d.map : +q.dataset.i === sel.map);
@@ -894,6 +900,7 @@ function defeatTip() {
   if (st.units.length + st.stats.lost < 20 && st.night >= 3) return '💡 병사가 적습니다. 막사·사격장을 더 짓고 올려 보세요.';
   if (st.keep.lv === 1 && st.night >= 4) return '💡 성 앞에 서서 성을 키우면 새 터가 열리고 수입이 늘어요.';
   if (st.stats.lordDeaths >= 3) return '💡 영주가 자주 쓰러졌습니다. 🚩 따르라로 병사를 곁에 두고 싸워 보세요.';
+  if (st.diff !== 'easy' && (profile.maps[mapOf(st).id] || {}).clears === undefined && st.night >= 3) return '💡 이 영지가 버겁다면 준비 화면에서 🌱 쉬움으로 골라 보세요. 적이 45% 적고 보스 체력이 절반입니다.';
   return '💡 일시정지 화면에 다음 밤 적과 맞서기 좋은 병사(→)가 적혀 있어요. 그 병사의 건물을 올려 보세요.';
 }
 function applySettings() {
@@ -912,9 +919,10 @@ function frame(now) {
   if (crashed) return;
   try { tick(now); } catch (err) { crash(err); }
 }
-// any error, from the loop or from a button, ends the run safely on the last morning checkpoint
-window.addEventListener('error', (e) => { if (inRun) crash(e.error || e.message); });
-window.addEventListener('unhandledrejection', (e) => { if (inRun) crash(e.reason); });
+// errors in the game's own loop and buttons end the run safely on the last morning checkpoint.
+// Errors from anything else on the page (in-app browsers, translators) are only logged: they must not erase a run.
+function safe(fn) { return (...a) => { try { return fn(...a); } catch (err) { if (inRun) crash(err); else console.error(err); } }; }
+window.addEventListener('error', (e) => { console.error('page error (ignored)', e.message); });
 function crash(err) {
   {
     if (crashed) return;
@@ -998,7 +1006,7 @@ function onEvent(ev) {
   if (ev.e === 'keepHit') { const now = performance.now(); if (now - (onEvent.kt ?? -1e9) > 6000) { onEvent.kt = now; tip(`🏰 성이 공격받고 있어요! (${Math.round(ev.f * 100)}%)`, 2); vibe(50); } }
   if (ev.e === 'bhit') { const now = performance.now(); if (now - (onEvent.bt ?? -1e9) > 8000 && now - (onEvent.kt ?? -1e9) > 3000) { onEvent.bt = now; const d = BUILD[ev.kind]; tip(`${d ? d.icon + ' ' + josa(d.name, '이', '가') : '건물이'} 공격받아요`, 1.6); } }
   if (ev.e === 'push') tip('⚠️ 다음 무리가 몰려옵니다', 1.6);
-  if (ev.e === 'reinf') tip(`⏳ 밤이 길어져 적 증원 ${ev.n}이 옵니다. 🚩 군대를 이끌고 끝내세요`, 2.4);
+  if (ev.e === 'reinf') tip(`⏳ 밤이 길어져 적 증원 ${ev.n}명이 옵니다. 🚩 군대를 이끌고 끝내세요`, 2.4);
   if (ev.e === 'reserve') tip(`🔁 예비대 ${ev.n}명이 합류했습니다`, 1.6);
   if (ev.e === 'lordUp') tip('🐎 영주가 다시 일어났습니다', 1.4);
 }
@@ -1010,4 +1018,4 @@ window.addEventListener('resize', () => { R.resize(); if (inRun) placeIdleJoy();
 titleScreen();
 requestAnimationFrame(frame);
 // test hooks
-if (navigator.webdriver || /[?&]test\b/.test(location.search)) window.__game = { get st() { return st; }, get map() { return mapOf(st); }, get profile() { return profile; }, command: (c) => command(st, c), step: (n = 1) => { for (let i = 0; i < n; i++) step(st, DT); } };
+if (navigator.webdriver) window.__game = { get st() { return st; }, get map() { return mapOf(st); }, get profile() { return profile; }, command: (c) => command(st, c), step: (n = 1) => { for (let i = 0; i < n; i++) step(st, DT); } };

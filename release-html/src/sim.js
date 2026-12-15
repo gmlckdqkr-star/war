@@ -28,6 +28,7 @@ const mut = (st, m) => st.muts.includes(m);
 export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, 'frail') ? 0.6 : 1);
 
 // ---------- creation ----------
+const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.8;
 export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
   const st = {
@@ -165,6 +166,9 @@ export function planNight(st, n) {
   let boss = map.boss[n];
   if (isEndless(st) && n > map.nights && (n - map.nights) % 4 === 0) boss = n % 8 === 0 ? ['dragon'] : ['chief'];
   if (boss) boss.forEach((t, i) => plan[i % plan.length].list.push(t));
+  if (mut(st, 'bossy') && n >= 3 && n % 3 === 0) plan[n % plan.length].list.push('troll');
+  // a boss comes with an escort: 15 % more of the night's ordinary foes
+  if (boss) plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.15); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
   const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, wraith: 2, troll: 3, chief: 4, lich: 4, dragon: 4 };
   plan.forEach((p) => p.list.sort((a, b) => order[a] - order[b]));
   plan.special = special;
@@ -487,7 +491,7 @@ function hurtEnemy(st, e, dmg, src) {
     }
     e.dead = true; e.gone = true;
     st.stats.kills++;
-    const g = def.gold * 0.3 * (has(st, 'loot') ? 2 : 1);
+    const g = def.gold * 0.18 * (has(st, 'loot') ? 2 : 1); // most gold comes from what you built, not from kills
     st.gold += g; st.stats.goldEarned += g;
     st.events.push({ e: 'kill', x: e.x, y: e.y, t: e.t, g });
   }
@@ -497,8 +501,9 @@ function hurtFriend(st, u, dmg, src) {
   if (src.by && !u.tgt) { u.tgt = src.by; u.rt = 1.5; }
   let d = dmg;
   if (src.arrow && u.shield) d *= 0.25;
+  if (src.arrow && u.t === 'arch') d *= ARCHER_ARROW; // no armour: archer duels favour shields in front
   if (u.aura) d *= 0.7;
-  if (u.guard && has(st, 'bulwark')) d *= 0.7;
+  if (u.guard) d *= has(st, 'bulwark') ? 0.6 : 0.8; // a held line: shields locked
   u.hp -= d; u.hitT = 0.12;
   if (src.knock) { u.x += src.kx * src.knock; u.y += src.ky * src.knock; }
   if (u.hp <= 0) { u.dead = true; st.events.push({ e: 'die', x: u.x, y: u.y, t: u.t }); }
@@ -511,6 +516,8 @@ function hurtLord(st, dmg) {
     st.stats.lordDeaths++;
     const base = mut(st, 'frail') ? 20 : LORD.respawn;
     L.dead = true; L.hp = 0;
+    // the army holds where its lord fell until he rides back, instead of walking off to an old banner
+    if (st.order.mode === 'follow') { const n = Math.hypot(L.fx || 0, L.fy || 0) || 1; st.order.flag = { x: L.x, y: L.y, fx: (L.fx || 0) / n, fy: (L.fy || 1) / n }; }
     L.respawnT = has(st, 'rally') ? 3 : Math.min(30, base + 5 * (st.stats.lordDeaths - 1));
     L.respawnMax = L.respawnT;
     st.events.push({ e: 'lordDown', x: L.x, y: L.y, t: L.respawnT });
@@ -691,9 +698,9 @@ function spawn(st, q) {
   let hpMul = mut(st, 'tough') ? 1.8 : 1;
   if (st.special === 'elite') hpMul *= 1.6;
   if (mut(st, 'bossy') && def.large) hpMul *= 1.6;
-  if (def.boss) hpMul *= { easy: 0.5, normal: 1, hard: 1.3 }[st.diff || 'normal'];
+  if (def.boss) hpMul *= { easy: 0.4, normal: 1, hard: 1.3 }[st.diff || 'normal'];
   if (isEndless(st) && st.night > map.nights) hpMul *= 1 + (st.night - map.nights) * 0.04;
-  hpMul *= st.hordeHp || 1;
+  if (!def.boss) hpMul *= st.hordeHp || 1; // bosses have their own fixed strength (DESIGN §9)
   const hp = def.hp * hpMul;
   st.enemies.push({
     id: st.nextId++, t: q.type, x: sx + (rand(st) - 0.5) * 3, y: sy + (rand(st) - 0.5) * 3, vx: 0, vy: 0, fx: 0, fy: 1,
@@ -869,7 +876,8 @@ function stepSoldiers(st, h, dt) {
     const b = p && p.b;
     u.shield = !!(b && b.branch === 'shield');
     u.guard = !follow;
-    u.aura = follow && d2(u.x, u.y, L.x, L.y) < ar2;
+    // under the banner: following the lord, or holding the planted banner with the lord standing there
+    u.aura = !L.dead && d2(u.x, u.y, L.x, L.y) < ar2 && (follow || d2(L.x, L.y, st.order.flag.x, st.order.flag.y) < ar2);
     const def = SOLDIER[u.t];
     const harch = !!(b && b.branch === 'horsearch');
     const ranged = def.ranged || harch;
@@ -911,6 +919,8 @@ function stepSoldiers(st, h, dt) {
           else if (night && !follow && !L.dead && d2(u.x, u.y, L.x, L.y) > ar2) dmg *= 0.8; // no lord near: lower spirits
           if (charging) dmg *= 1.5;
           if (ranged) {
+            // a foe in their face: archers fumble (bows need a melee screen in front)
+            if (nearestEnemy(st, h, u.x, u.y, 2.6, (e) => !ENEMY[e.t].ranged)) dmg *= ARCHER_CLOSE;
             fire(st, 'e', u.x, u.y, tgt, 'arrow', dmg, { fire: !!(b && b.branch === 'fire') });
           } else {
             let large = 1;
@@ -980,7 +990,8 @@ function stepEnemies(st, h, dt) {
       if (!L.dead) { const dd = d2(e.x, e.y, L.x, L.y); if (dd < bd) { bd = dd; best = L; bk = 'l'; } }
       query(h, h.fr, e.x, e.y, aggro, (u) => {
         if (u.dead) return;
-        const dd = d2(e.x, e.y, u.x, u.y);
+        let dd = d2(e.x, e.y, u.x, u.y);
+        if (u.t === 'arch' && !def.ranged) dd *= 0.5; // melee foes go for the soft archers if no one stands in front
         if (dd < bd) { bd = dd; best = u; bk = 'u'; }
       });
       if (def.large || def.fly || e.bump) {
@@ -1141,9 +1152,14 @@ function stepShots(st, dt) {
 }
 
 // ---------- queries for the UI and bots ----------
+// A built plot is reached at its wall: the lord is pushed out to (building radius + his own), so the reach grows with the building.
 export function plotNear(st, x, y, r = 2.6) {
-  let best = null, bd = r * r;
-  for (const p of st.plots) { const dd = d2(x, y, p.x, p.y); if (dd < bd) { bd = dd; best = p; } }
+  let best = null, bs = Infinity;
+  for (const p of st.plots) {
+    const reach = p.b ? Math.max(r, BUILD[p.b.kind].radius + LORD.radius + 1.0) : r;
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < reach && d - reach < bs) { bs = d - reach; best = p; }
+  }
   return best;
 }
 export function atKeep(st) { const k = mapOf(st).keep; return Math.hypot(st.lord.x - k.x, st.lord.y - k.y) < KEEP.radius + 2.2; }
@@ -1211,20 +1227,21 @@ export function load(json) {
     && st.lord && st.keep && st.order && st.stats && st.input !== undefined && ['day', 'night', 'dawn'].includes(st.phase);
   if (!ok) throw new Error('bad save');
   // every inner value the game reads must be usable, or the save is refused rather than crashing later
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) && o[k];
   const fin = (...v) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
   const nLanes = MAPS[st.mapIndex].lanes.length;
   const good = fin(st.gold, st.t, st.nightT || 0, st.seed, st.rs) && Number.isInteger(st.night) && st.night >= 1
-    && WEAPONS[st.weapon] && Array.isArray(st.perks) && st.perks.every((k) => PERKS[k]) && Array.isArray(st.muts) && st.muts.every((k) => MUTATORS[k])
+    && own(WEAPONS, st.weapon) && Array.isArray(st.perks) && st.perks.every((k) => own(PERKS, k)) && Array.isArray(st.muts) && st.muts.every((k) => own(MUTATORS, k))
     && [1, 2, 3].includes(st.keep.lv) && fin(st.keep.hp, st.keep.maxHp) && Array.isArray(st.keep.cds)
     && fin(st.lord.x, st.lord.y, st.lord.hp, st.lord.maxHp) && ['follow', 'guard'].includes(st.order.mode)
     && (!st.order.flag || fin(st.order.flag.x, st.order.flag.y, st.order.flag.fx, st.order.flag.fy))
     && st.plots.every((p) => p && Number.isInteger(p.id) && fin(p.x, p.y) && Number.isInteger(p.ring)
-      && (p.b === null || (p.b && BUILD[p.b.kind] && [1, 2, 3].includes(p.b.lv) && fin(p.b.hp, p.b.maxHp)
-        && (!p.b.branch || (BUILD[p.b.kind].branch && BUILD[p.b.kind].branch[p.b.branch])))))
-    && st.units.every((u) => u && SOLDIER[u.t] && fin(u.x, u.y, u.hp, u.maxHp, u.id) && st.plots.some((p) => p.id === u.plot))
-    && st.enemies.every((e) => e && ENEMY[e.t] && fin(e.x, e.y, e.hp, e.maxHp, e.id) && Number.isInteger(e.lane) && e.lane >= 0 && e.lane < nLanes)
-    && st.spawnQ.every((q) => q && ENEMY[q.type] && fin(q.t) && Number.isInteger(q.lane) && q.lane >= 0 && q.lane < nLanes)
-    && (!st.preview || (Array.isArray(st.preview) && st.preview.every((p) => p && Array.isArray(p.list) && p.list.every((t) => ENEMY[t]))));
+      && (p.b === null || (p.b && own(BUILD, p.b.kind) && [1, 2, 3].includes(p.b.lv) && fin(p.b.hp, p.b.maxHp)
+        && (!p.b.branch || (own(BUILD, p.b.kind).branch && own(BUILD, p.b.kind).branch[p.b.branch])))))
+    && st.units.length <= ARMY_CAP + 60 && st.enemies.length <= 2000 && st.units.every((u) => u && own(SOLDIER, u.t) && fin(u.x, u.y, u.hp, u.maxHp, u.id) && st.plots.some((p) => p.id === u.plot))
+    && st.enemies.every((e) => e && own(ENEMY, e.t) && fin(e.x, e.y, e.hp, e.maxHp, e.id) && Number.isInteger(e.lane) && e.lane >= 0 && e.lane < nLanes)
+    && st.spawnQ.every((q) => q && own(ENEMY, q.type) && fin(q.t) && Number.isInteger(q.lane) && q.lane >= 0 && q.lane < nLanes)
+    && (!st.preview || (Array.isArray(st.preview) && st.preview.every((p) => p && Array.isArray(p.list) && p.list.every((t) => own(ENEMY, t)))));
   if (!good) throw new Error('bad save values');
   st.events = [];
   st.shots = Array.isArray(st.shots) ? st.shots : [];

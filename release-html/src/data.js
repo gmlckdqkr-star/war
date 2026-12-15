@@ -29,7 +29,7 @@ export const SOLDIER = {
 // Building kinds. size = soldiers per level (index = level-1). cost = gold per level.
 export const BUILD = {
   farm: {
-    name: '농가', icon: '🌾', desc: '새벽마다 금화', cost: [6, 9, 13], income: [3, 5, 8], max: 6, hp: [160, 220, 300], radius: 1.7,
+    name: '농가', icon: '🌾', desc: '새벽마다 금화', cost: [6, 9, 13], income: [4, 6, 9], max: 6, hp: [160, 220, 300], radius: 1.7,
   },
   barracks: {
     name: '막사', icon: '⚔️', desc: '보병 분대. 적을 막아선다', cost: [6, 10, 16], unit: 'inf', size: [16, 26, 40], hp: [260, 360, 480], radius: 1.9,
@@ -65,7 +65,7 @@ export const BUILD_ORDER = ['farm', 'barracks', 'range', 'stable', 'tower'];
 // Which building kinds are available in a map is set by map.kinds.
 
 export const KEEP = {
-  name: '성', hp: [600, 1000, 1500], cost: [0, 18, 34], income: [6, 8, 10],
+  name: '성', hp: [600, 1000, 1500], cost: [0, 18, 34], income: [8, 10, 13],
   arrows: [{ dmg: 7, cd: 1.0, range: 12, n: 1 }, { dmg: 8, cd: 0.9, range: 13, n: 2 }, { dmg: 9, cd: 0.8, range: 14, n: 3 }],
   radius: 4.2,
 };
@@ -75,13 +75,13 @@ export const ENEMY = {
   goblin:  { name: '고블린', vs: '누구나', icon: '👺', hp: 22,  dmg: 4,  cd: 0.9, range: 1.1, speed: 4.4, radius: 0.38, cost: 0.77, gold: 0.5 },
   orc:     { name: '오크', vs: '보병', icon: '👹', hp: 66,  dmg: 10, cd: 1.2, range: 1.3, speed: 3.6, radius: 0.5,  cost: 1.9, gold: 1, arrowResist: 0.8 },
   orcarch: { name: '오크 궁수', vs: '기병·방패병', icon: '🏹', hp: 40, dmg: 7, cd: 1.6, range: 9.5, speed: 3.6, radius: 0.45, cost: 1.9, gold: 1, ranged: true },
-  skel:    { name: '해골', vs: '불화살·화염탑', icon: '💀', hp: 48,  dmg: 9,  cd: 1.1, range: 1.2, speed: 3.4, radius: 0.45, cost: 1.7, gold: 1, arrowResist: 0.4, meleeResist: 0.85, revive: true },
+  skel:    { name: '해골', vs: '불화살·화염탑', icon: '💀', hp: 48,  dmg: 9,  cd: 1.1, range: 1.2, speed: 3.4, radius: 0.45, cost: 1.7, gold: 1, arrowResist: 0.4, meleeResist: 0.7, revive: true },
   harpy:   { name: '하피', vs: '궁수·망루', icon: '🦅', hp: 38,  dmg: 7,  cd: 1.0, range: 1.2, speed: 5.2, radius: 0.45, cost: 2.3, gold: 1.5, fly: true },
-  wraith:  { name: '망령 기사', vs: '보병·기병·불', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
+  wraith:  { name: '망령 기사', vs: '기병·불화살', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
   troll:   { name: '트롤', vs: '창병·노포', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2, arrowResist: 0.65 },
-  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 5000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
-  lich:    { name: '해골 왕', vs: '불화살·기병', icon: '☠️', hp: 7500, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
-  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 16000, dmg: 80, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
+  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 18000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
+  lich:    { name: '해골 왕', vs: '기병·궁수', icon: '☠️', hp: 22000, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
+  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 45000, dmg: 60, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
 };
 
 // Perks: picked before a map. Unlocked by player level.
@@ -114,7 +114,7 @@ export const MUTATORS = {
   poor:    { name: '가난', icon: '🪙', desc: '새벽 수입 -40%', score: 0.25, unlock: 6 },
   frail:   { name: '나약한 영주', icon: '🩸', desc: '영주 체력 절반, 깃발 범위 -40%, 부활 20초', score: 0.25, unlock: 7 },
   ruin:    { name: '폐허', icon: '🏚️', desc: '무너진 건물이 다시 서지 않음', score: 0.4, unlock: 9 },
-  bossy:   { name: '강철 우두머리', icon: '👑', desc: '보스와 트롤 체력 +60%', score: 0.3, unlock: 12 },
+  bossy:   { name: '강철 우두머리', icon: '👑', desc: '보스·트롤 체력 +60%, 3밤마다 트롤 한 마리 더', score: 0.3, unlock: 12 },
   greedy:  { name: '굶주린 군대', icon: '🍖', desc: '새벽에 병사 절반만 보충', score: 0.35, unlock: 14 },
   dark:    { name: '그믐밤', icon: '🌑', desc: '적 예고가 보이지 않음', score: 0.2, unlock: 15 },
 };
@@ -272,7 +272,7 @@ export const MAPS = [
     ],
     pool: (n) => n <= 3 ? { goblin: 0.3, orc: 0.45, orcarch: 0.25 } : { goblin: 0.1, orc: 0.3, orcarch: 0.15, wraith: 0.15, harpy: 0.15, troll: 0.15 },
     budget: (n) => 11 + n * 4.6 + n * n * 1.95,
-    boss: { 12: ['chief', 'chief'] }, special: [[4, 'rush'], [7, 'siege'], [9, 'air']],
+    boss: { 12: ['chief'] }, special: [[4, 'rush'], [7, 'siege'], [9, 'air']],
   },
   {
     id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.6, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },

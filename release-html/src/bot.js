@@ -105,15 +105,15 @@ export function botDay(st, policy) {
       for (const p of ups) {
         let branch;
         if (p.b.kind === 'barracks') branch = big > 0 ? 'pike' : 'shield';
-        if (p.b.kind === 'range') branch = (threats.skel || 0) > 2 ? 'fire' : 'long';
+        if (p.b.kind === 'range') branch = (threats.skel || 0) + (threats.wraith || 0) > 0 || st.night >= 4 ? 'fire' : 'long';
         if (p.b.kind === 'stable') branch = 'lancer';
         if (p.b.kind === 'tower') branch = big > 0 ? 'ballista' : 'flame';
         if (command(st, { type: 'upgrade', plot: p.id, branch }).ok) { did = true; break; }
       }
     }
     if (!did && nb >= 2 && ns < nb - 1) did = tryBuild('stable', entries[0]);
-    if (!did && nr < nb) did = tryBuild('range', entries[entries.length - 1]);
-    if (!did && st.gold > 30) did = tryBuild('barracks', entries[st.night % entries.length]);
+    if (!did && nr <= nb) did = tryBuild('range', entries[entries.length - 1]);
+    if (!did && st.gold > 30) did = tryBuild(nr < nb ? 'range' : 'barracks', entries[st.night % entries.length]);
     if (!did) break;
   }
   // a sensible player keeps a small army on its posts while lanes are split; leads once it is big
