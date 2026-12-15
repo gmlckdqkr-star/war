@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d2330">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>성주의 깃발</title>
+<meta name="claude:search" content="가로 화면 모바일 전략 액션 게임 시제품. 낮에는 영주를 조이스틱으로 몰아 빈 터에 막사·사격장·마구간을 짓고, 밤에는 키운 병사 수백 명을 이끌고 몰려오는 오크·해골·하피·트롤을 막는다. 쓰론폴 같은 낮 건설·밤 방어 장르.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d2330;color:#f4efe2;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+#app{position:fixed;inset:0;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.hidden{display:none!important}
+/* HUD */
+#hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.pill{background:rgba(20,22,30,.72);border-radius:14px;padding:6px 12px;font-weight:700;font-size:17px;display:flex;align-items:center;gap:6px;min-height:40px;white-space:nowrap}
+.pill small{font-weight:600;opacity:.8;font-size:13px}
+#keepbar{width:110px;height:10px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden}
+#keepbar i{display:block;height:100%;background:#58c35a;width:100%;transition:width .2s}
+#hudR{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
+.ibtn{width:52px;height:52px;border-radius:16px;background:rgba(20,22,30,.72);font-size:24px;display:flex;align-items:center;justify-content:center}
+.ibtn:active{transform:scale(.94)}
+.ibtn.on{background:#c9962b}
+/* guide */
+#guide{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,22,30,.86);border:2px solid #ffd34d;border-radius:16px;padding:9px 16px;font-size:17px;font-weight:700;max-width:min(560px,80vw);text-align:center;pointer-events:none;line-height:1.35}
+#tip{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(60,20,20,.88);border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(560px,80vw);text-align:center;pointer-events:none;transition:opacity .3s}
+/* build cards */
+#build{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#buildTitle{background:rgba(20,22,30,.8);border-radius:10px;padding:3px 12px;font-size:14px;font-weight:700}
+#cards{display:flex;gap:8px;pointer-events:auto}
+.card{width:78px;min-height:92px;border-radius:16px;background:rgba(250,244,228,.96);color:#2b2418;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 4px;gap:1px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.card .ic{font-size:28px;line-height:1.1}
+.card .nm{font-size:14px;font-weight:800}
+.card .ds{font-size:11px;line-height:1.2;text-align:center;opacity:.8;min-height:25px}
+.card .co{font-size:14px;font-weight:800;color:#8a5a00}
+.card.no{opacity:.62}
+.card.no .co{color:#c0392b}
+.card:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.card.pulse,.big.pulse{animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,211,77,.9)}50%{box-shadow:0 0 0 8px rgba(255,211,77,0)}}
+.row.act{position:sticky;bottom:-18px;background:#262b38;padding:10px 0 2px;margin-bottom:-2px;z-index:2}
+/* demolish sits apart and is muted */
+.card.sell{background:rgba(205,196,180,.92);margin-left:10px}
+.card.armed{background:#f0b9a8}
+#note{background:rgba(20,22,30,.8);border-radius:10px;padding:6px 12px;font-size:14px}
+/* action buttons */
+#act{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:flex-end}
+.big{width:84px;height:84px;border-radius:50%;background:rgba(32,36,48,.88);border:3px solid rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;position:relative;line-height:1}
+.big b{font-size:13px;margin-top:4px;font-weight:800}
+.big:active{transform:scale(.94)}
+.big.gold{background:#b8862a;border-color:#ffe08a}
+.big.wide{width:auto;min-width:120px;border-radius:42px;padding:0 18px;flex-direction:row;gap:8px;font-size:28px}
+.big.wide b{font-size:17px;margin:0}
+.big .cdr{position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(rgba(0,0,0,.6) var(--p,0%),transparent 0);pointer-events:none}
+/* joystick */
+#joy{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.45);pointer-events:none;transition:opacity .15s}
+#joy.idle{opacity:.45}
+#knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#hand{position:absolute;font-size:40px;pointer-events:none;animation:drag 1.6s infinite}
+@keyframes drag{0%{transform:translate(0,0)}50%{transform:translate(46px,-20px)}100%{transform:translate(0,0)}}
+/* banner */
+#banner{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;text-shadow:0 3px 8px rgba(0,0,0,.7)}
+#banner h1{margin:0;font-size:44px;letter-spacing:2px}
+#banner p{margin:6px 0 0;font-size:18px;font-weight:700}
+/* screens */
+#screen{position:absolute;inset:0;background:rgba(14,16,22,.82);display:flex;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
+.panel{background:#262b38;border-radius:20px;padding:18px 20px;max-width:760px;width:100%;max-height:100%;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.panel h2{margin:0 0 4px;font-size:24px}
+.panel h3{margin:14px 0 6px;font-size:16px;opacity:.85}
+.panel .sub{opacity:.75;font-size:14px;margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:52px;min-width:120px;padding:0 18px;border-radius:14px;background:#3a4256;font-weight:800;font-size:17px}
+.btn.pri{background:#c9962b;color:#20180a}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.4}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.map{min-height:112px;border-radius:14px;background:#323a4d;padding:10px;text-align:left;display:flex;flex-direction:column;gap:3px}
+.map b{font-size:16px}
+.map span{font-size:12px;opacity:.8}
+.map .st{color:#ffd34d;font-size:15px;letter-spacing:1px}
+.map.lock{opacity:.45}
+.map.sel{outline:3px solid #ffd34d}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:48px;border-radius:12px;background:#323a4d;padding:5px 10px;text-align:left;display:flex;align-items:center;gap:8px;max-width:230px}
+.chip .ic{font-size:22px}
+.chip .tx{display:flex;flex-direction:column}
+.chip .tx b{font-size:14px}
+.chip .tx span{font-size:11.5px;opacity:.8}
+.chip.on{background:#6b5520;outline:2px solid #ffd34d}
+.chip.lock{opacity:.4}
+.xp{height:10px;border-radius:5px;background:#1a1e28;overflow:hidden;margin:6px 0 2px}
+.xp i{display:block;height:100%;background:#ffd34d}
+.title{text-align:center}
+.title h1{font-size:46px;margin:0;letter-spacing:3px;text-shadow:0 4px 10px rgba(0,0,0,.6)}
+.title p{opacity:.8;margin:6px 0 18px}
+.title .row{justify-content:center}
+.stat{display:grid;grid-template-columns:auto auto;gap:4px 16px;font-size:15px;margin:8px 0}
+.stat span:nth-child(odd){opacity:.75}
+.wave{display:flex;flex-wrap:wrap;gap:8px;font-size:15px}
+.wave div{background:#323a4d;border-radius:10px;padding:6px 10px}
+.toggle{display:flex;justify-content:space-between;align-items:center;min-height:52px;border-bottom:1px solid rgba(255,255,255,.08);font-size:16px}
+.toggle button{min-width:96px}
+#rotate{position:absolute;inset:0;background:#1d2330;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:20px;font-weight:700;text-align:center;z-index:9}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="hud" class="hidden">
+    <div class="pill" id="gold">🪙 0</div>
+    <div class="pill" id="day">☀️ 1/7</div>
+    <div class="pill" id="keep">🏰 <div id="keepbar"><i></i></div></div>
+    <div class="pill" id="army">👥 0</div>
+    <div id="hudR">
+      <button class="ibtn hidden" id="speedBtn" aria-label="빠르게">⏩</button>
+      <button class="ibtn" id="pauseBtn" aria-label="일시정지">⏸</button>
+    </div>
+  </div>
+  <div id="guide" class="hidden"></div>
+  <div id="tip" class="hidden"></div>
+  <div id="build" class="hidden"><div id="buildTitle"></div><div id="note" class="hidden"></div><div id="cards"></div></div>
+  <div id="act" class="hidden">
+    <button class="big hidden" id="modeBtn"><span id="modeIc">🚩</span><b id="modeTx">따르라</b></button>
+    <button class="big hidden" id="chargeBtn"><span>📯</span><b>돌격</b><i class="cdr"></i></button>
+    <button class="big wide gold hidden" id="nightBtn"><span>🌙</span><b id="nightTx">밤 시작</b></button>
+  </div>
+  <div id="joy" class="hidden idle"><div id="knob"></div></div>
+  <div id="hand" class="hidden">👆</div>
+  <div id="banner" class="hidden"><h1 id="bannerH"></h1><p id="bannerP"></p></div>
+  <div id="screen"></div>
+  <div id="rotate"><div style="font-size:54px">📱↻</div><p>가로로 돌려 주세요</p></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
