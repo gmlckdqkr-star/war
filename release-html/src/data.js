@@ -21,9 +21,9 @@ export const WEAPONS = {
 
 // Soldiers. vsLarge multiplies damage on trolls and bosses, arrowArmor multiplies arrow damage taken.
 export const SOLDIER = {
-  inf:  { name: '보병', hp: 52,  dmg: 5.2,  cd: 1.0, range: 1.3, speed: 4.9, radius: 0.45, air: false },
-  arch: { name: '궁수', hp: 28,  dmg: 5.2,  cd: 1.25, range: 11, speed: 4.9, radius: 0.42, air: true, ranged: true },
-  cav:  { name: '기병', hp: 80, dmg: 10, cd: 1.1, range: 1.5, speed: 7.0, radius: 0.6, air: false, chargeBonus: 15 },
+  inf:  { name: '보병', hp: 35,  dmg: 3.5,  cd: 1.0, range: 1.3, speed: 4.9, radius: 0.45, air: false },
+  arch: { name: '궁수', hp: 19,  dmg: 3.5,  cd: 1.25, range: 11, speed: 4.9, radius: 0.42, air: true, ranged: true },
+  cav:  { name: '기병', hp: 53, dmg: 6.7, cd: 1.1, range: 1.5, speed: 7.0, radius: 0.6, air: false, chargeBonus: 10 },
 };
 
 // Building kinds. size = soldiers per level (index = level-1). cost = gold per level.
@@ -32,21 +32,21 @@ export const BUILD = {
     name: '농가', icon: '🌾', desc: '새벽마다 금화', cost: [6, 9, 13], income: [4, 6, 9], max: 6, hp: [160, 220, 300], radius: 1.7,
   },
   barracks: {
-    name: '막사', icon: '⚔️', desc: '보병 분대. 적을 막아선다', cost: [6, 10, 16], unit: 'inf', size: [16, 26, 40], hp: [260, 360, 480], radius: 1.9,
+    name: '막사', icon: '⚔️', desc: '보병 분대. 적을 막아선다', cost: [6, 10, 16], unit: 'inf', size: [24, 39, 60], hp: [260, 360, 480], radius: 1.9,
     branch: {
       pike:   { name: '창병', icon: '🔱', desc: '트롤·대형에게 피해 3배' },
       shield: { name: '방패병', icon: '🛡️', desc: '체력 1.6배, 화살 피해 1/4' },
     },
   },
   range: {
-    name: '사격장', icon: '🏹', desc: '궁수 분대. 하피를 떨군다', cost: [7, 10, 15], unit: 'arch', size: [12, 20, 32], hp: [200, 280, 380], radius: 1.8,
+    name: '사격장', icon: '🏹', desc: '궁수 분대. 하피를 떨군다', cost: [7, 10, 15], unit: 'arch', size: [18, 30, 48], hp: [200, 280, 380], radius: 1.8,
     branch: {
       fire: { name: '불화살', icon: '🔥', desc: '해골·망령이 다시 못 일어난다. 그들에게 피해 1.8배' },
       long: { name: '장궁병', icon: '🎯', desc: '사거리 +5m' },
     },
   },
   stable: {
-    name: '마구간', icon: '🐎', desc: '기병 분대. 빠르고 돌격이 세다', cost: [10, 14, 20], unit: 'cav', size: [8, 13, 20], hp: [240, 330, 440], radius: 2.0,
+    name: '마구간', icon: '🐎', desc: '기병 분대. 빠르고 돌격이 세다', cost: [10, 14, 20], unit: 'cav', size: [12, 20, 30], hp: [240, 330, 440], radius: 2.0,
     branch: {
       lancer: { name: '창기병', icon: '🏇', desc: '돌격 피해 2배, 대형에게 2배' },
       horsearch: { name: '기마궁수', icon: '🏹', desc: '말 위에서 활을 쏜다(8m)' },
@@ -79,7 +79,7 @@ export const ENEMY = {
   harpy:   { name: '하피', vs: '궁수·망루', icon: '🦅', hp: 38,  dmg: 7,  cd: 1.0, range: 1.2, speed: 5.2, radius: 0.45, cost: 2.3, gold: 1.5, fly: true },
   wraith:  { name: '망령 기사', vs: '기병·불화살', icon: '👻', hp: 80, dmg: 12, cd: 1.1, range: 1.4, speed: 5.6, radius: 0.6, cost: 3.6, gold: 2, meleeResist: 0.5, revive: true },
   troll:   { name: '트롤', vs: '창병·노포', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2, arrowResist: 0.65 },
-  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 18000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
+  chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 14000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
   lich:    { name: '해골 왕', vs: '기병·궁수', icon: '☠️', hp: 22000, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
   dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 45000, dmg: 60, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
 };
@@ -116,7 +116,7 @@ export const MUTATORS = {
   ruin:    { name: '폐허', icon: '🏚️', desc: '무너진 건물이 다시 서지 않음', score: 0.4, unlock: 9 },
   bossy:   { name: '강철 우두머리', icon: '👑', desc: '보스·트롤 체력 +60%, 3밤마다 트롤 한 마리 더', score: 0.3, unlock: 12 },
   greedy:  { name: '굶주린 군대', icon: '🍖', desc: '새벽에 병사 절반만 보충', score: 0.35, unlock: 14 },
-  dark:    { name: '그믐밤', icon: '🌑', desc: '적 예고가 보이지 않음', score: 0.2, unlock: 15 },
+  dark:    { name: '그믐밤', icon: '🌑', desc: '적 예고가 보이지 않고 적 +15%', score: 0.25, unlock: 15 },
 };
 
 // Player level thresholds (total XP to reach level L is XP_LEVEL[L-1]).
@@ -159,7 +159,7 @@ export const MAPS = [
     boss: {}, special: [],
   },
   {
-    id: 'river', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 2, gateD: 28 }, hard: 1.8, name: '갈대 강가', sub: '해골이 강을 건너온다', nights: 9, w: 110, h: 78, keep: { x: 52, y: 42 },
+    id: 'river', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 2, gateD: 28 }, hard: 1.5, name: '갈대 강가', sub: '해골이 강을 건너온다', nights: 9, w: 110, h: 78, keep: { x: 52, y: 42 },
     ground: '#728f52', ground2: '#6a874c', startGold: 18,
     kinds: ['farm', 'barracks', 'range', 'stable'],
     obstacles: [
@@ -256,7 +256,7 @@ export const MAPS = [
     boss: { 11: ['lich'] }, special: [[3, 'air'], [6, 'elite'], [9, 'rush']],
   },
   {
-    id: 'frost', layout: { rings: [12, 20, 28], roadFrom: 2, roadW: 11, gateD: 26 }, hard: 2.5, name: '서리 요새', sub: '얼어붙은 길로 온 대군', nights: 12, w: 120, h: 86, keep: { x: 60, y: 46 },
+    id: 'frost', layout: { rings: [12, 20, 28], roadFrom: 2, roadW: 11, gateD: 26 }, hard: 2.1, name: '서리 요새', sub: '얼어붙은 길로 온 대군', nights: 12, w: 120, h: 86, keep: { x: 60, y: 46 },
     ground: '#8f9a8c', ground2: '#879285', startGold: 26,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [

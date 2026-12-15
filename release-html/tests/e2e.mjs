@@ -13,6 +13,7 @@ const VIEWS = [
   { name: 'phone', w: 844, h: 390 },
   { name: 'phone-tall', w: 915, h: 412 },
   { name: 'tablet', w: 1024, h: 768 },
+  { name: 'phone-360', w: 667, h: 360 },
 ];
 const url = 'file://' + resolve('dist/index.html');
 const b = await chromium.launch();
@@ -99,7 +100,7 @@ for (const v of VIEWS) {
   if (errs.length) layoutFail.push(`${v.name}: errors ${errs.join(' | ')}`);
   await ctx.close();
 }
-res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·오류 (4개 화면 크기 × 9개 화면)', layoutFail.join('\n      ') || 'ok');
+res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·오류 (5개 화면 크기 × 9개 화면)', layoutFail.join('\n      ') || 'ok');
 
 // 2) response times, measured in game time from the input
 {
@@ -292,6 +293,24 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   const left = !page.url().startsWith('file:');
   res(stay && /한 번 더/.test(tipTxt) && left, '첫 화면에서 뒤로 가기: 한 번은 안내, 두 번이면 나감', `1회 후 ${stay ? '머묾' : '나감'} "${tipTxt}", 2회 후 ${left ? '나감' : '머묾'}`);
   await ctx.close();
+}
+
+// 8) late-night top bar on small phones (with and without large text): pause stays on screen, no clipped numbers
+{
+  const bad = [];
+  for (const [w, h] of [[568, 320], [640, 360], [667, 375]]) for (const big of [false, true]) {
+    const { ctx, page } = await open({ w, h });
+    await page.click('#bPlay'); await page.waitForTimeout(300);
+    await page.evaluate((big) => { const g = window.__game, st = g.st; g.profile.set.big = big; document.documentElement.classList.toggle('bigtext', big);
+      st.gold = 12345; st.night = 12; st.lord.dead = true; st.lord.respawnT = 30; while (st.units.length < 500) st.units.push({ ...(st.units[0] || { t: 'inf', x: 40, y: 40, hp: 1, maxHp: 1, plot: -1, vet: 0 }), id: 1e6 + st.units.length }); }, big);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => { const pb = document.getElementById('pauseBtn').getBoundingClientRect(); const clip = [...document.querySelectorAll('#hud .pill')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.id);
+      const pills = [...document.querySelectorAll('#hud .pill')].map((el) => el.getBoundingClientRect()); const over = pills.some((q) => q.right > pb.left - 2 && q.bottom > pb.top);
+      return { inside: pb.right <= innerWidth + 0.5 && pb.left >= 0 && pb.width >= 47, clip, over }; });
+    if (!r.inside || r.clip.length || r.over) bad.push(`${w}x${h}${big ? ' 큰 글자' : ''}: ${JSON.stringify(r)}`);
+    await ctx.close();
+  }
+  res(bad.length === 0, '후반 밤 위쪽 표시줄(금화 12345·12밤·500명·영주 부활 30초): 일시정지 버튼이 화면 안, 숫자 안 잘림, 겹침 없음 (568·640·667폭 × 큰 글자 끔/켬)', bad.join(' | ') || 'ok');
 }
 
 await b.close();

@@ -28,7 +28,8 @@ const mut = (st, m) => st.muts.includes(m);
 export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, 'frail') ? 0.6 : 1);
 
 // ---------- creation ----------
-const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.8;
+const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.8, GUARD_DMG = 1.35;
+const CROWD = 0.67; // squads are 1.5x bigger with 2/3 the hp each: area hits on soldiers scale down to match
 export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
   const st = {
@@ -134,7 +135,7 @@ export function planNight(st, n) {
   const lanes = map.lanes.map((l, i) => ({ i, l })).filter((o) => o.l.from <= n);
   const special = specialOf(st, n);
   const nb = isEndless(st) && n > map.nights ? map.nights + (n - map.nights) * 1.25 : n;
-  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 2 ? 1.6 : 1)
+  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 2 ? 1.6 : 1) * (mut(st, 'dark') ? 1.15 : 1)
     * DIFF[st.diff || 'normal'] * (1 + 0.04 * (n - 1)) // later nights of a land grow faster than the army
     * (n <= 3 && !isEndless(st) ? [0.6, 0.75, 0.9][n - 1] : 1); // the first nights of every land let a new army form
   // endless: past a cap the horde stops growing in number and grows in toughness instead
@@ -256,7 +257,7 @@ export function command(st, c) {
   }
   if (c.type === 'night') {
     if (st.phase !== 'day') return { ok: false };
-    st.phase = 'night'; st.nightT = 0; st.lastSpawnT = 0; st.reinfN = 0; queueNight(st);
+    st.phase = 'night'; st.nightT = 0; st.lastSpawnT = 0; st.reinfN = 0; st.nightFallen = 0; queueNight(st);
     st.events.push({ e: 'night', special: st.special });
     return { ok: true };
   }
@@ -476,7 +477,7 @@ function hurtEnemy(st, e, dmg, src) {
   if (e.dead) return;
   const def = ENEMY[e.t];
   let d = dmg;
-  if (src.arrow && def.arrowResist && !src.fire) d *= def.arrowResist;
+  if (src.arrow && def.arrowResist && !(src.fire && def.revive)) d *= def.arrowResist; // fire beats undead armour only
   if (!src.arrow && !src.fire && def.meleeResist) d *= def.meleeResist;
   if (src.fire && def.revive) d *= 1.8;
   if (def.large && src.large) d *= src.large;
@@ -503,10 +504,10 @@ function hurtFriend(st, u, dmg, src) {
   if (src.arrow && u.shield) d *= 0.25;
   if (src.arrow && u.t === 'arch') d *= ARCHER_ARROW; // no armour: archer duels favour shields in front
   if (u.aura) d *= 0.7;
-  if (u.guard) d *= has(st, 'bulwark') ? 0.6 : 0.8; // a held line: shields locked
+  if (u.guard) d *= has(st, 'bulwark') ? 0.55 : 0.75; // a held line: shields locked
   u.hp -= d; u.hitT = 0.12;
   if (src.knock) { u.x += src.kx * src.knock; u.y += src.ky * src.knock; }
-  if (u.hp <= 0) { u.dead = true; st.events.push({ e: 'die', x: u.x, y: u.y, t: u.t }); }
+  if (u.hp <= 0) { u.dead = true; st.nightFallen = (st.nightFallen || 0) + 1; st.stats.fallen = (st.stats.fallen || 0) + 1; st.events.push({ e: 'die', x: u.x, y: u.y, t: u.t }); }
 }
 function hurtLord(st, dmg) {
   const L = st.lord; if (L.dead || L.dashT > 0) return;
@@ -660,7 +661,7 @@ function endNight(st) {
   if (farmG) parts.push({ what: '농가', g: farmG });
   inc = Math.round((inc + farmG) * poor);
   st.gold += inc; st.stats.goldEarned += inc;
-  st.dawnInfo = { night: st.night, inc, parts, kills: st.stats.kills, promoted, army: st.units.length };
+  st.dawnInfo = { night: st.night, inc, parts, kills: st.stats.kills, promoted, army: st.units.length, fallen: st.nightFallen || 0 };
   st.events.push({ e: 'dawn', inc });
 }
 
@@ -875,7 +876,7 @@ function stepSoldiers(st, h, dt) {
     const p = pmap[u.plot];
     const b = p && p.b;
     u.shield = !!(b && b.branch === 'shield');
-    u.guard = !follow;
+    u.guard = !follow && d2(u.x, u.y, st.order.flag.x, st.order.flag.y) < 196; // standing under the planted banner
     // under the banner: following the lord, or holding the planted banner with the lord standing there
     u.aura = !L.dead && d2(u.x, u.y, L.x, L.y) < ar2 && (follow || d2(L.x, L.y, st.order.flag.x, st.order.flag.y) < ar2);
     const def = SOLDIER[u.t];
@@ -914,8 +915,9 @@ function stepSoldiers(st, h, dt) {
         if (u.cd <= 0) {
           u.cd = def.cd * (0.9 + rand(st) * 0.2);
           u.atk = 0.15;
-          let dmg = (harch ? [8, 10, 13][b.lv - 1] * 0.75 : def.dmg) * (1 + 0.2 * ((b && b.lv) - 1)) * (1 + 0.1 * u.vet);
+          let dmg = (harch ? [8, 10, 13][b.lv - 1] * 0.5 : def.dmg) * (1 + 0.2 * ((b && b.lv) - 1)) * (1 + 0.1 * u.vet);
           if (u.aura) dmg *= 1.5 + (has(st, 'warlord') ? 0.25 : 0);
+          else if (u.guard) dmg *= GUARD_DMG; // holding under the banner: a set line hits hard
           else if (night && !follow && !L.dead && d2(u.x, u.y, L.x, L.y) > ar2) dmg *= 0.8; // no lord near: lower spirits
           if (charging) dmg *= 1.5;
           if (ranged) {
@@ -1051,7 +1053,7 @@ function stepEnemies(st, h, dt) {
             query(h, h.fr, tx, ty, def.splash, (u) => {
               if (u === t || u.dead) return;
               const q = Math.hypot(u.x - tx, u.y - ty);
-              if (q < def.splash) hurtFriend(st, u, def.dmg * 0.5, { knock: 1.2, kx: (u.x - tx) / (q || 1), ky: (u.y - ty) / (q || 1) });
+              if (q < def.splash) hurtFriend(st, u, def.dmg * 0.5 * CROWD, { knock: 1.2, kx: (u.x - tx) / (q || 1), ky: (u.y - ty) / (q || 1) });
             });
             st.events.push({ e: 'smash', x: tx, y: ty, r: def.splash });
           }
@@ -1133,7 +1135,7 @@ function stepShots(st, dt) {
           if (!e.dead && Math.hypot(e.x - s.tx, e.y - s.ty) < s.aoe + ENEMY[e.t].radius) hurtEnemy(st, e, s.dmg, { fire: s.kind === 'flame' });
         });
       } else {
-        st.units.forEach((u) => { if (!u.dead && Math.hypot(u.x - s.tx, u.y - s.ty) < s.aoe) hurtFriend(st, u, s.dmg, {}); });
+        st.units.forEach((u) => { if (!u.dead && Math.hypot(u.x - s.tx, u.y - s.ty) < s.aoe) hurtFriend(st, u, s.dmg * CROWD, {}); });
         if (!L.dead && Math.hypot(L.x - s.tx, L.y - s.ty) < s.aoe) hurtLord(st, s.dmg);
         st.plots.forEach((p) => { if (p.b && !p.b.dead && Math.hypot(p.x - s.tx, p.y - s.ty) < s.aoe + 1.5) hurtBuilding(st, p, s.dmg * 2); });
         const k = mapOf(st).keep;

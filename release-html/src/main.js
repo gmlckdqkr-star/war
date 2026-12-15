@@ -10,7 +10,7 @@ const FREE_MAPS = 3;
 const DIFFS = {
   easy: { name: '쉬움', icon: '🌱', desc: '적 45% 적게 · 보스 체력 40% · 별은 1개까지' },
   normal: { name: '보통', icon: '⚔️', desc: '기본' },
-  hard: { name: '어려움', icon: '🔥', desc: '적 45% 많이 · 보스 체력 +30% · 변이 1개로 ★★★' },
+  hard: { name: '어려움', icon: '🔥', desc: '적 45% 많이 · 보스 체력 +30% · 변이 +30%면 ★★★' },
 };
 const PRICE = '₩7,900'; // launch price for this content (about 3 h); DESIGN §7: back to ₩9,900 only once the Unity build reaches 5 h+
 import { createRenderer, render, updateCamera, snapCamera, takeEvents, TILT } from './render.js';
@@ -188,18 +188,20 @@ function doNight() {
   banner(`${st.night}번째 밤`, sp ? `${sp.icon} ${sp.name}: ${sp.desc}` : (mapOf(st).boss || {})[st.night] ? '거대한 적이 온다!' : '적이 몰려옵니다', 2.6);
   autosave(true);
 }
-function doMode() { if (!st) return; doCmd({ type: 'mode' }); tip(st.order.mode === 'follow' ? '🚩 병사들이 영주를 따릅니다. 깃발 곁에서 더 세게 싸워요' : '🛡️ 깃발을 꽂았습니다. 병사들이 이 자리를 지켜요(영주가 멀면 힘이 빠져요)', 2); }
+function doMode() { if (!st) return; doCmd({ type: 'mode' }); tip(st.order.mode === 'follow' ? '🚩 병사들이 영주를 따릅니다. 깃발 곁에서 더 세게 싸워요' : '🛡️ 깃발을 꽂았습니다. 깃발 아래 병사는 방패를 맞대고 버티며 더 세게 싸워요', 2); }
 function doCharge() { const r = doCmd({ type: 'charge' }); if (r.ok) { vibe(40); tip(`📯 돌격! ${WEAPONS[st.weapon].skill ? WEAPONS[st.weapon].skill.name : ''}`, 1); } }
 // Many phones do not send 'click' for a second finger while the first holds the joystick:
 // fire on pointerup over the same button instead, and swallow the click that may follow.
 function tap(el, fn) {
   let pid = null;
-  el.addEventListener('pointerdown', (e) => { pid = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch { /* old */ } });
+  let dx0 = 0, dy0 = 0;
+  el.addEventListener('pointerdown', (e) => { pid = e.pointerId; dx0 = e.clientX; dy0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch { /* old */ } });
   el.addEventListener('pointerup', (e) => {
     if (e.pointerId !== pid) return;
     pid = null;
     const r = el.getBoundingClientRect();
     if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return;
+    if (Math.hypot(e.clientX - dx0, e.clientY - dy0) > 24) return; // a thumb drag, not a tap
     el._tapAt = performance.now(); safe(fn)(e);
   });
   el.addEventListener('pointercancel', () => { pid = null; });
@@ -321,15 +323,18 @@ function placeBuild() {
   const big = profile.set.big ? 10 : 0; // large text adds 10 px to each card
   const need = (w) => n * (w + big) + (n - 1) * 8 + ($('cards').querySelector('.sell') ? 10 : 0);
   while (cw > 64 && need(cw) > right - left) cw -= 2;
-  // still too wide (large text, small phone): use the joystick corner too unless the joystick is fixed there
-  if (need(cw) > right - left && !(profile.set.joy === 'fixed' && !profile.set.left)) { left = 16; cw = 78; while (cw > 64 && need(cw) > right - left) cw -= 2; }
-  const key = need(cw) <= right - left ? `x${Math.round((left + right) / 2)}:${cw}` : `y${Math.round(innerHeight - act.top + 10)}:${cw}`;
+  // still too wide (large text, small phone): wrap into two rows between the thumbs, never over the joystick corner
+  const avail = right - left, wrap = need(cw) > avail;
+  const key = `x${Math.round((left + right) / 2)}:${cw}:${wrap ? Math.round(avail) : 0}`;
   const keyB = key + (big ? "b" : "");
   if (el.dataset.pos === keyB) return;
   el.dataset.pos = keyB;
   el.style.setProperty('--cw', cw + 'px');
-  const v = key.slice(1).split(':')[0];
-  if (key[0] === 'x') { el.style.left = v + 'px'; el.style.bottom = ''; } else { el.style.left = '50%'; el.style.bottom = v + 'px'; }
+  const cards = $('cards');
+  cards.style.flexWrap = wrap ? 'wrap' : '';
+  cards.style.justifyContent = wrap ? 'center' : '';
+  cards.style.maxWidth = wrap ? avail + 'px' : '';
+  el.style.left = Math.round((left + right) / 2) + 'px'; el.style.bottom = '';
 }
 
 let tipT = 0;
@@ -538,7 +543,8 @@ function recordRun(won) {
   if (won && !isEndless(st)) {
     stars = 1;
     if (st.stats.keepMin >= 0.5 && st.diff !== 'easy') stars = 2; // easy caps at one star
-    if (stars === 2 && (st.muts.length >= 2 || (st.diff === 'hard' && st.muts.length >= 1))) stars = 3;
+    const mscore = st.muts.reduce((a, k) => a + (MUTATORS[k] ? MUTATORS[k].score : 0), 0);
+    if (stars === 2 && mscore >= (st.diff === 'hard' ? 0.3 : 0.55)) stars = 3; // enough real extra difficulty
   }
   const xp = Math.round((st.stats.nightsWon * (10 + mi * 4) + st.stats.kills * 0.2 + (won ? 50 * (mi + 1) : 0)) * (1 + mscore));
   const lv0 = levelOf(profile.xp);
@@ -790,6 +796,7 @@ function loadoutScreen() {
 function waveHtml() {
   if (!st.preview) return '';
   const map = mapOf(st);
+  if ((st.muts || []).includes('dark')) return '<div class="wave">🌑 그믐밤: 어떤 적이 어느 길로 올지 보이지 않습니다</div>';
   return `<div class="wave">${st.preview.map((p) => {
     const c = {}; p.list.forEach((t) => { c[t] = (c[t] || 0) + 1; });
     return `<div><b>${map.lanes[p.lane].name}</b> ${Object.entries(c).map(([t, n]) => `${ENEMY[t].icon}${ENEMY[t].name} ${n}<small> (→${ENEMY[t].vs})</small>`).join(' · ')}</div>`;
@@ -867,8 +874,8 @@ function resultScreen(r) {
     ${trialEnd ? `<div class="testpay" style="background:#3c3216;border-color:#ffd34d">체험판의 마지막 영지를 지켜냈습니다! 정식판(${PRICE})에서 영지 ${MAPS.length - FREE_MAPS}곳·끝없는 밤이 이어지고, 지금의 레벨·별은 그대로 남습니다.</div>` : ''}
     <p class="sub">${r.map.name} · ${isEndless(st) ? `끝없는 밤 ${st.night - 1}밤 버팀${profile.endless[r.map.id] === st.night - 1 ? ' · 최고 기록!' : ''}` : r.won ? `${r.map.nights}밤 모두 버팀` : `${st.night}번째 밤`}${st.daily ? ' · 오늘의 도전' : ''}</p>
     ${r.won ? `<div style="font-size:34px;color:#ffd34d;letter-spacing:4px">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
-      <p class="sub">${st.diff === 'easy' ? '🌱 쉬움에서는 별이 1개까지입니다. 보통으로 지키면 ★★ 이상을 받을 수 있어요.' : '★ 지켜냄 · ★★ 성 체력 절반 이상 유지 · ★★★ 변이 2개 이상(어려움은 1개) 켜고 ★★'}</p>` : ''}
-    <div class="stat"><span>처치</span><span>${st.stats.kills}</span><span>최대 병력</span><span>${st.stats.maxArmy || st.units.length}</span>
+      <p class="sub">${st.diff === 'easy' ? '🌱 쉬움에서는 별이 1개까지입니다. 보통으로 지키면 ★★ 이상을 받을 수 있어요.' : '★ 지켜냄 · ★★ 성 체력 절반 이상 유지 · ★★★ 변이 합계 +55% 이상(어려움은 +30%)으로 ★★'}</p>` : ''}
+    <div class="stat"><span>처치</span><span>${st.stats.kills}</span><span>최대 병력</span><span>${st.stats.maxArmy || st.units.length}</span><span>끝까지 함께한 병사</span><span>${st.units.length}</span><span>전사한 병사</span><span>${st.stats.fallen || 0}</span>
       <span>무너진 건물</span><span>${st.stats.lost}</span><span>점수</span><span>${r.score}</span>
       <span>고참 승급</span><span>${st.stats.vets || 0}</span>
       <span>경험치</span><span>+${r.xp}${r.lv1 > r.lv0 ? ` · 영주 ${r.lv1}레벨!` : ''}</span></div>
@@ -980,7 +987,7 @@ function tick(now) {
 function onPhase(from, to) {
   if (to === 'dawn') {
     const d = st.dawnInfo;
-    banner('새벽', `${d.night}번째 밤을 버텼습니다 · 🪙 +${d.inc}`, 2.4);
+    banner('새벽', `${d.night}번째 밤을 버텼습니다 · 👥 ${d.army}명이 살아 돌아왔습니다${d.fallen ? ` (${d.fallen}명 전사)` : ''} · 🪙 +${d.inc}`, 2.8);
     vibe(30);
   }
   if (to === 'day' && from === 'dawn') {

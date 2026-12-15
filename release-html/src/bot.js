@@ -145,6 +145,16 @@ export function botNight(st, policy) {
   if (!best) return;
   const dx = best.x - L.x, dy = best.y - L.y, d = Math.hypot(dx, dy);
   if (d > 3) { st.input.x = dx / d; st.input.y = dy / d; }
+  // a player steers round a snag: if the lord has not moved for a second, slide sideways for a moment
+  const bs = st._bot || (st._bot = { x: L.x, y: L.y, t: st.t, side: 0 });
+  if (st.t - bs.t > 1) {
+    if (d > 3 && Math.hypot(L.x - bs.x, L.y - bs.y) < 1) {
+      // wedged against water or rocks: back off to one side for a moment (alternate sides), as a player would
+      bs.side = st.t + 1.5; bs.flip = -(bs.flip || 1);
+    }
+    bs.x = L.x; bs.y = L.y; bs.t = st.t;
+  }
+  if (bs.side > st.t) { const ix = st.input.x, iy = st.input.y, f = bs.flip; st.input.x = -ix * 0.5 - f * iy * 0.87; st.input.y = -iy * 0.5 + f * ix * 0.87; }
   if (d < 9 && st.order.chargeCd <= 0 && policy !== 'goodguard') command(st, { type: 'charge' });
   if (L.hp < L.maxHp * 0.3) { st.input.x = (k.x - L.x) / 10; st.input.y = (k.y - L.y) / 10; }
 }

@@ -19,9 +19,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));display:flex;align-items:flex-start;gap:8px;pointer-events:none}
 .pill{background:rgba(20,22,30,.72);border-radius:14px;padding:6px 12px;font-weight:700;font-size:17px;display:flex;align-items:center;gap:6px;min-height:40px;white-space:nowrap}
 .pill small{font-weight:600;opacity:.8;font-size:13px}
-#keepbar{width:110px;height:10px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden}
+#keepbar{width:clamp(40px,11vw,110px);height:10px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden}
 #keepbar i{display:block;height:100%;background:#58c35a;width:100%;transition:width .2s}
-#hudR{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
+#hudR{position:absolute;top:0;right:0;display:flex;gap:8px;pointer-events:auto}
+#hud{padding-right:120px}
+#hud{flex-wrap:wrap;row-gap:4px}
+@media (max-width:720px){.pill{padding:6px 8px;font-size:15px}#hud{gap:5px}html.bigtext .pill{font-size:16px}}
 .ibtn{width:52px;height:52px;border-radius:16px;background:rgba(20,22,30,.72);font-size:24px;display:flex;align-items:center;justify-content:center}
 .ibtn:active{transform:scale(.94)}
 .ibtn.on{background:#c9962b}
