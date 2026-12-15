@@ -1,0 +1,15 @@
+# balance 2026-12-15T04:16:24.767Z seeds=3 muts=-
+meadow  casual win 3/3  reached [W W W]  keepMin 93%  army 59  idleNear 0.07%  lordDeaths 0.7  night 78s(max 131)  (18.7s)
+meadow  good   win 3/3  reached [W W W]  keepMin 92%  army 75  idleNear 0.04%  lordDeaths 0.0  night 79s(max 117)  (28.7s)
+# balance 2026-12-15T04:16:24.771Z seeds=3 muts=-
+river   casual win 3/3  reached [W W W]  keepMin 95%  army 73  idleNear 0.07%  lordDeaths 1.3  night 94s(max 130)  (50.4s)
+river   good   win 3/3  reached [W W W]  keepMin 66%  army 150  idleNear 0.01%  lordDeaths 0.0  night 97s(max 139)  (80.5s)
+# balance 2026-12-15T04:16:24.785Z seeds=3 muts=-
+forest  casual win 3/3  reached [W W W]  keepMin 98%  army 121  idleNear 0.08%  lordDeaths 1.0  night 90s(max 165)  (79.6s)
+forest  good   win 3/3  reached [W W W]  keepMin 67%  army 154  idleNear 0.01%  lordDeaths 0.0  night 85s(max 117)  (95.1s)
+# balance 2026-12-15T04:20:05.958Z seeds=3 muts=-
+pass    casual win 3/3  reached [W W W]  keepMin 56%  army 120  idleNear 0.02%  lordDeaths 8.3  night 110s(max 141)  (69.4s)
+pass    good   win 3/3  reached [W W W]  keepMin 29%  army 117  idleNear 0.00%  lordDeaths 0.7  night 104s(max 137)  (97.3s)
+# balance 2026-12-15T04:20:05.957Z seeds=3 muts=-
+ash     casual win 0/3  reached [8 8 8]  keepMin 0%  army 48  idleNear 0.04%  lordDeaths 7.7  night 96s(max 141)  (31.9s)
+ash     good   win 3/3  reached [W W W]  keepMin 37%  army 196  idleNear 0.02%  lordDeaths 1.0  night 113s(max 188)  (176.8s)

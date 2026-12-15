@@ -1,0 +1,53 @@
+# Balance v5 (round 5 final: fixed boss hp + archer weaknesses) — 3 seeds per land
+## normal: good, casual
+meadow  good   win 3/3  reached [W W W]  keepMin 95%  army 144/max 144  engaged 68%  spread90 17.5m  idleNear 0.02%  lordDeaths 0.0  night 45s(max 76)  (46.7s)
+meadow  casual win 3/3  reached [W W W]  keepMin 75%  army 134/max 138  engaged 51%  spread90 13.7m  idleNear 0.01%  lordDeaths 0.0  night 49s(max 74)  (35.6s)
+river   good   win 3/3  reached [W W W]  keepMin 68%  army 239/max 242  engaged 75%  spread90 17.4m  idleNear 0.02%  lordDeaths 0.0  night 80s(max 126)  (135.4s)
+river   casual win 2/3  reached [W W 5]  keepMin 21%  army 174/max 210  engaged 55%  spread90 18.3m  idleNear 0.03%  lordDeaths 0.7  night 74s(max 117)  (69.5s)
+forest  good   win 3/3  reached [W W W]  keepMin 85%  army 239/max 242  engaged 57%  spread90 17.6m  idleNear 0.00%  lordDeaths 0.0  night 58s(max 86)  (106.6s)
+forest  casual win 3/3  reached [W W W]  keepMin 74%  army 301/max 310  engaged 44%  spread90 19.8m  idleNear 0.07%  lordDeaths 0.3  night 60s(max 92)  (87.8s)
+hills   good   win 3/3  reached [W W W]  keepMin 86%  army 308/max 323  engaged 60%  spread90 22.2m  idleNear 0.00%  lordDeaths 0.0  night 72s(max 111)  (127.0s)
+hills   casual win 3/3  reached [W W W]  keepMin 39%  army 391/max 412  engaged 52%  spread90 20.4m  idleNear 0.02%  lordDeaths 0.0  night 75s(max 124)  (114.7s)
+pass    good   win 3/3  reached [W W W]  keepMin 80%  army 315/max 403  engaged 66%  spread90 21.9m  idleNear 0.00%  lordDeaths 0.0  night 69s(max 97)  (185.8s)
+pass    casual win 3/3  reached [W W W]  keepMin 82%  army 129/max 382  engaged 58%  spread90 20.0m  idleNear 0.06%  lordDeaths 0.0  night 76s(max 130)  (94.2s)
+marsh   good   win 3/3  reached [W W W]  keepMin 69%  army 384/max 390  engaged 64%  spread90 19.7m  idleNear 0.01%  lordDeaths 0.0  night 66s(max 114)  (171.5s)
+marsh   casual win 1/3  reached [9 W 9]  keepMin 3%  army 136/max 359  engaged 62%  spread90 19.4m  idleNear 0.06%  lordDeaths 0.3  night 82s(max 220)  (100.2s)
+frost   good   win 3/3  reached [W W W]  keepMin 68%  army 318/max 500  engaged 61%  spread90 26.0m  idleNear 0.00%  lordDeaths 0.0  night 97s(max 152)  (336.9s)
+frost   casual win 2/3  reached [W 4 W]  keepMin 32%  army 156/max 357  engaged 43%  spread90 22.9m  idleNear 0.19%  lordDeaths 0.0  night 103s(max 210)  (108.0s)
+ash     good   win 3/3  reached [W W W]  keepMin 57%  army 106/max 392  engaged 64%  spread90 20.0m  idleNear 0.00%  lordDeaths 0.0  night 79s(max 147)  (213.4s)
+ash     casual win 0/3  reached [8 8 8]  keepMin 0%  army 7/max 293  engaged 58%  spread90 18.5m  idleNear 0.06%  lordDeaths 0.7  night 72s(max 108)  (50.5s)
+
+## easy: casual
+meadow  casual win 3/3  reached [W W W]  keepMin 88%  army 115/max 115  engaged 47%  spread90 13.5m  idleNear 0.00%  lordDeaths 0.0  night 44s(max 68)  (34.3s)
+river   casual win 3/3  reached [W W W]  keepMin 90%  army 230/max 249  engaged 47%  spread90 18.4m  idleNear 0.06%  lordDeaths 0.0  night 70s(max 109)  (95.8s)
+forest  casual win 3/3  reached [W W W]  keepMin 86%  army 284/max 291  engaged 36%  spread90 18.7m  idleNear 0.06%  lordDeaths 0.0  night 55s(max 91)  (90.1s)
+hills   casual win 3/3  reached [W W W]  keepMin 59%  army 316/max 331  engaged 45%  spread90 20.2m  idleNear 0.08%  lordDeaths 0.0  night 67s(max 99)  (110.1s)
+pass    casual win 3/3  reached [W W W]  keepMin 87%  army 262/max 344  engaged 53%  spread90 19.7m  idleNear 0.06%  lordDeaths 0.0  night 69s(max 107)  (128.6s)
+marsh   casual win 3/3  reached [W W W]  keepMin 70%  army 337/max 360  engaged 53%  spread90 18.9m  idleNear 0.05%  lordDeaths 0.0  night 74s(max 184)  (137.2s)
+frost   casual win 3/3  reached [W W W]  keepMin 77%  army 409/max 496  engaged 38%  spread90 22.5m  idleNear 0.08%  lordDeaths 0.0  night 91s(max 142)  (183.2s)
+ash     casual win 2/3  reached [8 W W]  keepMin 49%  army 180/max 414  engaged 53%  spread90 21.3m  idleNear 0.09%  lordDeaths 1.3  night 77s(max 146)  (155.4s)
+
+## hard: good
+meadow  good   win 3/3  reached [W W W]  keepMin 72%  army 130/max 130  engaged 73%  spread90 26.9m  idleNear 0.02%  lordDeaths 0.0  night 57s(max 94)  (52.8s)
+river   good   win 2/3  reached [5 W W]  keepMin 35%  army 190/max 215  engaged 79%  spread90 21.9m  idleNear 0.02%  lordDeaths 0.0  night 84s(max 136)  (124.9s)
+forest  good   win 3/3  reached [W W W]  keepMin 85%  army 290/max 294  engaged 60%  spread90 18.9m  idleNear 0.02%  lordDeaths 0.3  night 61s(max 89)  (114.3s)
+hills   good   win 3/3  reached [W W W]  keepMin 68%  army 343/max 362  engaged 64%  spread90 23.8m  idleNear 0.00%  lordDeaths 0.0  night 75s(max 110)  (150.5s)
+pass    good   win 2/3  reached [W 4 W]  keepMin 28%  army 178/max 305  engaged 70%  spread90 23.1m  idleNear 0.00%  lordDeaths 0.7  night 73s(max 110)  (137.3s)
+marsh   good   win 3/3  reached [W W W]  keepMin 43%  army 331/max 343  engaged 67%  spread90 20.6m  idleNear 0.02%  lordDeaths 0.0  night 69s(max 172)  (144.8s)
+frost   good   win 3/3  reached [W W W]  keepMin 43%  army 232/max 500  engaged 64%  spread90 28.1m  idleNear 0.00%  lordDeaths 0.0  night 106s(max 171)  (316.9s)
+ash     good   win 1/3  reached [12 6 W]  keepMin 4%  army 59/max 348  engaged 69%  spread90 20.8m  idleNear 0.00%  lordDeaths 0.7  night 81s(max 137)  (160.0s)
+
+## normal 'none' (no building; from pre-archer-change run, archer change cannot affect it)
+meadow  none   win 0/3  reached [2 2 2]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 46s(max 46)  (0.7s)
+river   none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.5s)
+forest  none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.4s)
+hills   none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.4s)
+pass    none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.2s)
+marsh   none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.2s)
+frost   none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.2s)
+ash     none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.3s)
+
+## mono vs mixed, exp.mjs lead, hard, maps river(1)/pass(4)/frost(6), before archer-target change
+1 good LOSE@5 WIN WIN | mono fire WIN WIN WIN
+4 good WIN LOSE@4 WIN | mono fire WIN WIN WIN
+6 good WIN WIN LOSE@12 | mono fire WIN LOSE@5 WIN
