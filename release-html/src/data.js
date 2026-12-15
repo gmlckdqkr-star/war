@@ -81,7 +81,7 @@ export const ENEMY = {
   troll:   { name: '트롤', vs: '창병·노포', icon: '🧌', hp: 480, dmg: 40, cd: 1.8, range: 2.0, speed: 2.7, radius: 1.1,  cost: 12,  gold: 6, large: true, splash: 2.2, arrowResist: 0.65 },
   chief:   { name: '트롤 족장', vs: '창병·노포', icon: '👑', hp: 14000, dmg: 90, cd: 1.6, range: 2.6, speed: 2.5, radius: 1.6, cost: 60, gold: 40, large: true, boss: true, splash: 3.2, arrowResist: 0.65 },
   lich:    { name: '해골 왕', vs: '기병·궁수', icon: '☠️', hp: 22000, dmg: 22, cd: 1.6, range: 9, speed: 2.6, radius: 1.3, cost: 60, gold: 40, large: true, boss: true, ranged: true, summon: 6 },
-  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 45000, dmg: 60, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
+  dragon:  { name: '드래곤', vs: '궁수·망루', icon: '🐉', hp: 40000, dmg: 60, cd: 2.2, range: 9, speed: 3.6, radius: 2.0, cost: 90, gold: 60, large: true, boss: true, fly: true, breath: true },
 };
 
 // Perks: picked before a map. Unlocked by player level.
@@ -114,7 +114,7 @@ export const MUTATORS = {
   poor:    { name: '가난', icon: '🪙', desc: '새벽 수입 -40%', score: 0.25, unlock: 6 },
   frail:   { name: '나약한 영주', icon: '🩸', desc: '영주 체력 절반, 깃발 범위 -40%, 부활 20초', score: 0.25, unlock: 7 },
   ruin:    { name: '폐허', icon: '🏚️', desc: '무너진 건물이 다시 서지 않음', score: 0.4, unlock: 9 },
-  bossy:   { name: '강철 우두머리', icon: '👑', desc: '보스·트롤 체력 +60%, 3밤마다 트롤 한 마리 더', score: 0.3, unlock: 12 },
+  bossy:   { name: '강철 우두머리', icon: '👑', desc: '보스·트롤 체력 2배, 2밤마다 트롤 한 마리 더', score: 0.3, unlock: 12 },
   greedy:  { name: '굶주린 군대', icon: '🍖', desc: '새벽에 병사 절반만 보충', score: 0.35, unlock: 14 },
   dark:    { name: '그믐밤', icon: '🌑', desc: '적 예고가 보이지 않고 적 +15%', score: 0.25, unlock: 15 },
 };
@@ -256,7 +256,7 @@ export const MAPS = [
     boss: { 11: ['lich'] }, special: [[3, 'air'], [6, 'elite'], [9, 'rush']],
   },
   {
-    id: 'frost', layout: { rings: [12, 20, 28], roadFrom: 2, roadW: 11, gateD: 26 }, hard: 2.1, name: '서리 요새', sub: '얼어붙은 길로 온 대군', nights: 12, w: 120, h: 86, keep: { x: 60, y: 46 },
+    id: 'frost', layout: { rings: [12, 20, 28], roadFrom: 2, roadW: 11, gateD: 26 }, hard: 1.7, name: '서리 요새', sub: '얼어붙은 길로 온 대군', nights: 12, w: 120, h: 86, keep: { x: 60, y: 46 },
     ground: '#8f9a8c', ground2: '#879285', startGold: 26,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [
@@ -275,7 +275,7 @@ export const MAPS = [
     boss: { 12: ['chief'] }, special: [[4, 'rush'], [7, 'siege'], [9, 'air']],
   },
   {
-    id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.45, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },
+    id: 'ash', layout: { rings: [10.5, 16.5, 22.5, 28.5], roadFrom: 3, gateD: 24 }, hard: 2.3, name: '잿빛 성채', sub: '용이 깨어났다', nights: 12, w: 120, h: 88, keep: { x: 60, y: 46 },
     ground: '#7a7458', ground2: '#726c52', startGold: 26,
     kinds: ['farm', 'barracks', 'range', 'stable', 'tower'],
     obstacles: [

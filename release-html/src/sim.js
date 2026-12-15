@@ -28,7 +28,8 @@ const mut = (st, m) => st.muts.includes(m);
 export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, 'frail') ? 0.6 : 1);
 
 // ---------- creation ----------
-const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.8, GUARD_DMG = 1.35;
+const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.3, GUARD_DMG = 1.35;
+const HOLD_R = 9; // m: squads this close to the lord when he plants the banner stay with it
 const CROWD = 0.67; // squads are 1.5x bigger with 2/3 the hp each: area hits on soldiers scale down to match
 export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
@@ -136,8 +137,8 @@ export function planNight(st, n) {
   const special = specialOf(st, n);
   const nb = isEndless(st) && n > map.nights ? map.nights + (n - map.nights) * 1.25 : n;
   let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 2 ? 1.6 : 1) * (mut(st, 'dark') ? 1.15 : 1)
-    * DIFF[st.diff || 'normal'] * (1 + 0.04 * (n - 1)) // later nights of a land grow faster than the army
-    * (n <= 3 && !isEndless(st) ? [0.6, 0.75, 0.9][n - 1] : 1); // the first nights of every land let a new army form
+    * DIFF[st.diff || 'normal'] * (1 + 0.05 * (n - 1)) // later nights of a land grow faster than the army
+    * (n <= 4 && !isEndless(st) ? [0.55, 0.68, 0.8, 0.92][n - 1] : 1); // the first nights of every land let a new army form
   // endless: past a cap the horde stops growing in number and grows in toughness instead
   const cap = 330;
   if (budget > cap) { plan0.hpMul = budget / cap; budget = cap; }
@@ -167,9 +168,9 @@ export function planNight(st, n) {
   let boss = map.boss[n];
   if (isEndless(st) && n > map.nights && (n - map.nights) % 4 === 0) boss = n % 8 === 0 ? ['dragon'] : ['chief'];
   if (boss) boss.forEach((t, i) => plan[i % plan.length].list.push(t));
-  if (mut(st, 'bossy') && n >= 3 && n % 3 === 0) plan[n % plan.length].list.push('troll');
+  if (mut(st, 'bossy') && n >= 2 && n % 2 === 0) plan[n % plan.length].list.push('troll');
   // a boss comes with an escort: 15 % more of the night's ordinary foes
-  if (boss) plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.15); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
+  if (boss) plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.2); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
   const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, wraith: 2, troll: 3, chief: 4, lich: 4, dragon: 4 };
   plan.forEach((p) => p.list.sort((a, b) => order[a] - order[b]));
   plan.special = special;
@@ -266,14 +267,24 @@ export function command(st, c) {
     if (st.order.mode === 'guard') {
       // the lord plants the banner where he stands; the army holds there
       const L = st.lord;
+      st.order.held = null; // null: every squad holds the banner
       if (L.dead) st.order.flag = defaultFlag(st);
       else {
         const k = map.keep; let fx = L.x - k.x, fy = L.y - k.y; const n = Math.hypot(fx, fy);
-        // planted right at the keep: the army takes its usual post in front of the gate instead
+        // planted right at the keep: the whole army takes its usual post in front of the gate
         if (n < KEEP.radius + 4) st.order.flag = defaultFlag(st);
-        else { fx /= n; fy /= n; st.order.flag = { x: L.x, y: L.y, fx, fy }; }
+        else {
+          fx /= n; fy /= n; st.order.flag = { x: L.x, y: L.y, fx, fy };
+          // out in the field: the squads standing round the lord stay on the banner, the rest ride on with him
+          const sum = {};
+          for (const u of st.units) { const q = sum[u.plot] || (sum[u.plot] = [0, 0, 0]); q[0] += u.x; q[1] += u.y; q[2]++; }
+          const held = {}; let any = false, best = null, bd = Infinity;
+          for (const id in sum) { const q = sum[id], d = Math.hypot(q[0] / q[2] - L.x, q[1] / q[2] - L.y); if (d < HOLD_R) { held[id] = 1; any = true; } if (d < bd) { bd = d; best = id; } }
+          if (!any && best !== null) held[best] = 1;
+          if (Object.keys(held).length < Object.keys(sum).length) st.order.held = held;
+        }
       }
-    }
+    } else st.order.held = null;
     st.events.push({ e: 'mode', mode: st.order.mode });
     return { ok: true };
   }
@@ -518,7 +529,7 @@ function hurtLord(st, dmg) {
     const base = mut(st, 'frail') ? 20 : LORD.respawn;
     L.dead = true; L.hp = 0;
     // the army holds where its lord fell until he rides back, instead of walking off to an old banner
-    if (st.order.mode === 'follow') { const n = Math.hypot(L.fx || 0, L.fy || 0) || 1; st.order.flag = { x: L.x, y: L.y, fx: (L.fx || 0) / n, fy: (L.fy || 1) / n }; }
+    { const n = Math.hypot(L.fx || 0, L.fy || 0) || 1; const at = { x: L.x, y: L.y, fx: (L.fx || 0) / n, fy: (L.fy || 1) / n }; if (st.order.mode === 'follow') st.order.flag = at; else st.order.fall = at; }
     L.respawnT = has(st, 'rally') ? 3 : Math.min(30, base + 5 * (st.stats.lordDeaths - 1));
     L.respawnMax = L.respawnT;
     st.events.push({ e: 'lordDown', x: L.x, y: L.y, t: L.respawnT });
@@ -698,7 +709,7 @@ function spawn(st, q) {
   const [sx, sy] = lane.pts[0];
   let hpMul = mut(st, 'tough') ? 1.8 : 1;
   if (st.special === 'elite') hpMul *= 1.6;
-  if (mut(st, 'bossy') && def.large) hpMul *= 1.6;
+  if (mut(st, 'bossy') && def.large) hpMul *= 2;
   if (def.boss) hpMul *= { easy: 0.4, normal: 1, hard: 1.3 }[st.diff || 'normal'];
   if (isEndless(st) && st.night > map.nights) hpMul *= 1 + (st.night - map.nights) * 0.04;
   if (!def.boss) hpMul *= st.hordeHp || 1; // bosses have their own fixed strength (DESIGN §9)
@@ -784,58 +795,63 @@ function stepLord(st, h, dt) {
 // ---------- soldiers ----------
 // Guard: a block in front of each building. Follow: a wide battle line with the lord at its front centre.
 function squadLayout(st) {
-  const L = st.lord, map = mapOf(st);
+  const L = st.lord;
   const follow = st.order.mode === 'follow' && !L.dead;
+  const held = st.order.mode === 'guard' ? st.order.held : null;
   const out = {};
   if (!st.order.flag) st.order.flag = defaultFlag(st);
   const F = st.order.flag;
-  const ax = follow ? L.x : F.x, ay = follow ? L.y : F.y;
   if (!st._ff) st._ff = { x: 0, y: 1 };
   if (L.speed > 1) {
     st._ff.x += (L.fx - st._ff.x) * 0.05; st._ff.y += (L.fy - st._ff.y) * 0.05;
     const n = Math.hypot(st._ff.x, st._ff.y) || 1; st._ff.x /= n; st._ff.y /= n;
   }
-  const fx = follow ? st._ff.x : F.fx, fy = follow ? st._ff.y : F.fy, rx = -fy, ry = fx;
-  const groups = { inf: [], arch: [], cav: [] };
   const counts = {};
   for (const u of st.units) counts[u.plot] = (counts[u.plot] || 0) + 1;
+  const withLord = { inf: [], arch: [], cav: [] }, onFlag = { inf: [], arch: [], cav: [] };
   st.plots.forEach((p) => {
     if (!p.b || !BUILD[p.b.kind].unit) return;
     const n = counts[p.id] || 0;
     if (!n) return;
     const sp = BUILD[p.b.kind].unit === 'cav' ? 1.4 : 1.05;
-    groups[BUILD[p.b.kind].unit].push({ p, n, sp });
+    const rides = follow || (held && !held[p.id]);
+    (rides ? withLord : onFlag)[BUILD[p.b.kind].unit].push({ p, n, sp });
   });
-  {
-    let back = follow ? 1.2 : -2.5; // holding: the front rank stands on the banner
-    const infN = groups.inf.reduce((a, q) => a + q.n, 0);
-    const line = (list) => {
-      if (!list.length) return;
-      const total = list.reduce((a, g) => a + g.n, 0);
-      const cols = Math.max(6, Math.ceil(Math.sqrt(total * 2.2)));
-      const rows = Math.ceil(total / cols);
-      const sp = list[0].sp;
-      let c0 = 0;
-      list.forEach((g) => {
-        const w = g.n / total * cols;
-        const centre = c0 + w / 2 - cols / 2;
-        c0 += w;
-        const gcols = Math.max(2, Math.round(w));
-        const depth = back + Math.ceil(g.n / gcols) * sp / 2;
-        out[g.p.id] = { cx: ax + rx * centre * sp - fx * depth, cy: ay + ry * centre * sp - fy * depth, fx, fy, n: g.n, sp, cols: gcols };
-      });
-      back += rows * sp + 0.8;
-    };
-    line(groups.inf);
-    line(groups.arch);
-    groups.cav.forEach((g, i) => {
-      const s = i % 2 === 0 ? 1 : -1, k = Math.floor(i / 2);
-      const cols = Math.max(2, Math.ceil(Math.sqrt(g.n)));
-      const lat = 3 + cols * g.sp * 0.5 + k * (cols * g.sp + 1.2) + Math.sqrt(infN) * 1.05;
-      out[g.p.id] = { cx: ax + rx * lat * s - fx * 1.5, cy: ay + ry * lat * s - fy * 1.5, fx, fy, n: g.n, sp: g.sp, cols };
-    });
-  }
+  // riders form on the lord (or hold where he fell); holders form on the banner
+  const fall = !L.dead ? null : (st.order.mode === 'follow' ? F : (st.order.fall || F));
+  if (fall) lineUp(withLord, fall.x, fall.y, fall.fx, fall.fy, -2.5, out);
+  else lineUp(withLord, L.x, L.y, st._ff.x, st._ff.y, 1.2, out);
+  lineUp(onFlag, F.x, F.y, F.fx, F.fy, -2.5, out); // holding: the front rank stands on the banner
   return out;
+}
+function lineUp(groups, ax, ay, fx, fy, back, out) {
+  const rx = -fy, ry = fx;
+  const infN = groups.inf.reduce((a, q) => a + q.n, 0);
+  const line = (list) => {
+    if (!list.length) return;
+    const total = list.reduce((a, g) => a + g.n, 0);
+    const cols = Math.max(6, Math.ceil(Math.sqrt(total * 2.2)));
+    const rows = Math.ceil(total / cols);
+    const sp = list[0].sp;
+    let c0 = 0;
+    list.forEach((g) => {
+      const w = g.n / total * cols;
+      const centre = c0 + w / 2 - cols / 2;
+      c0 += w;
+      const gcols = Math.max(2, Math.round(w));
+      const depth = back + Math.ceil(g.n / gcols) * sp / 2;
+      out[g.p.id] = { cx: ax + rx * centre * sp - fx * depth, cy: ay + ry * centre * sp - fy * depth, fx, fy, n: g.n, sp, cols: gcols };
+    });
+    back += rows * sp + 0.8;
+  };
+  line(groups.inf);
+  line(groups.arch);
+  groups.cav.forEach((g, i) => {
+    const s = i % 2 === 0 ? 1 : -1, k = Math.floor(i / 2);
+    const cols = Math.max(2, Math.ceil(Math.sqrt(g.n)));
+    const lat = 3 + cols * g.sp * 0.5 + k * (cols * g.sp + 1.2) + Math.sqrt(infN) * 1.05;
+    out[g.p.id] = { cx: ax + rx * lat * s - fx * 1.5, cy: ay + ry * lat * s - fy * 1.5, fx, fy, n: g.n, sp: g.sp, cols };
+  });
 }
 
 function slotPos(lay, u) {
@@ -853,8 +869,9 @@ function stepSoldiers(st, h, dt) {
   const night = st.phase === 'night';
   { const F = st.order.flag; st.order.flagHill = (mapOf(st).hills || []).some(([hx, hy, hr]) => Math.hypot(hx - F.x, hy - F.y) < hr); }
   const L = st.lord;
-  const follow = st.order.mode === 'follow' && !L.dead;
-  const charging = night && st.order.chargeT > 0 && follow;
+  const follow0 = st.order.mode === 'follow' && !L.dead;
+  const held = st.order.mode === 'guard' && !L.dead ? st.order.held : null;
+  const charging0 = night && st.order.chargeT > 0 && !L.dead;
   const ar = auraR(st), ar2 = ar * ar;
   const idx = {};
   const pmap = {};
@@ -876,6 +893,8 @@ function stepSoldiers(st, h, dt) {
     const p = pmap[u.plot];
     const b = p && p.b;
     u.shield = !!(b && b.branch === 'shield');
+    const follow = follow0 || !!(held && !held[u.plot]); // this squad rides with the lord
+    const charging = charging0 && follow;
     u.guard = !follow && d2(u.x, u.y, st.order.flag.x, st.order.flag.y) < 196; // standing under the planted banner
     // under the banner: following the lord, or holding the planted banner with the lord standing there
     u.aura = !L.dead && d2(u.x, u.y, L.x, L.y) < ar2 && (follow || d2(L.x, L.y, st.order.flag.x, st.order.flag.y) < ar2);
@@ -1048,7 +1067,7 @@ function stepEnemies(st, h, dt) {
           if (atKeep) hurtKeep(st, def.dmg, e.x, e.y);
           else if (e.tk === 'b') hurtBuilding(st, t, def.dmg * (def.fly ? 2 : 1));
           else if (e.tk === 'l') hurtLord(st, def.dmg);
-          else hurtFriend(st, t, def.dmg, {});
+          else hurtFriend(st, t, def.dmg * (def.large ? CROWD : 1), {}); // a troll's blow: scaled like its splash
           if (def.splash) {
             query(h, h.fr, tx, ty, def.splash, (u) => {
               if (u === t || u.dead) return;
@@ -1236,6 +1255,8 @@ export function load(json) {
     && own(WEAPONS, st.weapon) && Array.isArray(st.perks) && st.perks.every((k) => own(PERKS, k)) && Array.isArray(st.muts) && st.muts.every((k) => own(MUTATORS, k))
     && [1, 2, 3].includes(st.keep.lv) && fin(st.keep.hp, st.keep.maxHp) && Array.isArray(st.keep.cds)
     && fin(st.lord.x, st.lord.y, st.lord.hp, st.lord.maxHp) && ['follow', 'guard'].includes(st.order.mode)
+    && (st.order.held == null || (typeof st.order.held === 'object' && !Array.isArray(st.order.held) && Object.values(st.order.held).every((v) => v === 1)))
+    && (!st.order.fall || fin(st.order.fall.x, st.order.fall.y, st.order.fall.fx, st.order.fall.fy))
     && (!st.order.flag || fin(st.order.flag.x, st.order.flag.y, st.order.flag.fx, st.order.flag.fy))
     && st.plots.every((p) => p && Number.isInteger(p.id) && fin(p.x, p.y) && Number.isInteger(p.ring)
       && (p.b === null || (p.b && own(BUILD, p.b.kind) && [1, 2, 3].includes(p.b.lv) && fin(p.b.hp, p.b.maxHp)

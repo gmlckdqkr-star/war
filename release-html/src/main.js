@@ -188,7 +188,7 @@ function doNight() {
   banner(`${st.night}번째 밤`, sp ? `${sp.icon} ${sp.name}: ${sp.desc}` : (mapOf(st).boss || {})[st.night] ? '거대한 적이 온다!' : '적이 몰려옵니다', 2.6);
   autosave(true);
 }
-function doMode() { if (!st) return; doCmd({ type: 'mode' }); tip(st.order.mode === 'follow' ? '🚩 병사들이 영주를 따릅니다. 깃발 곁에서 더 세게 싸워요' : '🛡️ 깃발을 꽂았습니다. 깃발 아래 병사는 방패를 맞대고 버티며 더 세게 싸워요', 2); }
+function doMode() { if (!st) return; doCmd({ type: 'mode' }); tip(st.order.mode === 'follow' ? '🚩 모든 분대가 다시 영주를 따릅니다' : st.order.held ? `🛡️ 곁에 있던 ${Object.keys(st.order.held).length}개 분대가 깃발을 지키고, 나머지는 영주를 따릅니다` : '🛡️ 군대 전체가 깃발 아래에서 버팁니다(방패를 맞대고 더 세게)', 2.4); }
 function doCharge() { const r = doCmd({ type: 'charge' }); if (r.ok) { vibe(40); tip(`📯 돌격! ${WEAPONS[st.weapon].skill ? WEAPONS[st.weapon].skill.name : ''}`, 1); } }
 // Many phones do not send 'click' for a second finger while the first holds the joystick:
 // fire on pointerup over the same button instead, and swallow the click that may follow.
@@ -331,15 +331,24 @@ function placeBuild() {
   el.dataset.pos = keyB;
   el.style.setProperty('--cw', cw + 'px');
   const cards = $('cards');
-  cards.style.flexWrap = wrap ? 'wrap' : '';
-  cards.style.justifyContent = wrap ? 'center' : '';
+  // too many cards for the gap between the thumbs: one row that scrolls sideways (the cut card shows there is more)
+  cards.style.overflowX = wrap ? 'auto' : '';
   cards.style.maxWidth = wrap ? avail + 'px' : '';
+  cards.classList.toggle('scroll', wrap);
   el.style.left = Math.round((left + right) / 2) + 'px'; el.style.bottom = '';
 }
 
 let tipT = 0;
+// One tip line: a lesson (5 s or more) is never overwritten; anything said meanwhile waits its turn.
+let tipLesson = false; const tipQ = [];
 function tip(text, secs) {
-  const el = $('tip'); el.textContent = text; el.classList.remove('hidden'); el.style.opacity = 1; tipT = secs;
+  const el = $('tip');
+  if (tipT > 0 && tipLesson && el.textContent !== text) {
+    if (!tipQ.some((q) => q[0] === text)) { tipQ.push([text, secs]); if (tipQ.length > 4) tipQ.splice(tipQ.findIndex((q) => q[1] < 5), 1); }
+    return;
+  }
+  tipLesson = secs >= 5;
+  el.textContent = text; el.classList.remove('hidden'); el.style.opacity = 1; tipT = secs;
   placeTip();
 }
 // the tip sits under the guide box when the guide is showing, else at the top centre
@@ -445,7 +454,7 @@ function foeHint() {
     profile.hints.charge = 1; saveProfile(); tip('📯 밤에 돌격을 누르면 따르는 병사가 함께 덮치고 영주 무기 기술이 터집니다', 6); return;
   }
   if (st.night >= 3 && !profile.hints.guard && st.units.length >= 20) {
-    profile.hints.guard = 1; saveProfile(); tip('🛡️ 여기 지켜라: 영주가 선 자리에 깃발을 꽂아 군대가 방패를 맞대고 버팁니다. 영주가 곁에 있으면 깃발 힘도 받아요', 7); return;
+    profile.hints.guard = 1; saveProfile(); tip('🛡️ 여기 지켜라: 영주가 선 자리에 깃발을 꽂으면 곁에 있던 분대가 남아 그 길을 지킵니다. 나머지 분대는 계속 영주를 따릅니다', 7); return;
   }
   if (st.keep.lv === 1 && st.gold >= costOf(st, KEEP.cost[1]) && !profile.hints.keep && st.night >= 3) {
     profile.hints.keep = 1; saveProfile(); tip('🏰 성 앞에 서면 성을 키울 수 있어요. 새 터가 열립니다', 6);
@@ -800,7 +809,7 @@ function waveHtml() {
   return `<div class="wave">${st.preview.map((p) => {
     const c = {}; p.list.forEach((t) => { c[t] = (c[t] || 0) + 1; });
     return `<div><b>${map.lanes[p.lane].name}</b> ${Object.entries(c).map(([t, n]) => `${ENEMY[t].icon}${ENEMY[t].name} ${n}<small> (→${ENEMY[t].vs})</small>`).join(' · ')}</div>`;
-  }).join('')}</div>`;
+  }).join('')}${st.preview.hpMul > 1.05 ? `<div>💪 오늘 밤 적은 단단합니다: 체력 ×${st.preview.hpMul.toFixed(1)}</div>` : ''}</div>`;
 }
 
 function pauseScreen() {
@@ -903,7 +912,7 @@ function resultScreen(r) {
 function defeatTip() {
   const kinds = {}; st.plots.forEach((p) => { if (p.b) kinds[p.b.kind] = (kinds[p.b.kind] || 0) + 1; });
   if (!kinds.farm) return '💡 농가가 없으면 금화가 모자랍니다. 첫 낮에 농가를 하나 지어 보세요.';
-  if (st.order.mode === 'guard') return '💡 깃발을 꽂고 기다리면 적이 다른 길로 들어오고 증원까지 옵니다. 🚩 따르라로 군대를 이끌고 나가 보세요.';
+  if (st.order.mode === 'guard') return '💡 깃발 아래에 남은 분대만으로는 다른 길을 막지 못합니다. 영주와 함께 나가는 분대를 남겨 두거나 🚩 따르라로 다시 모아 보세요.';
   if (st.units.length + st.stats.lost < 20 && st.night >= 3) return '💡 병사가 적습니다. 막사·사격장을 더 짓고 올려 보세요.';
   if (st.keep.lv === 1 && st.night >= 4) return '💡 성 앞에 서서 성을 키우면 새 터가 열리고 수입이 늘어요.';
   if (st.stats.lordDeaths >= 3) return '💡 영주가 자주 쓰러졌습니다. 🚩 따르라로 병사를 곁에 두고 싸워 보세요.';
@@ -981,7 +990,7 @@ function tick(now) {
   } else {
     R.ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); R.ctx.fillStyle = '#1d2330'; R.ctx.fillRect(0, 0, R.w, R.h);
   }
-  if (tipT > 0) { tipT -= dt; if (tipT <= 0) show('tip', false); }
+  if (tipT > 0) { tipT -= dt; if (tipT <= 0) { show('tip', false); tipLesson = false; if (tipQ.length) { const [t, d] = tipQ.shift(); tip(t, d); } } }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { show('banner', false); if (G.step >= 0) guideShow(); } }
 }
 function onPhase(from, to) {

@@ -145,10 +145,11 @@ export function botNight(st, policy) {
   if (!best) return;
   const dx = best.x - L.x, dy = best.y - L.y, d = Math.hypot(dx, dy);
   if (d > 3) { st.input.x = dx / d; st.input.y = dy / d; }
+  if (st.order.mode === 'guard' && bd > 14) { const F = st.order.flag, fx = F.x - L.x, fy = F.y - L.y, fd = Math.hypot(fx, fy); st.input.x = fd > 2 ? fx / fd : 0; st.input.y = fd > 2 ? fy / fd : 0; }
   // a player steers round a snag: if the lord has not moved for a second, slide sideways for a moment
   const bs = st._bot || (st._bot = { x: L.x, y: L.y, t: st.t, side: 0 });
   if (st.t - bs.t > 1) {
-    if (d > 3 && Math.hypot(L.x - bs.x, L.y - bs.y) < 1) {
+    if (d > 3 && Math.hypot(L.x - bs.x, L.y - bs.y) < 1 && !st.enemies.some((e) => !e.dead && Math.hypot(e.x - L.x, e.y - L.y) < 7)) {
       // wedged against water or rocks: back off to one side for a moment (alternate sides), as a player would
       bs.side = st.t + 1.5; bs.flip = -(bs.flip || 1);
     }

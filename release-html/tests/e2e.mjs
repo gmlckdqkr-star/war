@@ -313,5 +313,24 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   res(bad.length === 0, '후반 밤 위쪽 표시줄(금화 12345·12밤·500명·영주 부활 30초): 일시정지 버튼이 화면 안, 숫자 안 잘림, 겹침 없음 (568·640·667폭 × 큰 글자 끔/켬)', bad.join(' | ') || 'ok');
 }
 
+// 9) many build cards on small phones: one row, clear of the joystick corner and the night/command buttons
+{
+  const bad = []; let seen = 0;
+  for (const [w, h, big] of [[568, 320, false], [640, 360, false], [667, 360, true], [667, 375, true]]) {
+    const { ctx, page } = await open({ w, h });
+    await page.click('#bPlay'); await page.waitForTimeout(300);
+    await page.evaluate((big) => { const g = window.__game, st = g.st; g.profile.set.big = big; document.documentElement.classList.toggle('bigtext', big);
+      st.gold = 999; st.keep.lv = 3; const p = st.plots.filter((q) => !q.b && q.ring === 0).sort((a, c) => a.x - c.x)[0]; st.lord.x = p.x; st.lord.y = p.y; st.lord.vx = st.lord.vy = 0; }, big);
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => { const c = document.getElementById('cards'), a = document.getElementById('act'); const cr = c.getBoundingClientRect(), ar = a.getBoundingClientRect();
+      const n = c.children.length; const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+      return { n, h: Math.round(cr.height), act: [...a.querySelectorAll('button')].some((bt) => { const br = bt.getBoundingClientRect(); return br.width > 0 && hit(cr, br); }), joy: cr.left < 176 && cr.bottom > innerHeight - 150 }; });
+    seen = Math.max(seen, r.n);
+    if (r.h > 140 || r.act || r.joy) bad.push(`${w}x${h}${big ? ' 큰 글자' : ''}: ${JSON.stringify(r)}`);
+    await ctx.close();
+  }
+  res(bad.length === 0 && seen >= 4, `작은 화면 건설 카드(최대 ${seen}장): 한 줄, 조이스틱 구석·밤/명령 버튼과 안 겹침`, bad.join(' | ') || 'ok');
+}
+
 await b.close();
 writeFileSync(`${out}/e2e_result.txt`, lines.join('\n') + '\n');

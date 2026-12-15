@@ -34,7 +34,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 /* build cards */
 #build{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 #buildTitle{background:rgba(20,22,30,.8);border-radius:10px;padding:3px 12px;font-size:14px;font-weight:700}
-#cards{display:flex;gap:8px;pointer-events:auto}
+#cards{display:flex;gap:8px;pointer-events:auto;touch-action:pan-x;scrollbar-width:none}
+#cards.scroll{padding:0 2px 4px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+#cards::-webkit-scrollbar{display:none}
+.card{flex:none}
 .card{width:var(--cw,78px);min-height:92px;border-radius:16px;background:rgba(250,244,228,.96);color:#2b2418;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 4px;gap:1px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
 .card .ic{font-size:28px;line-height:1.1}
 .card .nm{font-size:14px;font-weight:800}
