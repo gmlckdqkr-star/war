@@ -10,7 +10,7 @@
 <meta name="claude:search" content="가로 화면 모바일 전략 액션 게임 시제품. 낮에는 영주를 조이스틱으로 몰아 빈 터에 막사·사격장·마구간을 짓고, 밤에는 키운 병사 수백 명을 이끌고 몰려오는 오크·해골·하피·트롤을 막는다. 쓰론폴 같은 낮 건설·밤 방어 장르.">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#1d2330;color:#f4efe2;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+html,body{word-break:keep-all;overflow-wrap:break-word;margin:0;height:100%;overflow:hidden;background:#1d2330;color:#f4efe2;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 #app{position:fixed;inset:0;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
@@ -26,13 +26,13 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .ibtn:active{transform:scale(.94)}
 .ibtn.on{background:#c9962b}
 /* guide */
-#guide{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,22,30,.86);border:2px solid #ffd34d;border-radius:16px;padding:9px 16px;font-size:17px;font-weight:700;max-width:min(560px,80vw);text-align:center;pointer-events:none;line-height:1.35}
-#tip{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(60,20,20,.88);border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(560px,80vw);text-align:center;pointer-events:none;transition:opacity .3s}
+#guide{position:absolute;top:calc(64px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));background:rgba(20,22,30,.86);border:2px solid #ffd34d;border-radius:16px;padding:9px 16px;font-size:17px;font-weight:700;max-width:min(440px,52vw);text-align:left;pointer-events:none;line-height:1.35}
+#tip{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(60,20,20,.88);border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(520px,50vw);text-align:center;pointer-events:none;transition:opacity .3s}
 /* build cards */
 #build{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 #buildTitle{background:rgba(20,22,30,.8);border-radius:10px;padding:3px 12px;font-size:14px;font-weight:700}
 #cards{display:flex;gap:8px;pointer-events:auto}
-.card{width:78px;min-height:92px;border-radius:16px;background:rgba(250,244,228,.96);color:#2b2418;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 4px;gap:1px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.card{width:var(--cw,78px);min-height:92px;border-radius:16px;background:rgba(250,244,228,.96);color:#2b2418;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 4px;gap:1px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
 .card .ic{font-size:28px;line-height:1.1}
 .card .nm{font-size:14px;font-weight:800}
 .card .ds{font-size:12px;line-height:1.2;text-align:center;opacity:.8;min-height:25px}
@@ -56,6 +56,15 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .big.wide{width:auto;min-width:120px;border-radius:42px;padding:0 18px;flex-direction:row;gap:8px;font-size:28px}
 .big.wide b{font-size:17px;margin:0}
 .big .cdr{position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(rgba(0,0,0,.6) var(--p,0%),transparent 0);pointer-events:none}
+#nightBtn{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(68px + env(safe-area-inset-top));height:64px}
+p.warn{color:#ffb070;font-weight:700;font-size:14px;margin:8px 0 0}
+/* settings */
+.toggle{display:grid!important;grid-template-columns:1fr 110px 110px;gap:8px}
+.toggle button{min-width:0!important}
+.danger{background:#6a2a22!important}
+.setfoot{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+/* tip under the guide, placed by script */
+#tip.low{top:auto}
 /* joystick */
 #joy{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.45);pointer-events:none;transition:opacity .15s}
 #joy.idle{opacity:.45}
@@ -106,7 +115,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .toggle button{min-width:96px}
 #lord.low{background:rgba(150,30,25,.85)}
 #lord.dead{background:rgba(90,20,20,.9)}
-#tip.low{top:calc(112px + env(safe-area-inset-top))}
 .title .meta{margin-top:16px;font-size:14px}
 .testpay{background:#5a2a1a;border:2px dashed #ffb070;border-radius:12px;padding:10px 12px;font-weight:800;margin:6px 0 4px}
 .modes{margin-top:12px}
@@ -119,21 +127,7 @@ html.bigtext .card{width:92px}
 html.bigtext .chip .tx span,html.bigtext .map span{font-size:14px}
 html.bigtext .panel .sub{font-size:16px}
 #rotate{position:absolute;inset:0;background:#1d2330;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:20px;font-weight:700;text-align:center;z-index:9}
-@media (orientation:portrait) and (pointer:coarse){#lord.low{background:rgba(150,30,25,.85)}
-#lord.dead{background:rgba(90,20,20,.9)}
-#tip.low{top:calc(112px + env(safe-area-inset-top))}
-.title .meta{margin-top:16px;font-size:14px}
-.testpay{background:#5a2a1a;border:2px dashed #ffb070;border-radius:12px;padding:10px 12px;font-weight:800;margin:6px 0 4px}
-.modes{margin-top:12px}
-.chip.mode{max-width:260px}
-/* larger text option */
-html.bigtext .pill{font-size:19px}
-html.bigtext #guide,html.bigtext #tip{font-size:19px}
-html.bigtext .card .ds{font-size:13px}
-html.bigtext .card{width:92px}
-html.bigtext .chip .tx span,html.bigtext .map span{font-size:14px}
-html.bigtext .panel .sub{font-size:16px}
-#rotate{display:flex}}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
 </style>
 </head>
 <body>
@@ -156,8 +150,8 @@ html.bigtext .panel .sub{font-size:16px}
   <div id="act" class="hidden">
     <button class="big hidden" id="modeBtn"><span id="modeIc">🚩</span><b id="modeTx">따르라</b></button>
     <button class="big hidden" id="chargeBtn"><span>📯</span><b>돌격</b><i class="cdr"></i></button>
-    <button class="big wide gold hidden" id="nightBtn"><span>🌙</span><b id="nightTx">밤 시작</b></button>
   </div>
+  <button class="big wide gold hidden" id="nightBtn"><span>🌙</span><b id="nightTx">밤 시작</b></button>
   <div id="joy" class="hidden idle"><div id="knob"></div></div>
   <div id="hand" class="hidden">👆</div>
   <div id="banner" class="hidden"><h1 id="bannerH"></h1><p id="bannerP"></p></div>

@@ -5,7 +5,8 @@ import {
 
 export const DT = 1 / 60;
 const TAU = Math.PI * 2;
-export const AURA = 14;          // "under the banner" radius around the lord, metres
+export const AURA = 14;
+export const ARMY_CAP = 500;       // whole army; keeps late nights readable and phones fast          // "under the banner" radius around the lord, metres
 const MARCH = 5.9;               // following soldiers march at least this fast (lord 6.4 = march +8 %)
 
 // ---------- small helpers ----------
@@ -26,7 +27,7 @@ export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
   const st = {
     v: 2, mapIndex, seed: opts.seed ?? 1, rs: (opts.seed ?? 1) * 7919 + 13, mode: opts.mode || 'campaign',
-    weapon: opts.weapon || 'sword', perks: opts.perks || [], muts: opts.muts || [], daily: opts.daily || null,
+    diff: DIFF[opts.diff] ? opts.diff : 'normal', weapon: opts.weapon || 'sword', perks: opts.perks || [], muts: opts.muts || [], daily: opts.daily || null,
     phase: 'day', night: 1, t: 0, nightT: 0, dawnT: 0, gold: map.startGold,
     keep: { lv: 1, hp: 0, maxHp: 0, cds: [0, 0, 0], hitT: 0 },
     plots: [], units: [], enemies: [], shots: [], spawnQ: [], preview: null, special: null,
@@ -54,28 +55,31 @@ function makePlots(st, map) {
     && !st.plots.some((p) => Math.hypot(p.x - x, p.y - y) < 5.2);
   const hillAt = (x, y) => (map.hills || []).some(([hx, hy, hr]) => Math.hypot(hx - x, hy - y) < hr);
   const add = (x, y, ring, gate) => { if (ok(x, y)) st.plots.push({ id: id++, x, y, ring, b: null, hill: hillAt(x, y), gate: !!gate }); };
-  rings.forEach((R, ring) => {
-    const n = Math.floor((TAU * R) / 6.2);
-    const off = ring * 0.37 + map.keep.x * 0.01;
-    for (let i = 0; i < n; i++) {
-      const a = off + (i / n) * TAU;
-      add(map.keep.x + Math.cos(a) * R, map.keep.y + Math.sin(a) * R * 0.92, ring);
-    }
-  });
-  // gate plots: a pair on each road, 27 m out from the keep
+  // gate plots: a pair on each road, 24 m out, open from keep level 2 from the keep
   map.lanes.forEach((l) => {
     const pts = [...l.pts, [map.keep.x, map.keep.y]];
-    let need = 27, i = pts.length - 1;
+    let need = 24, i = pts.length - 1;
     while (i > 0) {
       const [ax, ay] = pts[i], [bx, by] = pts[i - 1];
       const seg = Math.hypot(bx - ax, by - ay);
       if (seg >= need) {
         const f = need / seg, x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
         const nx = -(by - ay) / seg, ny = (bx - ax) / seg;
-        add(x + nx * 4.6, y + ny * 4.6, 2, true); add(x - nx * 4.6, y - ny * 4.6, 2, true);
+        add(x + nx * 4.6, y + ny * 4.6, 1, true); add(x - nx * 4.6, y - ny * 4.6, 1, true);
         break;
       }
       need -= seg; i--;
+    }
+  });
+  // a plot on every hill top (keep level 2)
+  (map.hills || []).forEach(([hx, hy]) => add(hx, hy, 1));
+  const squash = [0.92, 0.8, 0.95, 0.85, 0.9, 0.82, 0.96, 0.88][st.mapIndex % 8]; // each land's ring is shaped a little differently
+  rings.forEach((R, ring) => {
+    const n = Math.floor((TAU * R) / 6.2);
+    const off = ring * 0.37 + st.mapIndex * 0.53;
+    for (let i = 0; i < n; i++) {
+      const a = off + (i / n) * TAU;
+      add(map.keep.x + Math.cos(a) * R, map.keep.y + Math.sin(a) * R * squash, ring);
     }
   });
 }
@@ -100,12 +104,18 @@ export function specialOf(st, n) {
   return null;
 }
 
+export const DIFF = { easy: 0.7, normal: 1, hard: 1.3 };
 export function planNight(st, n) {
   const map = mapOf(st);
+  const plan0 = { hpMul: 1 };
   const lanes = map.lanes.map((l, i) => ({ i, l })).filter((o) => o.l.from <= n);
   const special = specialOf(st, n);
   const nb = isEndless(st) && n > map.nights ? map.nights + (n - map.nights) * 1.25 : n;
-  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 3 ? 1.3 : 1);
+  let budget = map.budget(nb) * map.hard * (mut(st, 'horde') && n >= 3 ? 1.5 : 1)
+    * DIFF[st.diff || 'normal'] * (1 + 0.04 * (n - 1)); // later nights of a land grow faster than the army
+  // endless: past a cap the horde stops growing in number and grows in toughness instead
+  const cap = 330;
+  if (budget > cap) { plan0.hpMul = budget / cap; budget = cap; }
   if (special === 'rush') budget *= 1.15;
   if (special === 'elite') budget *= 0.7;
   let pool = map.pool(Math.min(n, map.nights));
@@ -135,6 +145,7 @@ export function planNight(st, n) {
   const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, wraith: 2, troll: 3, chief: 4, lich: 4, dragon: 4 };
   plan.forEach((p) => p.list.sort((a, b) => order[a] - order[b]));
   plan.special = special;
+  plan.hpMul = plan0.hpMul;
   return plan;
 }
 
@@ -142,6 +153,7 @@ function queueNight(st) {
   st.spawnQ = [];
   const n = st.night;
   st.special = specialOf(st, n);
+  st.hordeHp = (st.preview && st.preview.hpMul) || 1;
   const pushes = st.special === 'rush' ? 1 : n <= 2 ? 2 : n <= 6 ? 3 : 4;
   st.preview.forEach((p) => {
     const per = Math.ceil(p.list.length / pushes);
@@ -230,7 +242,6 @@ export function command(st, c) {
     const L = st.lord;
     if (st.phase !== 'night') return { ok: false, why: '돌격은 밤에' };
     if (st.order.chargeCd > 0 || L.dead) return { ok: false, why: '아직 준비 중' };
-    if (st.order.mode !== 'follow') st.order.mode = 'follow';
     st.order.chargeT = 6;
     st.order.chargeCd = has(st, 'horn') ? 7 : 14;
     st.order.cx = L.x + L.fx * 8; st.order.cy = L.y + L.fy * 8;
@@ -278,7 +289,7 @@ function fillSquad(st, p, limit = Infinity) {
   const want = squadSize(st, b);
   const have = st.units.filter((u) => u.plot === p.id).length;
   let added = 0;
-  for (let i = have; i < want && added < limit; i++, added++) {
+  for (let i = have; i < want && added < limit && st.units.length < ARMY_CAP; i++, added++) {
     const a = rand(st) * TAU;
     const vet = has(st, 'veteran') ? 1 : 0;
     const hp = soldierMaxHp(st, b, vet);
@@ -428,6 +439,7 @@ function hurtEnemy(st, e, dmg, src) {
   const def = ENEMY[e.t];
   let d = dmg;
   if (src.arrow && def.arrowResist && !src.fire) d *= def.arrowResist;
+  if (!src.arrow && !src.fire && def.meleeResist) d *= def.meleeResist;
   if (src.fire && def.revive) d *= 1.4;
   if (def.large && src.large) d *= src.large;
   e.hp -= d; e.hitT = 0.12;
@@ -449,7 +461,7 @@ function hurtEnemy(st, e, dmg, src) {
 function hurtFriend(st, u, dmg, src) {
   let d = dmg;
   if (src.arrow && u.shield) d *= 0.25;
-  if (u.aura) d *= 0.8;
+  if (u.aura) d *= 0.7;
   if (u.guard && has(st, 'bulwark')) d *= 0.7;
   u.hp -= d; u.hitT = 0.12;
   if (src.knock) { u.x += src.kx * src.knock; u.y += src.ky * src.knock; }
@@ -585,7 +597,7 @@ function endNight(st) {
 
 function startDay(st) {
   st.phase = 'day'; st.night++;
-  st.order.mode = 'guard'; st.order.chargeT = 0; st.order.chargeCd = 0;
+  st.order.chargeT = 0; st.order.chargeCd = 0; // the chosen order carries over to the next night
   st.keep.hp = st.keep.maxHp = keepMaxHp(st);
   st.plots.forEach((p) => {
     if (!p.b) return;
@@ -614,10 +626,11 @@ function spawn(st, q) {
   const lane = map.lanes[q.lane];
   const def = ENEMY[q.type];
   const [sx, sy] = lane.pts[0];
-  let hpMul = mut(st, 'tough') ? 1.35 : 1;
+  let hpMul = mut(st, 'tough') ? 1.6 : 1;
   if (st.special === 'elite') hpMul *= 1.6;
   if (mut(st, 'bossy') && def.large) hpMul *= 1.6;
   if (isEndless(st) && st.night > map.nights) hpMul *= 1 + (st.night - map.nights) * 0.04;
+  hpMul *= st.hordeHp || 1;
   const hp = def.hp * hpMul;
   st.enemies.push({
     id: st.nextId++, t: q.type, x: sx + (rand(st) - 0.5) * 3, y: sy + (rand(st) - 0.5) * 3, vx: 0, vy: 0, fx: 0, fy: 1,
@@ -831,7 +844,8 @@ function stepSoldiers(st, h, dt) {
           u.cd = def.cd * (0.9 + rand(st) * 0.2);
           u.atk = 0.15;
           let dmg = (harch ? [8, 10, 13][b.lv - 1] * 0.75 : def.dmg) * (1 + 0.2 * ((b && b.lv) - 1)) * (1 + 0.1 * u.vet);
-          if (u.aura) dmg *= 1.3 + (has(st, 'warlord') ? 0.2 : 0);
+          if (u.aura) dmg *= 1.5 + (has(st, 'warlord') ? 0.25 : 0);
+          else if (night && !follow && !L.dead && d2(u.x, u.y, L.x, L.y) > ar2) dmg *= 0.8; // no lord near: lower spirits
           if (charging) dmg *= 1.5;
           if (ranged) {
             fire(st, 'e', u.x, u.y, tgt, 'arrow', dmg, { fire: !!(b && b.branch === 'fire') });

@@ -51,7 +51,10 @@ export function snapCamera(R, st) {
 function updateScale(R, st, k) {
   // about 36 x 22 m in view; a little wider at night with a big army
   const base = Math.sqrt((R.w * R.h) / (36 * 22 * TILT));
-  const want = st.phase === 'night' && st.units.length > 40 ? 0.86 : 1;
+  // a following army stays in view: zoom out with its size (1 at 40 men, ~0.6 at 300, ~0.53 at 500)
+  const n = st.units.length;
+  const lead = st.order.mode === 'follow' && !st.lord.dead;
+  const want = lead && n > 40 ? Math.max(0.5, Math.pow(40 / n, 0.25)) : st.phase === 'night' && n > 40 ? 0.86 : 1;
   R.cam.zoom += (want - R.cam.zoom) * k;
   R.cam.s = base * R.cam.zoom;
 }
@@ -59,8 +62,17 @@ function updateScale(R, st, k) {
 export function updateCamera(R, st, dt) {
   const L = st.lord, map = mapOf(st);
   R.offNow = (R.offNow || 0) + ((R.offsetY || 0) - (R.offNow || 0)) * (1 - Math.exp(-dt * 8));
-  const tx0 = L.dead ? map.keep.x : L.x + L.vx * 0.3;
-  const ty0 = (L.dead ? map.keep.y : L.y + L.vy * 0.3) + R.offNow / (R.cam.s * TILT);
+  // leading an army: look a little back toward the men behind the lord
+  let ax = 0, ay = 0;
+  if (!L.dead && st.order.mode === 'follow' && st.units.length > 20) {
+    let sx2 = 0, sy2 = 0, c = 0;
+    for (let i = 0; i < st.units.length; i += 3) { const u = st.units[i]; if (Math.abs(u.x - L.x) < 30 && Math.abs(u.y - L.y) < 30) { sx2 += u.x; sy2 += u.y; c++; } }
+    if (c) { ax = (sx2 / c - L.x) * 0.35; ay = (sy2 / c - L.y) * 0.35; }
+  }
+  R.camA = R.camA || { x: 0, y: 0 };
+  R.camA.x += (ax - R.camA.x) * Math.min(1, dt * 2); R.camA.y += (ay - R.camA.y) * Math.min(1, dt * 2);
+  const tx0 = L.dead ? map.keep.x : L.x + L.vx * 0.3 + R.camA.x;
+  const ty0 = (L.dead ? map.keep.y : L.y + L.vy * 0.3 + R.camA.y) + R.offNow / (R.cam.s * TILT);
   const k = 1 - Math.exp(-dt * 7);
   R.cam.x += (tx0 - R.cam.x) * k; R.cam.y += (ty0 - R.cam.y) * k;
   updateScale(R, st, 1 - Math.exp(-dt * 1.5));
@@ -222,7 +234,7 @@ function drawHorse(R, o, col, riderCol, z0 = 0) {
 
 function drawEnemy(R, e) {
   const ctx = R.ctx, s = R.cam.s, def = ENEMY[e.t];
-  if (!e.dead && !def.fly && (!R.lite || R.settings.cb || def.large)) {
+  if (!e.dead && !def.fly) {
     // foe marker: a red base ring, dashed when colour-blind help is on
     ctx.strokeStyle = 'rgba(230,50,40,0.9)'; ctx.lineWidth = Math.max(1.5, s * (R.settings.cb ? 0.14 : 0.08));
     if (R.settings.cb) ctx.setLineDash([s * 0.25, s * 0.18]);
@@ -593,8 +605,10 @@ function drawThreatArrows(R, st) {
     const sz = Math.min(26, 12 + g.n);
     ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-4, -sz * 0.6); ctx.lineTo(-4, sz * 0.6); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(g.n), px - vx * 22, py - vy * 18);
+    const lx = px - vx * 24, ly = py - vy * 20;
+    ctx.fillStyle = 'rgba(30,10,10,0.8)'; ctx.beginPath(); ctx.roundRect(lx - 14, ly - 10, 28, 20, 8); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(g.n), lx, ly + 1);
   }
 }
 

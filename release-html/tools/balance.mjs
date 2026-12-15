@@ -16,7 +16,7 @@ for (const mi of maps) {
     let wins = 0; let durs = []; const reached = []; let keepMin = 0, army = 0, eng = 0, sp = [], maxA = 0, idle = 0, ss = 0, deaths = 0, simT = 0;
     const t0 = Date.now();
     for (let s = 1; s <= seeds; s++) {
-      const st = newRun(mi, { seed: s, weapon: 'sword', perks: [], muts });
+      const st = newRun(mi, { seed: s, weapon: 'sword', perks: [], muts, diff: process.env.DIFF || 'normal' });
       const r = playRun(st, pol, 5000);
       if (r.won) wins++;
       reached.push(r.won ? 'W' : r.night);

@@ -114,8 +114,7 @@ export function botDay(st, policy) {
     if (!did) break;
   }
   // a sensible player keeps a small army on its posts while lanes are split; leads once it is big
-  const spread = lanes.length > 1 && entries.some((e, i) => entries.some((f, j) => j > i && dist(e, f) > 50));
-  const lead = policy !== 'goodguard' && !(spread && st.units.length < 60);
+  const lead = policy !== 'goodguard';
   command(st, { type: 'mode', mode: lead ? 'follow' : 'guard' });
   command(st, { type: 'night' });
 }
@@ -143,7 +142,7 @@ export function botNight(st, policy) {
   if (!best) return;
   const dx = best.x - L.x, dy = best.y - L.y, d = Math.hypot(dx, dy);
   if (d > 3) { st.input.x = dx / d; st.input.y = dy / d; }
-  if (d < 9 && st.order.chargeCd <= 0) command(st, { type: 'charge' });
+  if (d < 9 && st.order.chargeCd <= 0 && policy !== 'goodguard') command(st, { type: 'charge' });
   if (L.hp < L.maxHp * 0.3) { st.input.x = (k.x - L.x) / 10; st.input.y = (k.y - L.y) / 10; }
 }
 
