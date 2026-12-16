@@ -333,5 +333,36 @@ res(layoutFail.length === 0, '버튼 48px·글 잘림·겹침·영어 섞임·�
   res(bad.length === 0 && seen >= 4, `작은 화면 건설 카드(최대 ${seen}장): 한 줄, 조이스틱 구석·밤/명령 버튼과 안 겹침`, bad.join(' | ') || 'ok');
 }
 
+// 10) the longest lesson on small phones stays clear of the night button; a press during a lesson is answered at once
+{
+  const bad = []; const LONG = '🛡️ 여기 지켜라: 깃발을 꽂으면 곁의 분대(밤에 파란 고리)가 남아 길을 지키고, 나머지는 계속 따릅니다. 성 앞에서 누르면 군대 전체가 버팁니다';
+  let late = '';
+  for (const [w, h, big] of [[568, 320, false], [640, 360, false], [667, 375, false], [667, 375, true], [844, 390, false]]) {
+    const { ctx, page } = await open({ w, h });
+    await page.click('#bPlay'); await page.waitForTimeout(300);
+    for (const [kind, dir] of [['barracks', -1], ['farm', 1]]) { // the guide's two builds, so the night button is up
+      await page.evaluate((dir) => { const st = window.__game.st; const p = st.plots.filter((q) => q.ring === 0 && !q.b).sort((a, c) => dir * (a.x - c.x))[0]; st.lord.x = p.x; st.lord.y = p.y; }, dir);
+      await page.waitForTimeout(350); await page.click(`#cards .card[data-key="${kind}"]`); await page.waitForTimeout(250);
+    }
+    await page.evaluate(() => { const st = window.__game.st; const p = st.plots.filter((q) => q.ring === 0 && !q.b)[0]; st.lord.x = p.x; st.lord.y = p.y; }); // on an empty plot, cards up
+    await page.waitForTimeout(400);
+    await page.evaluate(({ big, LONG }) => { const g = window.__game; g.endGuide(); g.profile.set.big = big; document.documentElement.classList.toggle('bigtext', big); g.tip(LONG, 7); }, { big, LONG });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => { const t = document.getElementById('tip').getBoundingClientRect(), nb = document.getElementById('nightBtn');
+      const n = nb.getBoundingClientRect(); const vis = !nb.classList.contains('hidden');
+      const bt = document.getElementById('buildTitle'); const br = bt && bt.offsetParent ? bt.getBoundingClientRect() : null;
+      return { vis, title: !!br && t.left < br.right && br.left < t.right && t.top < br.bottom && br.top < t.bottom, hit: vis && t.left < n.right && n.left < t.right && t.top < n.bottom && n.top < t.bottom, left: Math.round(t.left), right: Math.round(t.right), nl: Math.round(n.left), bottom: Math.round(t.bottom) }; });
+    if (!r.vis || r.hit || r.title || r.left < 0) bad.push(`${w}x${h}${big ? ' 큰 글자' : ''}: ${JSON.stringify(r)}`);
+    if (w === 667 && !big) {
+      const t0 = Date.now(); await page.evaluate(() => window.__game.doMode());
+      let txt = ''; for (let i = 0; i < 20 && !/🛡️|🚩/.test(txt); i++) { txt = await page.evaluate(() => { const e = document.getElementById('tip2'); return e.classList.contains('hidden') ? '' : e.textContent; }); if (!txt) await page.waitForTimeout(50); }
+      late = txt ? `${Date.now() - t0}ms "${txt.slice(0, 18)}…"` : 'no answer';
+      if (!txt || Date.now() - t0 > 600) bad.push(`명령 확인 늦음: ${late}`);
+    }
+    await ctx.close();
+  }
+  res(bad.length === 0, `가장 긴 안내가 밤 버튼과 안 겹침(568·640·667·큰 글자·844), 안내 중 명령 확인 즉시(${late})`, bad.join(' | ') || 'ok');
+}
+
 await b.close();
 writeFileSync(`${out}/e2e_result.txt`, lines.join('\n') + '\n');

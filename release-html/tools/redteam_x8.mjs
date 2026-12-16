@@ -4,7 +4,7 @@
 //        guardSmart (banner 9m out toward tonight's main road, lord hunts) | guardHome (banner smart, lord stays within 6m of banner)
 //        idle (banner at gate, lord at keep) | casual
 const R=new URL('../src/', import.meta.url).href;
-const { newRun, step, command, mapOf, plotOpen, DT } = await import(R+'sim.js');
+const { newRun, step, command, mapOf, plotOpen, DT, mutSum, star3Rule } = await import(R+'sim.js');
 const { botDay, botNight } = await import(R+'bot.js');
 const { ENEMY } = await import(R+'data.js'); if(process.env.TROLLX){for(const k of ['troll','chief'])ENEMY[k].dmg*=+process.env.TROLLX;} if(process.env.SPLASHR){for(const k of ['troll','chief'])ENEMY[k].splash*=+process.env.SPLASHR;}
 const [mi, seedsA, build, night, weapon='sword', perks='', muts=''] = process.argv.slice(2);
@@ -72,6 +72,6 @@ for(let s=s0;s<=s1;s++){
   if(cur){cur.fl=(st.stats.fallen||0)-cur.f0;cur.hf=st._hf;}
   st.events.length=0;
  }
- const won=st.phase==='won'; if(st._kb)console.error('KILLS n'+process.env.KP, JSON.stringify(st._kb));
- console.log(`m${mi} ${build}/${night}/${weapon}${perks?'/'+perks:''}${muts?'/'+muts:''}${process.env.DIFF?'/'+process.env.DIFF:''} s${s} ${won?'WIN':'LOSE@'+st.night} keepMin ${f(st.stats.keepMin)}% maxArmy ${st.stats.maxArmy} eng ${f(st.stats.engaged/Math.max(1,st.stats.soldierSec))}% lordD ${st.stats.lordDeaths} reinf ${reinf} killG ${killG.toFixed(0)} dawnG ${dawnG} nk[${per.map(p=>f(p.km)).join(' ')}] dur[${per.map(p=>Math.round(p.t)).join(' ')}] rf[${per.map(p=>p.reinf).join('')}] army[${per.map(p=>p.army).join(' ')}] fl[${per.map(p=>p.fl||0).join(' ')}] hd[${per.map(p=>p.hf==null||p.hf<0?'-':f(p.hf)).join(' ')}]`);
+ const won=st.phase==='won'; const rule=star3Rule(+mi,st.diff); const s3=won&&st.diff!=='easy'&&mutSum(st)>=rule.need-1e-9&&st.stats.keepMin>=rule.keep; if(st._kb)console.error('KILLS n'+process.env.KP, JSON.stringify(st._kb));
+ console.log(`m${mi} ${build}/${night}/${weapon}${perks?'/'+perks:''}${muts?'/'+muts:''}${process.env.DIFF?'/'+process.env.DIFF:''} s${s} ${won?'WIN':'LOSE@'+st.night} keepMin ${f(st.stats.keepMin)}% mut ${f(mutSum(st))} star3 ${s3?'Y':'n'} maxArmy ${st.stats.maxArmy} eng ${f(st.stats.engaged/Math.max(1,st.stats.soldierSec))}% lordD ${st.stats.lordDeaths} reinf ${reinf} killG ${killG.toFixed(0)} dawnG ${dawnG} nk[${per.map(p=>f(p.km)).join(' ')}] dur[${per.map(p=>Math.round(p.t)).join(' ')}] rf[${per.map(p=>p.reinf).join('')}] army[${per.map(p=>p.army).join(' ')}] fl[${per.map(p=>p.fl||0).join(' ')}] hd[${per.map(p=>p.hf==null||p.hf<0?'-':f(p.hf)).join(' ')}]`);
 }

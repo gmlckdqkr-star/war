@@ -71,6 +71,9 @@ p.warn{color:#ffb070;font-weight:700;font-size:14px;margin:8px 0 0}
 .setfoot{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
 /* tip under the guide, placed by script */
 #tip.low{top:auto}
+@media (max-height:340px){#tip{font-size:14px;padding:6px 12px;line-height:1.3}}
+/* the player's own press, said at once under a lesson */
+#tip2{position:absolute;background:rgba(24,36,64,.92);border-radius:12px;padding:6px 12px;font-size:14px;font-weight:700;pointer-events:none;max-width:min(460px,calc(100vw - 40px))}
 /* joystick */
 #joy{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.45);pointer-events:none;transition:opacity .15s}
 #joy.idle{opacity:.45}
@@ -129,7 +132,7 @@ p.warn{color:#ffb070;font-weight:700;font-size:14px;margin:8px 0 0}
 .chip.mode{max-width:260px}
 /* larger text option */
 html.bigtext .pill{font-size:19px}
-html.bigtext #guide,html.bigtext #tip{font-size:19px}
+html.bigtext #guide,html.bigtext #tip{font-size:19px}html.bigtext #tip2{font-size:17px}
 html.bigtext .card .ds{font-size:13px}
 html.bigtext .card{width:calc(var(--cw,78px) + 10px)}
 html.bigtext .chip .tx span,html.bigtext .map span{font-size:14px}
@@ -154,6 +157,7 @@ html.bigtext .panel .sub{font-size:16px}
   </div>
   <div id="guide" class="hidden"></div>
   <div id="tip" class="hidden"></div>
+  <div id="tip2" class="hidden"></div>
   <div id="build" class="hidden"><div id="buildTitle"></div><div id="note" class="hidden"></div><div id="cards"></div></div>
   <div id="act" class="hidden">
     <button class="big hidden" id="modeBtn"><span id="modeIc">🚩</span><b id="modeTx">따르라</b></button>

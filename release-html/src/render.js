@@ -1,6 +1,6 @@
 // Canvas renderer: a tilted top-down view that follows the lord.
 import { BUILD, ENEMY, KEEP, SOLDIER } from './data.js';
-import { mapOf, plotOpen, plotNear, atKeep, auraR } from './sim.js';
+import { mapOf, plotOpen, plotNear, atKeep, auraR, holdPreview } from './sim.js';
 
 // Older Android WebViews (Chrome < 99) and Safari < 16 lack roundRect: fall back to a plain path.
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
@@ -12,6 +12,28 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 }
 
 export const TILT = 0.74;
+// Squads that 🛡️ would leave on the banner: a faint blue ring under each while following at night,
+// and a bright ring for a moment right after the banner goes in.
+function drawHoldRings(R, st) {
+  const L = st.lord, ctx = R.ctx, s = R.cam.s;
+  const guard = st.order.mode === 'guard';
+  if (guard && st.order.flag !== R.flagSeen) { R.flagSeen = st.order.flag; R.plantAt = R.t; R.plantHeld = st.order.held; }
+  if (!guard) R.flagSeen = null;
+  let held, ctr, a;
+  if (st.phase === 'night' && !L.dead && !guard) {
+    if (!R.hp || R.t - R.hpT > 0.25) { R.hp = holdPreview(st); R.hpT = R.t; }
+    if (R.hp.atKeep || R.hp.n >= R.hp.total) return; // at the gate (or all squads near): everyone holds, nothing to tell apart
+    ({ held, ctr } = R.hp); a = 0.45;
+  } else if (guard && R.plantHeld && R.t - R.plantAt < 0.9) {
+    held = R.plantHeld; ctr = {};
+    for (const u of st.units) { if (!held[u.plot]) continue; const q = ctr[u.plot] || (ctr[u.plot] = [0, 0, 0]); q[0] += u.x; q[1] += u.y; q[2]++; }
+    for (const id in ctr) { const q = ctr[id]; ctr[id] = [q[0] / q[2], q[1] / q[2], q[2]]; }
+    a = 0.95 * (1 - (R.t - R.plantAt) / 0.9);
+  } else return;
+  ctx.strokeStyle = `rgba(110,170,255,${a})`; ctx.lineWidth = Math.max(1.5, s * 0.12);
+  for (const id in held) { const c = ctr[id]; if (!c) continue; const r = Math.min(4, 0.8 + Math.sqrt(c[2]) * 0.32);
+    ctx.beginPath(); ctx.ellipse(sx(R, c[0]), sy(R, c[1]), r * s, r * s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); }
+}
 
 const COL = {
   inf: '#3e6fb8', arch: '#2a9bb0', cav: '#8a5a32', lord: '#e7b43a',
@@ -673,7 +695,7 @@ export function render(R, st, dt, ui = {}) {
     const F = st.order.flag, s = R.cam.s, x = sx(R, F.x), y = sy(R, F.y);
     if (st.phase === 'night') {
       ctx.strokeStyle = 'rgba(90,150,255,0.3)'; ctx.lineWidth = Math.max(1.5, s * 0.1); ctx.setLineDash([s * 0.6, s * 0.5]);
-      ctx.beginPath(); ctx.ellipse(x, y, 12 * s, 12 * s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      const ar = auraR(st); ctx.beginPath(); ctx.ellipse(x, y, ar * s, ar * s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); // same radius as the banner's effect
     }
     items.push({ y: F.y, f: () => {
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(2, s * 0.12);
@@ -688,6 +710,7 @@ export function render(R, st, dt, ui = {}) {
     ctx.strokeStyle = 'rgba(255,215,80,0.28)'; ctx.lineWidth = Math.max(1.5, R.cam.s * 0.1); ctx.setLineDash([R.cam.s * 0.6, R.cam.s * 0.5]);
     ctx.beginPath(); ctx.ellipse(sx(R, L.x), sy(R, L.y), ar * R.cam.s, ar * R.cam.s * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
+  drawHoldRings(R, st);
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.f(R, it.o);
   // the lord is never lost behind trees or houses: a faint copy on top

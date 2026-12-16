@@ -1,6 +1,6 @@
 // Deterministic game simulation. No DOM: runs in the browser and in Node (bots, tests).
 import {
-  LORD, WEAPONS, SOLDIER, BUILD, KEEP, ENEMY, MAPS, PERKS, MUTATORS, SPECIAL,
+  LORD, WEAPONS, SOLDIER, BUILD, KEEP, ENEMY, MAPS, PERKS, MUTATORS, SPECIAL, STAR3, WEAK_MUT,
 } from './data.js';
 
 export const DT = 1 / 60;
@@ -30,6 +30,16 @@ export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, '
 // ---------- creation ----------
 const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.3, GUARD_DMG = 1.35;
 const HOLD_R = 9; // m: squads this close to the lord when he plants the banner stay with it
+// which squads would stay if the banner were planted now (also drawn ahead of the press)
+export function holdPreview(st) {
+  const L = st.lord, sum = {};
+  for (const u of st.units) { if (u.dead) continue; const q = sum[u.plot] || (sum[u.plot] = [0, 0, 0]); q[0] += u.x; q[1] += u.y; q[2]++; }
+  const held = {}, ctr = {}; let n = 0, best = null, bd = Infinity;
+  for (const id in sum) { const q = sum[id], cx = q[0] / q[2], cy = q[1] / q[2], d = Math.hypot(cx - L.x, cy - L.y); ctr[id] = [cx, cy, q[2]]; if (d < HOLD_R) { held[id] = 1; n++; } if (d < bd) { bd = d; best = id; } }
+  if (!n && best !== null) { held[best] = 1; n = 1; }
+  const k = mapOf(st).keep, atKeep = Math.hypot(L.x - k.x, L.y - k.y) < KEEP.radius + 4;
+  return { held, ctr, n, total: Object.keys(sum).length, atKeep };
+}
 const CROWD = 0.67, SPLASH_R = 0.55; // squads are 1.5x bigger with 2/3 the hp each: area hits on soldiers scale down to match
 export function newRun(mapIndex, opts = {}) {
   const map = MAPS[mapIndex];
@@ -169,8 +179,8 @@ export function planNight(st, n) {
   if (isEndless(st) && n > map.nights && (n - map.nights) % 4 === 0) boss = n % 8 === 0 ? ['dragon'] : ['chief'];
   if (boss) boss.forEach((t, i) => plan[i % plan.length].list.push(t));
   if (mut(st, 'bossy') && n >= 2 && n % 2 === 0) plan[n % plan.length].list.push('troll');
-  // a boss comes with an escort: 35 % more of the night's ordinary foes
-  if (boss) plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.35); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
+  // a boss comes with an escort: 35 % more of the night's ordinary foes (none on easy: the boss alone is the test)
+  if (boss && st.diff !== 'easy') plan.forEach((p) => { const base = p.list.filter((t) => !ENEMY[t].boss); const extra = Math.round(base.length * 0.35); for (let i = 0; i < extra; i++) p.list.push(base[i % base.length]); });
   const order = { goblin: 0, orc: 1, skel: 1, orcarch: 2, harpy: 2, wraith: 2, troll: 3, chief: 4, lich: 4, dragon: 4 };
   plan.forEach((p) => p.list.sort((a, b) => order[a] - order[b]));
   plan.special = special;
@@ -276,12 +286,8 @@ export function command(st, c) {
         else {
           fx /= n; fy /= n; st.order.flag = { x: L.x, y: L.y, fx, fy };
           // out in the field: the squads standing round the lord stay on the banner, the rest ride on with him
-          const sum = {};
-          for (const u of st.units) { const q = sum[u.plot] || (sum[u.plot] = [0, 0, 0]); q[0] += u.x; q[1] += u.y; q[2]++; }
-          const held = {}; let any = false, best = null, bd = Infinity;
-          for (const id in sum) { const q = sum[id], d = Math.hypot(q[0] / q[2] - L.x, q[1] / q[2] - L.y); if (d < HOLD_R) { held[id] = 1; any = true; } if (d < bd) { bd = d; best = id; } }
-          if (!any && best !== null) held[best] = 1;
-          if (Object.keys(held).length < Object.keys(sum).length) st.order.held = held;
+          const h = holdPreview(st);
+          if (h.n < h.total) st.order.held = h.held;
         }
       }
     } else st.order.held = null;
@@ -1274,8 +1280,20 @@ export function load(json) {
   return st;
 }
 
+// what one mutator counts for on this land (★★★, score, XP)
+export function mutScore(mi, k) {
+  const d = MUTATORS[k]; if (!d) return 0;
+  const s3 = STAR3[MAPS[mi] && MAPS[mi].id];
+  return s3 && s3.weak.includes(k) ? Math.round(d.score * WEAK_MUT * 100) / 100 : d.score;
+}
+export function mutSum(st) { return Math.round((st.muts || []).reduce((a, k) => a + mutScore(st.mapIndex, k), 0) * 100) / 100; }
+// ★★★ rule of a land: mutators worth `need` (hard: 0.25 less, at least 0.25) and the keep above `keep` all night
+export function star3Rule(mi, diff) {
+  const s3 = STAR3[MAPS[mi].id] || { need: 0.55, keep: 0.7 };
+  return { need: diff === 'hard' ? Math.max(0.25, Math.round((s3.need - 0.25) * 100) / 100) : s3.need, keep: s3.keep };
+}
 export function scoreOf(st) {
-  const m = st.muts.reduce((a, k) => a + MUTATORS[k].score, 0);
+  const m = mutSum(st);
   return Math.round((st.stats.nightsWon * 100 + st.stats.kills * 2) * (1 + m) * (0.5 + 0.5 * st.stats.keepMin));
 }
 export { PERKS, MUTATORS, SPECIAL };
