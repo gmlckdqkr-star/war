@@ -1,0 +1,200 @@
+# redteam9 B raw — commit 7be2582, tools/redteam_x8.mjs (inside release-html/tools). Job lists j1/j2 below, then outputs.
+## j1.txt
+DIFF=normal node redteam_x8.mjs 2 4-6 good lead sword "" swift,frail
+DIFF=normal node redteam_x8.mjs 3 4-6 good lead sword "" swift,frail
+DIFF=normal node redteam_x8.mjs 6 4-6 good lead sword "" greedy
+DIFF=normal node redteam_x8.mjs 7 4-6 good lead sword "" greedy
+DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword "" horde,poor
+DIFF=normal node redteam_x8.mjs 5 4-6 good lead sword "" swift,frail
+DIFF=normal node redteam_x8.mjs 4 4-6 good lead sword "" swift,dark
+DIFF=normal node redteam_x8.mjs 2 4-6 good lead sword "" bossy,dark,greedy,swift
+DIFF=normal node redteam_x8.mjs 3 4-6 good lead sword "" bossy,dark,greedy,swift
+DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword "" poor,bossy,greedy,dark,swift
+DIFF=normal node redteam_x8.mjs 7 4-6 good lead sword walls,armor,levy greedy
+DIFF=normal node redteam_x8.mjs 6 4-6 good lead sword walls,armor,levy greedy
+DIFF=normal node redteam_x8.mjs 3 4-6 good lead sword walls,armor,levy swift,frail
+DIFF=hard node redteam_x8.mjs 2 4-6 good lead sword "" swift
+DIFF=hard node redteam_x8.mjs 6 4-6 good lead sword "" dark
+## j2.txt
+DIFF=normal node redteam_x8.mjs 6 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 7 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword "" horde,ruin
+DIFF=normal node redteam_x8.mjs 4 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 4 4-6 good lead sword "" frail
+DIFF=normal node redteam_x8.mjs 1 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 1 4-6 good lead sword "" greedy
+DIFF=normal node redteam_x8.mjs 5 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 5 4-6 good lead sword "" dark
+DIFF=normal node redteam_x8.mjs 2 4-6 good lead sword "" swift
+DIFF=easy node redteam_x8.mjs 7 4-9 casual bot sword "" ""
+DIFF=hard node redteam_x8.mjs 6 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 0 4-6 good guardSmart sword "" ""
+DIFF=normal node redteam_x8.mjs 1 4-6 good guardSmart sword "" ""
+DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword "" ""
+DIFF=normal node redteam_x8.mjs 3 4-6 casual bot sword "" ""
+DIFF=normal node redteam_x8.mjs 5 4-6 casual bot sword "" ""
+DIFF=hard node redteam_x8.mjs 4 4-6 mono:barracks:pike lead sword "" ""
+DIFF=hard node redteam_x8.mjs 3 4-6 mono:range:fire lead sword "" ""
+DIFF=hard node redteam_x8.mjs 3 4-6 good lead sword "" ""
+DIFF=hard node redteam_x8.mjs 6 4-6 good lead sword "" dark
+## out1 (j1; last job DIFF=hard m6 dark was killed by timeout and rerun as last line of j2)
+### DIFF=normal node redteam_x8.mjs 2 4-6 good lead sword  swift,frail
+m2 good/lead/sword/swift,frail/normal s4 WIN keepMin 80% mut 55 star3 Y maxArmy 363 eng 54% lordD 1 reinf 0 killG 208 dawnG 144 nk[100 99 99 90 89 80 92 86 94 94] dur[21 27 37 53 63 37 78 79 72 82] rf[0000000000] army[42 60 102 126 159 171 234 276 315 363] fl[1 0 0 0 8 35 25 3 5 20] hd[- - - - - - - - - -]
+m2 good/lead/sword/swift,frail/normal s5 WIN keepMin 66% mut 55 star3 n maxArmy 381 eng 57% lordD 1 reinf 0 killG 208 dawnG 158 nk[100 97 100 89 83 73 66 93 86 87] dur[21 28 39 50 59 37 76 80 71 79] rf[0000000000] army[42 60 102 126 171 171 246 294 327 381] fl[0 0 0 1 6 12 9 16 5 13] hd[- - - - - - - - - -]
+m2 good/lead/sword/swift,frail/normal s6 WIN keepMin 71% mut 55 star3 Y maxArmy 354 eng 55% lordD 0 reinf 0 killG 208 dawnG 148 nk[100 98 99 90 80 71 94 90 93 87] dur[20 27 38 53 65 39 76 77 70 82] rf[0000000000] army[42 60 102 126 159 159 234 276 297 354] fl[1 0 0 1 10 52 21 15 12 9] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 3 4-6 good lead sword  swift,frail
+m3 good/lead/sword/swift,frail/normal s4 WIN keepMin 43% mut 55 star3 n maxArmy 474 eng 61% lordD 1 reinf 0 killG 190 dawnG 223 nk[100 87 90 94 66 79 43 87 78 92] dur[22 47 70 65 65 67 51 94 89 93] rf[0000000000] army[48 72 72 126 156 222 237 306 381 474] fl[0 5 8 8 22 36 80 33 28 18] hd[- - - - - - - - - -]
+m3 good/lead/sword/swift,frail/normal s5 WIN keepMin 55% mut 55 star3 n maxArmy 450 eng 59% lordD 1 reinf 0 killG 189 dawnG 244 nk[100 82 82 93 87 98 55 82 95 95] dur[22 47 73 69 64 70 50 90 89 100] rf[0000000000] army[48 72 72 144 168 192 264 294 393 450] fl[1 6 9 14 19 48 64 21 36 31] hd[- - - - - - - - - -]
+m3 good/lead/sword/swift,frail/normal s6 WIN keepMin 78% mut 55 star3 Y maxArmy 480 eng 60% lordD 0 reinf 0 killG 190 dawnG 232 nk[100 78 78 94 95 84 95 82 92 85] dur[21 43 74 70 67 75 44 90 96 90] rf[0000000000] army[48 72 72 126 156 198 264 306 381 480] fl[0 4 12 15 27 42 72 16 45 35] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword  horde,poor
+m0 good/lead/sword/horde,poor/normal s4 WIN keepMin 48% mut 55 star3 n maxArmy 171 eng 78% lordD 0 reinf 0 killG 63 dawnG 66 nk[100 100 99 87 48 62 75] dur[16 21 63 71 80 76 88] rf[0000000] army[24 24 48 48 96 144 171] fl[0 0 2 11 18 17 10] hd[- - - - - - -]
+m0 good/lead/sword/horde,poor/normal s5 WIN keepMin 33% mut 55 star3 n maxArmy 189 eng 77% lordD 0 reinf 0 killG 63 dawnG 66 nk[100 100 99 86 42 33 79] dur[15 20 63 67 85 82 84] rf[0000000] army[24 24 48 48 96 144 189] fl[0 0 3 8 25 28 8] hd[- - - - - - -]
+m0 good/lead/sword/horde,poor/normal s6 WIN keepMin 54% mut 55 star3 n maxArmy 171 eng 76% lordD 0 reinf 0 killG 63 dawnG 66 nk[100 100 90 85 67 54 65] dur[15 20 65 68 89 87 89] rf[0000000] army[24 24 48 48 96 144 171] fl[0 0 2 12 21 29 9] hd[- - - - - - -]
+### DIFF=normal node redteam_x8.mjs 7 4-6 good lead sword  greedy
+m7 good/lead/sword/greedy/normal s4 WIN keepMin 61% mut 35 star3 Y maxArmy 500 eng 67% lordD 0 reinf 2 killG 331 dawnG 274 nk[99 97 72 88 93 97 86 86 99 99 96 61] dur[41 53 83 58 76 79 93 108 89 51 94 148] rf[000000000002] army[72 96 95 167 228 223 281 348 369 456 495 500] fl[0 2 5 0 17 48 15 14 20 62 27 178] hd[- - - - - - - - - - - -]
+m7 good/lead/sword/greedy/normal s5 LOSE@12 keepMin 0% mut 35 star3 n maxArmy 500 eng 69% lordD 0 reinf 2 killG 311 dawnG 254 nk[100 93 50 90 91 97 86 95 98 98 98 0] dur[44 57 88 60 76 78 92 102 89 40 88 137] rf[000000000002] army[72 96 93 164 228 223 274 349 368 448 498 500] fl[0 7 7 0 15 14 13 25 12 31 3 238] hd[- - - - - - - - - - - -]
+m7 good/lead/sword/greedy/normal s6 WIN keepMin 64% mut 35 star3 Y maxArmy 500 eng 66% lordD 0 reinf 2 killG 331 dawnG 276 nk[100 97 64 82 85 99 95 94 98 99 100 93] dur[44 48 85 60 76 76 93 109 83 45 99 141] rf[000000000002] army[72 96 96 165 227 226 277 331 362 445 500 500] fl[0 1 8 0 8 12 15 37 8 61 33 254] hd[- - - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 5 4-6 good lead sword  swift,frail
+m5 good/lead/sword/swift,frail/normal s4 WIN keepMin 43% mut 55 star3 n maxArmy 500 eng 63% lordD 0 reinf 2 killG 286 dawnG 265 nk[100 82 100 52 43 70 76 88 100 94 58] dur[25 40 43 69 65 69 81 74 38 85 154] rf[00000000002] army[42 84 126 168 213 237 306 345 435 500 500] fl[1 5 0 14 12 11 10 14 56 30 24] hd[- - - - - - - - - - -]
+m5 good/lead/sword/swift,frail/normal s5 WIN keepMin 59% mut 55 star3 n maxArmy 500 eng 66% lordD 0 reinf 1 killG 282 dawnG 264 nk[100 83 100 75 59 75 76 84 80 88 74] dur[25 39 44 71 61 63 79 80 48 82 136] rf[00000000001] army[42 84 126 168 213 237 306 363 432 500 500] fl[1 6 0 21 13 8 29 20 36 14 32] hd[- - - - - - - - - - -]
+m5 good/lead/sword/swift,frail/normal s6 WIN keepMin 57% mut 55 star3 n maxArmy 500 eng 65% lordD 0 reinf 2 killG 288 dawnG 278 nk[99 79 100 77 57 85 80 93 88 94 72] dur[24 42 41 64 63 67 73 75 43 80 153] rf[00000000002] army[42 84 126 168 213 237 306 345 423 500 500] fl[0 7 0 17 16 29 15 10 36 14 25] hd[- - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 6 4-6 good lead sword  greedy
+m6 good/lead/sword/greedy/normal s4 WIN keepMin 69% mut 35 star3 Y maxArmy 500 eng 63% lordD 0 reinf 7 killG 282 dawnG 254 nk[100 99 83 75 69 91 88 88 94 79 95 77] dur[23 50 83 58 86 86 120 118 101 164 141 183] rf[000100000213] army[72 96 143 159 226 247 464 500 500 500 500 500] fl[0 2 8 15 8 7 32 14 7 50 39 146] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/greedy/normal s5 WIN keepMin 78% mut 35 star3 Y maxArmy 500 eng 62% lordD 0 reinf 4 killG 282 dawnG 258 nk[100 96 83 81 88 83 78 92 93 93 86 84] dur[23 50 90 47 89 90 113 117 107 127 144 189] rf[000000000013] army[72 96 144 160 227 240 414 500 500 500 500 500] fl[1 1 5 15 21 3 21 13 5 49 22 129] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/greedy/normal s6 WIN keepMin 66% mut 35 star3 Y maxArmy 500 eng 63% lordD 0 reinf 5 killG 285 dawnG 258 nk[100 94 89 78 74 94 89 92 89 93 92 66] dur[23 51 80 46 85 89 116 125 114 149 144 187] rf[000000000113] army[72 96 144 160 230 249 455 500 500 500 500 500] fl[0 2 7 8 9 29 17 27 13 48 25 98] hd[- - - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 2 4-6 good lead sword  bossy,dark,greedy,swift
+m2 good/lead/sword/bossy,dark,greedy,swift/normal s4 WIN keepMin 73% mut 58 star3 Y maxArmy 324 eng 56% lordD 0 reinf 0 killG 227 dawnG 156 nk[100 96 99 80 73 83 94 93 93 98] dur[21 34 39 60 63 37 75 70 71 76] rf[0000000000] army[42 60 102 144 170 170 243 274 283 324] fl[1 1 0 5 5 22 11 10 3 14] hd[- - - - - - - - - -]
+m2 good/lead/sword/bossy,dark,greedy,swift/normal s5 WIN keepMin 77% mut 58 star3 Y maxArmy 327 eng 58% lordD 0 reinf 0 killG 227 dawnG 179 nk[100 99 97 91 77 82 92 98 98 96] dur[21 33 41 56 58 43 71 70 67 79] rf[0000000000] army[42 60 102 144 183 197 218 274 284 327] fl[0 0 0 3 5 9 7 9 4 11] hd[- - - - - - - - - -]
+m2 good/lead/sword/bossy,dark,greedy,swift/normal s6 WIN keepMin 80% mut 58 star3 Y maxArmy 350 eng 60% lordD 0 reinf 0 killG 227 dawnG 148 nk[100 99 99 80 90 89 92 89 99 94] dur[22 35 42 59 58 38 73 76 65 78] rf[0000000000] army[42 60 99 143 171 171 244 273 269 350] fl[1 7 1 0 5 14 11 13 5 4] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword  poor,bossy,greedy,dark,swift
+m0 good/lead/sword/poor,bossy,greedy,dark,swift/normal s4 WIN keepMin 16% mut 62 star3 n maxArmy 169 eng 79% lordD 0 reinf 0 killG 49 dawnG 66 nk[100 100 99 85 78 16 57] dur[15 21 47 64 65 71 74] rf[0000000] army[24 24 48 48 90 119 169] fl[0 1 0 13 10 13 2] hd[- - - - - - -]
+m0 good/lead/sword/poor,bossy,greedy,dark,swift/normal s5 WIN keepMin 34% mut 62 star3 n maxArmy 171 eng 79% lordD 0 reinf 0 killG 48 dawnG 66 nk[100 100 97 93 62 34 54] dur[15 21 49 62 66 79 76] rf[0000000] army[24 24 48 48 92 123 171] fl[0 0 2 8 7 19 3] hd[- - - - - - -]
+m0 good/lead/sword/poor,bossy,greedy,dark,swift/normal s6 WIN keepMin 39% mut 62 star3 n maxArmy 165 eng 80% lordD 0 reinf 0 killG 49 dawnG 63 nk[100 100 88 98 46 39 47] dur[15 21 54 59 63 83 79] rf[0000000] army[24 24 48 96 95 143 165] fl[0 0 1 4 4 25 2] hd[- - - - - - -]
+### DIFF=normal node redteam_x8.mjs 4 4-6 good lead sword  swift,dark
+m4 good/lead/sword/swift,dark/normal s4 WIN keepMin 63% mut 55 star3 n maxArmy 500 eng 73% lordD 0 reinf 0 killG 263 dawnG 249 nk[100 89 74 93 63 94 99 100 100 100 98] dur[22 40 80 79 74 79 93 38 73 74 96] rf[00000000000] army[72 96 144 192 264 300 393 444 500 500 500] fl[1 3 5 13 22 60 65 25 15 8 42] hd[- - - - - - - - - - -]
+m4 good/lead/sword/swift,dark/normal s5 WIN keepMin 72% mut 55 star3 Y maxArmy 500 eng 74% lordD 0 reinf 1 killG 264 dawnG 249 nk[100 91 72 89 77 91 95 96 98 96 94] dur[23 44 79 72 72 75 86 39 67 75 110] rf[00000000001] army[72 96 144 192 264 282 393 444 500 500 500] fl[1 5 9 8 20 35 17 11 22 7 81] hd[- - - - - - - - - - -]
+m4 good/lead/sword/swift,dark/normal s6 WIN keepMin 85% mut 55 star3 Y maxArmy 500 eng 75% lordD 0 reinf 1 killG 267 dawnG 249 nk[100 85 92 85 91 87 99 99 97 95 95] dur[23 39 81 73 79 76 81 41 69 75 118] rf[00000000001] army[72 96 144 192 264 300 405 444 500 500 500] fl[0 1 3 7 65 22 23 64 24 30 124] hd[- - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 3 4-6 good lead sword  bossy,dark,greedy,swift
+m3 good/lead/sword/bossy,dark,greedy,swift/normal s4 WIN keepMin 80% mut 58 star3 Y maxArmy 455 eng 66% lordD 0 reinf 0 killG 205 dawnG 232 nk[100 80 85 95 87 91 91 97 92 91] dur[22 53 60 66 68 76 47 85 80 81] rf[0000000000] army[48 96 128 141 192 212 286 315 358 455] fl[0 10 18 11 20 56 65 38 23 13] hd[- - - - - - - - - -]
+m3 good/lead/sword/bossy,dark,greedy,swift/normal s5 WIN keepMin 77% mut 58 star3 Y maxArmy 425 eng 65% lordD 0 reinf 0 killG 204 dawnG 244 nk[100 78 77 98 88 90 89 85 99 97] dur[22 55 70 70 73 81 46 79 75 76] rf[0000000000] army[48 72 69 139 164 176 238 260 348 425] fl[1 8 8 18 31 61 16 21 20 18] hd[- - - - - - - - - -]
+m3 good/lead/sword/bossy,dark,greedy,swift/normal s6 WIN keepMin 77% mut 58 star3 Y maxArmy 463 eng 64% lordD 0 reinf 0 killG 205 dawnG 236 nk[100 77 89 92 79 88 96 87 95 100] dur[22 47 59 69 70 82 47 89 74 74] rf[0000000000] army[48 95 130 142 192 225 298 348 348 463] fl[2 5 17 18 31 56 64 30 9 11] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 3 4-6 good lead sword walls,armor,levy swift,frail
+m3 good/lead/sword/walls,armor,levy/swift,frail/normal s4 WIN keepMin 7% mut 55 star3 n maxArmy 500 eng 57% lordD 2 reinf 0 killG 190 dawnG 228 nk[100 95 90 96 79 75 7 95 90 94] dur[22 48 70 58 62 69 63 90 87 98] rf[0000000000] army[58 87 87 153 189 189 282 346 436 500] fl[0 3 3 2 6 27 59 30 26 8] hd[- - - - - - - - - -]
+m3 good/lead/sword/walls,armor,levy/swift,frail/normal s5 WIN keepMin 85% mut 55 star3 Y maxArmy 500 eng 60% lordD 0 reinf 0 killG 189 dawnG 243 nk[100 90 89 95 88 95 93 85 97 87] dur[21 41 67 69 65 70 47 90 90 85] rf[0000000000] army[58 87 87 175 203 232 332 376 459 500] fl[0 5 5 8 33 24 50 15 20 26] hd[- - - - - - - - - -]
+m3 good/lead/sword/walls,armor,levy/swift,frail/normal s6 WIN keepMin 84% mut 55 star3 Y maxArmy 500 eng 59% lordD 1 reinf 0 killG 190 dawnG 234 nk[100 90 89 94 84 96 94 88 94 100] dur[21 41 78 66 65 68 48 89 94 90] rf[0000000000] army[58 87 87 153 189 218 318 346 447 500] fl[0 3 7 8 21 30 61 17 34 41] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 7 4-6 good lead sword walls,armor,levy greedy
+m7 good/lead/sword/walls,armor,levy/greedy/normal s4 WIN keepMin 79% mut 35 star3 Y maxArmy 500 eng 67% lordD 0 reinf 2 killG 332 dawnG 276 nk[98 97 79 93 90 99 95 97 100 99 99 94] dur[39 51 83 60 74 73 96 109 86 50 95 142] rf[000000000002] army[87 116 116 203 277 274 332 420 452 500 500 500] fl[0 0 3 0 8 16 10 43 13 51 11 247] hd[- - - - - - - - - - - -]
+m7 good/lead/sword/walls,armor,levy/greedy/normal s5 LOSE@12 keepMin 0% mut 35 star3 n maxArmy 500 eng 67% lordD 0 reinf 3 killG 316 dawnG 272 nk[99 99 81 93 98 94 96 95 99 98 100 0] dur[44 51 87 56 74 74 86 104 85 41 97 164] rf[000000000003] army[87 116 115 203 275 275 348 422 445 500 500 500] fl[1 4 2 4 5 12 8 18 5 39 9 225] hd[- - - - - - - - - - - -]
+m7 good/lead/sword/walls,armor,levy/greedy/normal s6 WIN keepMin 74% mut 35 star3 Y maxArmy 500 eng 67% lordD 0 reinf 2 killG 330 dawnG 286 nk[100 97 74 92 92 99 96 98 99 99 98 74] dur[43 50 81 61 74 73 91 104 85 40 95 142] rf[000000000002] army[87 116 116 202 277 276 348 420 445 500 500 500] fl[1 0 6 0 3 9 7 18 2 14 18 170] hd[- - - - - - - - - - - -]
+### DIFF=hard node redteam_x8.mjs 2 4-6 good lead sword  swift
+m2 good/lead/sword/swift/hard s4 WIN keepMin 81% mut 30 star3 Y maxArmy 401 eng 62% lordD 0 reinf 0 killG 241 dawnG 144 nk[100 98 100 86 81 88 89 87 96 93] dur[22 27 40 52 65 44 78 76 72 79] rf[0000000000] army[42 60 102 144 183 183 279 306 357 401] fl[2 1 0 9 8 33 37 6 7 16] hd[- - - - - - - - - -]
+m2 good/lead/sword/swift/hard s5 WIN keepMin 77% mut 30 star3 Y maxArmy 444 eng 63% lordD 0 reinf 0 killG 242 dawnG 168 nk[100 98 95 81 79 77 89 93 94 94] dur[22 28 42 52 62 44 81 76 71 83] rf[0000000000] army[42 60 102 144 183 183 276 297 372 444] fl[1 1 0 4 5 28 12 9 5 16] hd[- - - - - - - - - -]
+m2 good/lead/sword/swift/hard s6 WIN keepMin 69% mut 30 star3 n maxArmy 420 eng 65% lordD 0 reinf 0 killG 241 dawnG 150 nk[100 97 98 80 69 83 83 93 86 95] dur[22 29 41 54 62 42 81 79 71 82] rf[0000000000] army[42 60 102 144 183 183 276 294 363 420] fl[1 0 0 2 6 16 8 14 9 26] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 6 4-6 good lead sword walls,armor,levy greedy
+m6 good/lead/sword/walls,armor,levy/greedy/normal s4 WIN keepMin 81% mut 35 star3 Y maxArmy 500 eng 63% lordD 0 reinf 5 killG 279 dawnG 270 nk[100 100 93 82 81 90 95 97 97 85 94 89] dur[23 54 80 44 81 84 118 119 108 143 146 186] rf[000000000113] army[87 116 174 195 283 304 500 500 500 500 500 500] fl[0 1 3 3 7 9 7 12 7 23 12 91] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/walls,armor,levy/greedy/normal s5 WIN keepMin 81% mut 35 star3 Y maxArmy 500 eng 64% lordD 0 reinf 5 killG 284 dawnG 250 nk[100 100 100 90 94 89 83 94 97 92 94 81] dur[23 49 83 44 90 92 112 123 116 147 127 210] rf[000000000104] army[87 116 174 196 281 280 473 500 500 500 500 500] fl[0 3 4 6 55 49 19 7 3 28 23 143] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/walls,armor,levy/greedy/normal s6 WIN keepMin 84% mut 35 star3 Y maxArmy 500 eng 63% lordD 0 reinf 7 killG 289 dawnG 250 nk[100 100 90 90 84 97 93 85 99 90 89 84] dur[23 49 79 44 83 90 139 147 113 147 143 191] rf[000000110113] army[87 116 174 195 281 294 500 500 500 500 500 500] fl[0 2 3 8 26 10 15 15 1 14 43 51] hd[- - - - - - - - - - - -]
+## out2
+### DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword  horde,ruin
+m0 good/lead/sword/horde,ruin/normal s4 WIN keepMin 67% mut 70 star3 Y maxArmy 231 eng 74% lordD 0 reinf 0 killG 63 dawnG 121 nk[100 100 100 100 84 80 67] dur[16 20 51 56 64 66 89] rf[0000000] army[24 42 90 114 168 144 231] fl[0 0 1 12 4 9 16] hd[- - - - - - -]
+m0 good/lead/sword/horde,ruin/normal s5 WIN keepMin 64% mut 70 star3 Y maxArmy 231 eng 75% lordD 0 reinf 0 killG 63 dawnG 121 nk[100 100 99 99 91 74 64] dur[15 21 49 61 69 73 87] rf[0000000] army[24 42 90 114 168 144 231] fl[0 0 2 19 13 20 10] hd[- - - - - - -]
+m0 good/lead/sword/horde,ruin/normal s6 WIN keepMin 53% mut 70 star3 n maxArmy 216 eng 73% lordD 0 reinf 0 killG 63 dawnG 114 nk[100 100 99 100 89 53 69] dur[15 21 52 55 67 68 80] rf[0000000] army[24 42 90 114 168 216 216] fl[0 0 4 9 2 10 7] hd[- - - - - - -]
+### DIFF=normal node redteam_x8.mjs 7 4-6 good lead sword  
+m7 good/lead/sword/normal s4 WIN keepMin 66% mut 0 star3 n maxArmy 500 eng 67% lordD 0 reinf 2 killG 331 dawnG 305 nk[99 97 66 92 90 99 94 97 99 98 95 98] dur[41 53 86 59 79 77 87 107 92 48 96 143] rf[000000000002] army[72 96 96 168 228 228 291 375 393 468 500 500] fl[0 2 5 1 16 66 9 37 10 37 21 239] hd[- - - - - - - - - - - -]
+m7 good/lead/sword/normal s5 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 70% lordD 0 reinf 2 killG 312 dawnG 258 nk[100 93 65 83 89 99 92 92 100 96 100 0] dur[44 57 82 60 77 75 88 105 86 47 101 147] rf[000000000002] army[72 96 96 168 228 228 279 336 375 450 500 500] fl[0 7 9 0 27 29 11 37 14 57 29 363] hd[- - - - - - - - - - - -]
+m7 good/lead/sword/normal s6 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 69% lordD 0 reinf 2 killG 317 dawnG 260 nk[100 97 64 88 79 99 95 94 99 97 98 0] dur[44 48 85 59 77 77 92 114 86 40 93 142] rf[000000000002] army[72 96 96 168 228 228 279 336 375 450 500 500] fl[0 1 8 0 4 18 15 54 15 24 10 229] hd[- - - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 4 4-6 good lead sword  
+m4 good/lead/sword/normal s4 WIN keepMin 85% mut 0 star3 n maxArmy 500 eng 71% lordD 0 reinf 0 killG 253 dawnG 249 nk[100 100 93 93 85 96 100 98 100 100 100] dur[22 43 78 75 83 81 99 39 81 81 102] rf[00000000000] army[72 96 144 192 264 282 378 432 500 500 500] fl[0 2 2 1 29 25 13 47 15 21 21] hd[- - - - - - - - - - -]
+m4 good/lead/sword/normal s5 WIN keepMin 83% mut 0 star3 n maxArmy 500 eng 72% lordD 0 reinf 0 killG 253 dawnG 249 nk[100 100 87 93 83 96 98 100 100 100 100] dur[23 42 82 79 80 81 94 38 69 77 102] rf[00000000000] army[72 96 144 192 264 282 378 432 500 500 500] fl[0 2 5 14 51 20 14 20 18 9 54] hd[- - - - - - - - - - -]
+m4 good/lead/sword/normal s6 WIN keepMin 79% mut 0 star3 n maxArmy 500 eng 71% lordD 0 reinf 1 killG 256 dawnG 269 nk[100 100 96 96 79 94 98 99 99 99 97] dur[23 38 77 75 78 82 95 46 75 81 124] rf[00000000001] army[72 96 144 192 264 282 378 432 500 500 500] fl[0 2 4 8 11 8 25 48 16 41 52] hd[- - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 1 4-6 good lead sword  
+m1 good/lead/sword/normal s4 WIN keepMin 82% mut 0 star3 n maxArmy 354 eng 70% lordD 0 reinf 0 killG 109 dawnG 188 nk[100 100 99 95 82 90 93 92 90] dur[19 40 69 89 53 82 106 111 118] rf[000000000] army[24 72 120 144 201 252 267 342 354] fl[1 1 0 7 44 3 5 0 9] hd[- - - - - - - - -]
+m1 good/lead/sword/normal s5 LOSE@6 keepMin 0% mut 0 star3 n maxArmy 252 eng 57% lordD 0 reinf 1 killG 29 dawnG 92 nk[100 100 100 94 81 0] dur[19 41 74 82 70 30] rf[000010] army[24 72 120 144 201 252] fl[0 1 2 7 41 8] hd[- - - - - -]
+m1 good/lead/sword/normal s6 WIN keepMin 81% mut 0 star3 n maxArmy 363 eng 71% lordD 0 reinf 0 killG 109 dawnG 194 nk[100 100 97 97 81 94 90 93 87] dur[19 41 79 83 50 81 106 105 112] rf[000000000] army[24 72 120 144 201 252 267 342 363] fl[0 1 5 12 29 5 0 3 2] hd[- - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 6 4-6 good lead sword  
+m6 good/lead/sword/normal s4 WIN keepMin 62% mut 0 star3 n maxArmy 500 eng 64% lordD 0 reinf 5 killG 279 dawnG 242 nk[100 99 89 75 67 86 90 95 95 84 94 62] dur[23 50 81 48 86 88 122 121 110 146 148 192] rf[000000000113] army[72 96 144 162 234 252 468 500 500 500 500 500] fl[0 2 9 21 5 4 20 36 2 37 51 145] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/normal s5 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 56% lordD 0 reinf 2 killG 232 dawnG 258 nk[100 96 83 66 77 91 90 97 92 87 94 0] dur[23 50 90 50 88 92 112 114 117 146 140 39] rf[000000000110] army[72 96 144 162 234 252 444 500 500 500 500 500] fl[1 1 5 25 4 34 19 34 17 35 56 3] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/normal s6 WIN keepMin 74% mut 0 star3 n maxArmy 500 eng 60% lordD 0 reinf 4 killG 282 dawnG 262 nk[100 94 89 80 74 83 95 85 92 82 87 82] dur[23 51 80 47 88 90 130 120 115 149 148 147] rf[000000100111] army[72 96 144 162 234 252 444 500 500 500 500 500] fl[0 2 7 6 19 14 64 26 4 41 43 63] hd[- - - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 4 4-6 good lead sword  frail
+m4 good/lead/sword/frail/normal s4 WIN keepMin 74% mut 8 star3 n maxArmy 500 eng 63% lordD 0 reinf 2 killG 254 dawnG 249 nk[100 100 88 80 74 89 100 100 97 100 97] dur[22 43 80 97 101 84 97 39 82 75 107] rf[00011000000] army[72 96 144 192 246 264 378 432 500 500 500] fl[0 2 8 11 73 45 40 55 5 7 81] hd[- - - - - - - - - - -]
+m4 good/lead/sword/frail/normal s5 WIN keepMin 73% mut 8 star3 n maxArmy 500 eng 62% lordD 0 reinf 0 killG 253 dawnG 253 nk[100 97 90 88 73 81 95 100 99 100 99] dur[24 45 88 84 87 88 100 45 79 82 106] rf[00000000000] army[72 96 144 192 264 264 378 432 500 500 500] fl[1 4 6 7 25 36 15 53 10 8 98] hd[- - - - - - - - - - -]
+m4 good/lead/sword/frail/normal s6 WIN keepMin 86% mut 8 star3 n maxArmy 500 eng 61% lordD 0 reinf 1 killG 256 dawnG 237 nk[100 100 93 86 88 89 98 97 99 97 96] dur[24 37 84 85 83 83 92 46 73 89 119] rf[00000000001] army[72 96 144 192 264 282 378 432 486 500 500] fl[0 2 15 17 41 21 25 36 16 60 107] hd[- - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 1 4-6 good lead sword  greedy
+m1 good/lead/sword/greedy/normal s4 WIN keepMin 80% mut 35 star3 n maxArmy 362 eng 71% lordD 0 reinf 0 killG 109 dawnG 194 nk[100 100 99 95 87 93 80 92 86] dur[19 40 69 89 49 83 102 108 112] rf[000000000] army[24 72 120 144 199 248 265 342 362] fl[1 1 0 7 30 3 0 2 3] hd[- - - - - - - - -]
+m1 good/lead/sword/greedy/normal s5 WIN keepMin 79% mut 35 star3 n maxArmy 360 eng 70% lordD 0 reinf 0 killG 109 dawnG 194 nk[100 100 100 94 79 94 87 89 85] dur[19 41 74 82 50 81 103 101 112] rf[000000000] army[24 72 120 144 199 242 262 341 360] fl[0 1 2 7 39 4 3 7 3] hd[- - - - - - - - -]
+m1 good/lead/sword/greedy/normal s6 WIN keepMin 79% mut 35 star3 n maxArmy 363 eng 69% lordD 0 reinf 0 killG 109 dawnG 194 nk[100 100 97 97 79 95 90 91 93] dur[19 41 79 86 52 78 106 106 112] rf[000000000] army[24 72 120 142 198 245 265 342 363] fl[0 1 5 9 21 4 2 0 5] hd[- - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 5 4-6 good lead sword  
+m5 good/lead/sword/normal s4 WIN keepMin 68% mut 0 star3 n maxArmy 500 eng 68% lordD 0 reinf 2 killG 287 dawnG 257 nk[100 96 100 68 71 85 79 86 99 85 78] dur[25 41 46 72 68 70 84 80 42 83 161] rf[00000000002] army[42 84 126 168 213 237 324 375 432 500 500] fl[0 3 0 7 10 6 1 9 17 9 22] hd[- - - - - - - - - - -]
+m5 good/lead/sword/normal s5 WIN keepMin 59% mut 0 star3 n maxArmy 500 eng 70% lordD 0 reinf 0 killG 276 dawnG 265 nk[100 97 100 64 59 84 81 80 98 86 78] dur[26 40 46 71 69 68 86 85 47 82 116] rf[00000000000] army[42 84 126 168 213 237 306 345 441 500 500] fl[0 2 0 6 11 3 4 13 29 8 16] hd[- - - - - - - - - - -]
+m5 good/lead/sword/normal s6 WIN keepMin 62% mut 0 star3 n maxArmy 500 eng 68% lordD 0 reinf 2 killG 285 dawnG 278 nk[100 97 100 76 62 86 80 91 100 91 79] dur[24 42 47 69 71 73 89 84 48 86 162] rf[00000000002] army[42 84 126 168 213 237 306 345 423 500 500] fl[0 4 0 8 12 11 7 6 19 5 15] hd[- - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 2 4-6 good lead sword  swift
+m2 good/lead/sword/swift/normal s4 WIN keepMin 85% mut 30 star3 n maxArmy 390 eng 59% lordD 0 reinf 0 killG 208 dawnG 152 nk[100 99 100 94 85 91 95 93 85 96] dur[21 28 36 53 61 35 76 75 73 79] rf[0000000000] army[42 60 102 126 171 171 246 276 315 390] fl[0 0 1 2 4 33 12 6 9 11] hd[- - - - - - - - - -]
+m2 good/lead/sword/swift/normal s5 WIN keepMin 83% mut 30 star3 n maxArmy 372 eng 61% lordD 0 reinf 0 killG 208 dawnG 137 nk[100 98 99 89 87 84 83 93 90 93] dur[20 27 38 51 59 35 73 72 72 78] rf[0000000000] army[42 60 102 126 171 198 234 276 297 372] fl[1 0 0 1 5 18 6 14 4 14] hd[- - - - - - - - - -]
+m2 good/lead/sword/swift/normal s6 WIN keepMin 83% mut 30 star3 n maxArmy 366 eng 60% lordD 0 reinf 0 killG 208 dawnG 141 nk[100 97 100 86 86 87 93 83 92 95] dur[20 28 37 49 57 34 72 76 69 78] rf[0000000000] army[42 60 102 126 171 198 222 276 297 366] fl[0 0 0 0 3 10 6 18 10 15] hd[- - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 5 4-6 good lead sword  dark
+m5 good/lead/sword/dark/normal s4 WIN keepMin 71% mut 8 star3 n maxArmy 500 eng 69% lordD 0 reinf 0 killG 287 dawnG 263 nk[100 94 100 90 71 91 87 95 100 81 91] dur[27 42 48 75 68 65 86 76 47 94 116] rf[00000000000] army[42 84 126 168 225 267 336 375 453 500 500] fl[1 5 0 25 20 13 6 8 22 21 13] hd[- - - - - - - - - - -]
+m5 good/lead/sword/dark/normal s5 WIN keepMin 70% mut 8 star3 n maxArmy 500 eng 70% lordD 0 reinf 0 killG 286 dawnG 263 nk[100 97 100 71 70 88 90 89 89 94 89] dur[26 41 49 75 67 63 82 82 47 89 118] rf[00000000000] army[42 84 126 168 225 267 336 375 453 500 500] fl[2 4 0 7 24 8 5 7 31 6 27] hd[- - - - - - - - - - -]
+m5 good/lead/sword/dark/normal s6 WIN keepMin 53% mut 8 star3 n maxArmy 500 eng 70% lordD 0 reinf 2 killG 297 dawnG 257 nk[100 97 100 62 53 91 80 91 99 83 73] dur[27 47 47 78 65 64 85 80 40 98 163] rf[00000000002] army[42 84 126 168 225 249 321 345 435 500 500] fl[1 14 0 19 8 9 8 5 50 10 45] hd[- - - - - - - - - - -]
+### DIFF=normal node redteam_x8.mjs 0 4-6 good guardSmart sword  
+m0 good/guardSmart/sword/normal s4 WIN keepMin 49% mut 0 star3 n maxArmy 198 eng 28% lordD 2 reinf 0 killG 40 dawnG 114 nk[100 100 94 99 96 49 83] dur[16 20 48 58 63 65 75] rf[0000000] army[24 42 90 114 153 198 198] fl[0 0 0 1 3 0 0] hd[100 100 100 100 100 100 100]
+m0 good/guardSmart/sword/normal s5 WIN keepMin 74% mut 0 star3 n maxArmy 198 eng 28% lordD 3 reinf 0 killG 39 dawnG 117 nk[100 100 99 99 91 87 74] dur[16 20 47 52 66 63 81] rf[0000000] army[24 42 90 90 153 153 198] fl[0 0 0 1 3 5 0] hd[100 100 100 100 100 100 100]
+m0 good/guardSmart/sword/normal s6 WIN keepMin 74% mut 0 star3 n maxArmy 225 eng 28% lordD 1 reinf 0 killG 40 dawnG 110 nk[100 100 100 97 89 74 79] dur[16 20 50 57 60 62 80] rf[0000000] army[24 42 90 90 153 198 225] fl[0 0 0 1 2 0 4] hd[100 100 100 100 100 100 100]
+### DIFF=normal node redteam_x8.mjs 1 4-6 good guardSmart sword  
+m1 good/guardSmart/sword/normal s4 WIN keepMin 82% mut 0 star3 n maxArmy 372 eng 46% lordD 0 reinf 1 killG 110 dawnG 184 nk[100 100 100 99 100 82 96 96 92] dur[17 41 66 92 67 71 96 99 103] rf[000010000] army[24 72 120 144 201 270 270 345 372] fl[0 1 3 14 82 7 8 10 13] hd[100 100 100 100 79 100 100 100 100]
+m1 good/guardSmart/sword/normal s5 LOSE@8 keepMin 0% mut 0 star3 n maxArmy 312 eng 62% lordD 2 reinf 1 killG 70 dawnG 152 nk[100 99 100 92 100 37 73 0] dur[17 40 70 88 74 102 125 86] rf[00001000] army[24 72 120 144 183 183 252 312] fl[0 0 4 12 93 52 52 20] hd[100 100 100 100 87 100 100 100]
+m1 good/guardSmart/sword/normal s6 WIN keepMin 81% mut 0 star3 n maxArmy 342 eng 47% lordD 1 reinf 0 killG 109 dawnG 180 nk[100 100 100 99 100 81 88 97 90] dur[17 36 73 88 55 75 90 103 113] rf[000000000] army[24 72 120 144 201 252 267 342 342] fl[0 1 2 12 51 8 7 4 20] hd[100 67 100 100 36 100 100 100 100]
+### DIFF=normal node redteam_x8.mjs 0 4-6 good lead sword  
+m0 good/lead/sword/normal s4 WIN keepMin 79% mut 0 star3 n maxArmy 198 eng 72% lordD 0 reinf 0 killG 40 dawnG 114 nk[100 100 100 100 91 79 96] dur[16 13 49 50 64 61 79] rf[0000000] army[24 42 90 114 153 198 198] fl[0 0 2 2 1 3 1] hd[- - - - - - -]
+m0 good/lead/sword/normal s5 WIN keepMin 86% mut 0 star3 n maxArmy 213 eng 72% lordD 0 reinf 0 killG 39 dawnG 125 nk[100 100 100 100 99 97 86] dur[15 13 47 52 62 59 73] rf[0000000] army[24 42 90 90 153 153 213] fl[0 0 0 3 1 7 0] hd[- - - - - - -]
+m0 good/lead/sword/normal s6 WIN keepMin 89% mut 0 star3 n maxArmy 216 eng 70% lordD 0 reinf 0 killG 40 dawnG 121 nk[100 100 99 100 100 89 89] dur[15 13 48 54 56 60 80] rf[0000000] army[24 42 90 90 153 153 216] fl[0 0 1 3 0 2 3] hd[- - - - - - -]
+### DIFF=normal node redteam_x8.mjs 3 4-6 casual bot sword  
+m3 casual/bot/sword/normal s4 WIN keepMin 11% mut 0 star3 n maxArmy 500 eng 55% lordD 0 reinf 0 killG 190 dawnG 162 nk[100 98 97 79 87 91 11 93 96 87] dur[40 41 65 67 73 79 55 102 103 102] rf[0000000000] army[42 78 90 90 108 192 270 366 500 500] fl[4 3 5 3 14 37 82 61 45 43] hd[- - - - - - - - - -]
+m3 casual/bot/sword/normal s5 WIN keepMin 56% mut 0 star3 n maxArmy 500 eng 55% lordD 0 reinf 0 killG 189 dawnG 162 nk[99 98 90 89 89 90 56 95 91 88] dur[42 43 67 67 79 78 53 102 99 104] rf[0000000000] army[42 78 90 90 108 192 270 366 500 500] fl[2 2 5 6 16 32 65 58 52 31] hd[- - - - - - - - - -]
+m3 casual/bot/sword/normal s6 WIN keepMin 31% mut 0 star3 n maxArmy 500 eng 43% lordD 0 reinf 4 killG 197 dawnG 162 nk[99 98 92 82 84 81 31 90 92 93] dur[42 42 67 69 76 80 54 103 103 209] rf[0000000004] army[42 78 90 90 90 174 252 348 471 500] fl[3 2 2 14 15 33 77 53 65 140] hd[- - - - - - - - - -]
+### DIFF=hard node redteam_x8.mjs 6 4-6 good lead sword  
+m6 good/lead/sword/hard s4 WIN keepMin 63% mut 0 star3 n maxArmy 500 eng 66% lordD 0 reinf 9 killG 325 dawnG 248 nk[100 95 80 76 63 78 97 94 98 79 92 65] dur[23 58 90 44 88 92 122 146 110 164 170 212] rf[000000010224] army[72 96 96 168 270 294 500 500 500 500 500 500] fl[2 7 12 12 23 41 71 38 4 77 79 194] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/hard s5 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 65% lordD 0 reinf 6 killG 307 dawnG 256 nk[100 63 84 81 95 86 97 86 96 92 85 0] dur[23 62 92 45 87 93 119 127 121 160 152 185] rf[000000000213] army[72 96 96 168 270 294 500 500 500 500 500 500] fl[1 8 13 18 13 37 31 59 4 53 27 257] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/hard s6 WIN keepMin 37% mut 0 star3 n maxArmy 500 eng 65% lordD 0 reinf 8 killG 328 dawnG 260 nk[100 99 80 74 76 82 95 88 88 82 85 37] dur[23 56 86 52 86 94 122 151 113 164 151 215] rf[000000010214] army[72 96 96 168 270 312 500 500 500 500 500 500] fl[1 5 8 54 14 42 29 29 3 45 16 213] hd[- - - - - - - - - - - -]
+### DIFF=easy node redteam_x8.mjs 7 4-9 casual bot sword  
+m7 casual/bot/sword/easy s4 WIN keepMin 83% mut 0 star3 n maxArmy 500 eng 55% lordD 2 reinf 3 killG 253 dawnG 246 nk[98 99 95 100 93 95 83 91 95 97 96 94] dur[39 40 69 46 72 69 94 126 106 53 111 180] rf[000000010002] army[54 78 90 90 108 192 270 339 471 500 500 500] fl[0 0 2 1 8 11 6 93 18 49 11 434] hd[- - - - - - - - - - - -]
+m7 casual/bot/sword/easy s5 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 54% lordD 3 reinf 6 killG 244 dawnG 226 nk[96 100 87 95 98 98 100 96 94 100 93 0] dur[35 41 70 46 73 97 98 157 131 53 114 218] rf[000001021002] army[54 78 90 90 108 192 270 339 471 500 500 500] fl[0 0 1 0 12 3 8 138 100 59 13 477] hd[- - - - - - - - - - - -]
+m7 casual/bot/sword/easy s6 WIN keepMin 86% mut 0 star3 n maxArmy 500 eng 46% lordD 3 reinf 7 killG 256 dawnG 230 nk[97 100 93 95 92 98 86 90 96 89 99 86] dur[39 37 67 45 72 73 101 139 109 187 128 186] rf[000000020212] army[54 78 90 90 108 192 270 339 471 500 500 500] fl[0 0 2 0 2 2 17 97 29 147 29 441] hd[- - - - - - - - - - - -]
+m7 casual/bot/sword/easy s7 WIN keepMin 85% mut 0 star3 n maxArmy 500 eng 53% lordD 2 reinf 4 killG 255 dawnG 234 nk[98 100 93 96 97 89 85 97 91 90 99 94] dur[33 38 70 49 76 71 98 163 104 57 117 168] rf[000000020002] army[54 78 90 90 108 192 270 339 471 500 500 500] fl[0 0 2 0 14 14 17 133 13 108 37 415] hd[- - - - - - - - - - - -]
+m7 casual/bot/sword/easy s8 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 54% lordD 4 reinf 3 killG 242 dawnG 222 nk[99 99 98 100 94 98 91 87 99 84 96 0] dur[38 38 72 45 75 68 96 130 113 50 108 243] rf[000000010002] army[54 78 90 90 108 192 270 339 471 500 500 500] fl[0 1 0 0 3 1 9 88 13 64 25 475] hd[- - - - - - - - - - - -]
+m7 casual/bot/sword/easy s9 LOSE@12 keepMin 0% mut 0 star3 n maxArmy 500 eng 53% lordD 3 reinf 6 killG 247 dawnG 230 nk[98 100 89 100 95 98 93 94 94 91 100 0] dur[33 47 74 47 69 68 104 153 103 59 154 216] rf[000000020022] army[54 78 90 90 108 192 270 339 471 500 500 500] fl[0 4 0 0 1 2 16 199 16 84 28 490] hd[- - - - - - - - - - - -]
+### DIFF=hard node redteam_x8.mjs 4 4-6 mono:barracks:pike lead sword  
+m4 mono:barracks:pike/lead/sword/hard s4 LOSE@6 keepMin 0% mut 0 star3 n maxArmy 327 eng 81% lordD 0 reinf 2 killG 88 dawnG 42 nk[100 98 82 47 54 0] dur[23 45 91 84 138 99] rf[000020] army[96 120 192 240 288 327] fl[1 5 6 32 173 114] hd[- - - - - -]
+m4 mono:barracks:pike/lead/sword/hard s5 LOSE@6 keepMin 0% mut 0 star3 n maxArmy 312 eng 81% lordD 0 reinf 1 killG 87 dawnG 42 nk[100 97 90 70 34 0] dur[28 47 79 84 122 96] rf[000010] army[96 120 192 240 288 312] fl[1 3 7 21 125 65] hd[- - - - - -]
+m4 mono:barracks:pike/lead/sword/hard s6 LOSE@6 keepMin 0% mut 0 star3 n maxArmy 312 eng 83% lordD 0 reinf 1 killG 91 dawnG 42 nk[100 100 95 81 13 0] dur[23 49 79 89 121 104] rf[000010] army[96 120 192 240 288 312] fl[1 7 5 28 102 86] hd[- - - - - -]
+### DIFF=normal node redteam_x8.mjs 5 4-6 casual bot sword  
+m5 casual/bot/sword/normal s4 LOSE@9 keepMin 0% mut 0 star3 n maxArmy 492 eng 64% lordD 0 reinf 2 killG 185 dawnG 120 nk[98 97 100 48 50 54 74 82 0] dur[30 46 48 72 94 83 111 108 95] rf[000000002] army[54 78 90 108 150 234 312 423 492] fl[0 3 1 22 88 53 65 46 448] hd[- - - - - - - - -]
+m5 casual/bot/sword/normal s5 LOSE@9 keepMin 0% mut 0 star3 n maxArmy 492 eng 64% lordD 0 reinf 4 killG 193 dawnG 132 nk[100 99 100 78 60 79 77 94 0] dur[33 40 48 79 85 81 103 103 140] rf[000000004] army[54 78 90 108 150 246 324 411 492] fl[1 2 0 29 56 16 28 39 491] hd[- - - - - - - - -]
+m5 casual/bot/sword/normal s6 LOSE@9 keepMin 0% mut 0 star3 n maxArmy 492 eng 62% lordD 0 reinf 1 killG 173 dawnG 128 nk[99 97 99 56 61 83 80 88 0] dur[31 50 48 79 82 94 107 111 69] rf[000000001] army[54 78 90 108 150 246 324 411 492] fl[0 6 2 24 41 46 36 64 382] hd[- - - - - - - - -]
+### DIFF=hard node redteam_x8.mjs 3 4-6 mono:range:fire lead sword  
+m3 mono:range:fire/lead/sword/hard s4 WIN keepMin 43% mut 0 star3 n maxArmy 420 eng 59% lordD 2 reinf 0 killG 215 dawnG 146 nk[100 100 69 92 81 43 62 57 75 71] dur[22 35 63 63 80 79 54 95 98 102] rf[0000000000] army[54 72 108 162 198 252 264 300 384 420] fl[0 6 4 10 50 39 86 37 32 24] hd[- - - - - - - - - -]
+m3 mono:range:fire/lead/sword/hard s5 WIN keepMin 64% mut 0 star3 n maxArmy 420 eng 57% lordD 1 reinf 0 killG 214 dawnG 146 nk[100 100 95 93 90 83 86 64 65 89] dur[22 37 60 62 79 78 49 102 101 95] rf[0000000000] army[54 72 108 162 198 252 264 300 384 420] fl[0 1 5 15 54 51 73 37 44 37] hd[- - - - - - - - - -]
+m3 mono:range:fire/lead/sword/hard s6 WIN keepMin 48% mut 0 star3 n maxArmy 420 eng 55% lordD 0 reinf 0 killG 215 dawnG 146 nk[100 100 93 82 48 77 62 73 84 90] dur[22 38 60 65 84 83 50 103 102 102] rf[0000000000] army[54 72 108 162 198 252 264 300 384 420] fl[0 5 5 8 45 61 77 57 57 46] hd[- - - - - - - - - -]
+### DIFF=hard node redteam_x8.mjs 3 4-6 good lead sword  
+m3 good/lead/sword/hard s4 WIN keepMin 83% mut 0 star3 n maxArmy 500 eng 67% lordD 0 reinf 0 killG 215 dawnG 234 nk[100 90 86 93 94 95 83 97 90 97] dur[22 49 75 71 78 85 51 110 102 99] rf[0000000000] army[48 96 132 150 210 234 333 363 450 500] fl[1 6 15 13 28 75 68 39 28 9] hd[- - - - - - - - - -]
+m3 good/lead/sword/hard s5 WIN keepMin 28% mut 0 star3 n maxArmy 500 eng 66% lordD 1 reinf 0 killG 214 dawnG 242 nk[100 90 97 92 77 92 28 89 95 96] dur[22 54 69 73 83 87 57 100 103 106] rf[0000000000] army[48 96 132 150 210 234 318 357 440 500] fl[0 4 16 18 55 65 74 39 24 31] hd[- - - - - - - - - -]
+m3 good/lead/sword/hard s6 WIN keepMin 82% mut 0 star3 n maxArmy 500 eng 66% lordD 0 reinf 0 killG 215 dawnG 246 nk[100 82 94 99 87 84 96 87 99 98] dur[22 58 71 69 81 89 50 106 101 103] rf[0000000000] army[48 96 132 168 210 252 333 375 462 500] fl[2 4 10 9 56 63 67 18 37 15] hd[- - - - - - - - - -]
+### DIFF=hard node redteam_x8.mjs 6 4-6 good lead sword  dark
+m6 good/lead/sword/dark/hard s4 WIN keepMin 60% mut 25 star3 Y maxArmy 500 eng 69% lordD 0 reinf 9 killG 328 dawnG 240 nk[100 93 74 79 72 81 97 83 98 90 93 60] dur[23 59 93 64 89 96 124 162 113 148 147 213] rf[000100020114] army[72 96 96 168 294 336 500 500 500 500 500 500] fl[1 6 11 66 47 31 34 51 6 26 57 228] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/dark/hard s5 LOSE@12 keepMin 0% mut 25 star3 n maxArmy 500 eng 68% lordD 0 reinf 4 killG 310 dawnG 240 nk[100 61 80 59 54 80 98 95 95 89 78 0] dur[23 63 98 43 95 99 123 133 106 148 147 172] rf[000000000112] army[72 96 96 168 294 336 500 500 500 500 500 500] fl[1 9 14 9 61 44 27 39 5 39 58 238] hd[- - - - - - - - - - - -]
+m6 good/lead/sword/dark/hard s6 WIN keepMin 35% mut 25 star3 n maxArmy 500 eng 68% lordD 0 reinf 9 killG 339 dawnG 248 nk[100 93 65 72 48 83 94 89 87 87 89 35] dur[24 60 94 46 89 99 124 167 112 152 172 213] rf[000000020124] army[72 96 96 168 294 336 500 500 500 500 500 500] fl[0 6 14 28 17 48 25 30 0 45 89 197] hd[- - - - - - - - - - - -]
+DONE
+## xp.mjs casual (seed1, normal, first clear of each land in order)
+m0 casual WIN kills 298 xp+180 total 180 lv 3
+m1 casual WIN kills 671 xp+360 total 540 lv 5
+m2 casual WIN kills 962 xp+522 total 1062 lv 7
+m3 casual WIN kills 1121 xp+644 total 1706 lv 9
+m4 casual WIN kills 920 xp+720 total 2426 lv 11
+m5 casual LOSE@9 kills 815 xp+403 total 2829 lv 12
+m6 casual WIN kills 955 xp+949 total 3778 lv 14
+m7 casual LOSE@12 kills 1105 xp+639 total 4417 lv 15
+## balance.mjs none
+# balance 2026-12-16T04:15:16.507Z seeds=1 muts=-
+meadow  none   win 0/1  reached [2]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 46s(max 46)  (0.1s)
+meadow  none   win 0/3  reached [2 2 2]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 46s(max 46)  (0.3s)
+river   none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.2s)
+forest  none   win 0/3  reached [1 1 1]  keepMin 0%  army 0/max 0  engaged 0%  spread90 -m  idleNear 0.00%  lordDeaths 0.0  night 0s(max 0)  (0.2s)

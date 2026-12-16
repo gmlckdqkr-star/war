@@ -28,6 +28,7 @@ const mut = (st, m) => st.muts.includes(m);
 export const auraR = (st) => AURA * (has(st, 'standard') ? 1.5 : 1) * (mut(st, 'frail') ? 0.6 : 1);
 
 // ---------- creation ----------
+const BREATH_ON_SOLDIERS = 0.6; // dragon fire reaches soldiers over 60 % of its radius (keep and buildings take all of it), like troll splash
 const ARCHER_CLOSE = 0.35, ARCHER_ARROW = 1.3, GUARD_DMG = 1.35;
 const HOLD_R = 9; // m: squads this close to the lord when he plants the banner stay with it
 // which squads would stay if the banner were planted now (also drawn ahead of the press)
@@ -716,7 +717,7 @@ function spawn(st, q) {
   let hpMul = mut(st, 'tough') ? 1.8 : 1;
   if (st.special === 'elite') hpMul *= 1.6;
   if (mut(st, 'bossy') && def.large) hpMul *= 2;
-  if (def.boss) hpMul *= { easy: 0.4, normal: 1, hard: 1.3 }[st.diff || 'normal'];
+  if (def.boss) hpMul *= { easy: def.fly ? 0.3 : 0.4, normal: 1, hard: 1.3 }[st.diff || 'normal']; // easy dragon 30 %
   if (isEndless(st) && st.night > map.nights) hpMul *= 1 + (st.night - map.nights) * 0.04;
   if (!def.boss) hpMul *= st.hordeHp || 1; // bosses have their own fixed strength (DESIGN §9)
   const hp = def.hp * hpMul;
@@ -1065,7 +1066,7 @@ function stepEnemies(st, h, dt) {
       if (e.cd <= 0) {
         e.cd = def.cd; e.atk = 0.2;
         if (def.breath) {
-          fire(st, 'pt', e.x, e.y, { x: tx, y: ty, id: 0 }, 'breath', def.dmg, { aoe: 3.6 });
+          fire(st, 'pt', e.x, e.y, { x: tx, y: ty, id: 0 }, 'breath', def.dmg, { aoe: 3.6, uaoe: 3.6 * BREATH_ON_SOLDIERS });
         } else if (def.ranged) {
           if (atKeep) hurtKeep(st, def.dmg, e.x, e.y);
           else fire(st, e.tk, e.x, e.y, t, 'earrow', def.dmg, { by: e.id });
@@ -1161,7 +1162,7 @@ function stepShots(st, dt) {
           if (!e.dead && Math.hypot(e.x - s.tx, e.y - s.ty) < s.aoe + ENEMY[e.t].radius) hurtEnemy(st, e, s.dmg, { fire: s.kind === 'flame' });
         });
       } else {
-        st.units.forEach((u) => { if (!u.dead && Math.hypot(u.x - s.tx, u.y - s.ty) < s.aoe) hurtFriend(st, u, s.dmg * CROWD, {}); });
+        st.units.forEach((u) => { if (!u.dead && Math.hypot(u.x - s.tx, u.y - s.ty) < (s.uaoe || s.aoe)) hurtFriend(st, u, s.dmg * CROWD, {}); });
         if (!L.dead && Math.hypot(L.x - s.tx, L.y - s.ty) < s.aoe) hurtLord(st, s.dmg);
         st.plots.forEach((p) => { if (p.b && !p.b.dead && Math.hypot(p.x - s.tx, p.y - s.ty) < s.aoe + 1.5) hurtBuilding(st, p, s.dmg * 2); });
         const k = mapOf(st).keep;

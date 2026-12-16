@@ -4,13 +4,13 @@ import {
   newRun, step, command, optionsHere, mapOf, save, load, scoreOf, DT, costOf, isEndless, nightsOf, SPECIAL, mutScore, mutSum, star3Rule,
 } from './sim.js';
 
-export const VERSION = '0.9.0 (HTML 시제품)';
+export const VERSION = '0.9.0';
 // Trial: the first three lands are free; the rest need the full game (test purchase only, no real payment here).
 const FREE_MAPS = 3;
 const DIFFS = {
   easy: { name: '쉬움', icon: '🌱', desc: '적 45% 적게 · 보스 체력 40% · 별은 1개까지' },
   normal: { name: '보통', icon: '⚔️', desc: '기본' },
-  hard: { name: '어려움', icon: '🔥', desc: '적 45% 많이 · 보스 체력 +30% · 변이 +30%면 ★★★' },
+  hard: { name: '어려움', icon: '🔥', desc: '적 45% 많이 · 보스 체력 +30% · ★★★ 변이 기준 25%p 낮음' },
 };
 const PRICE = '₩7,900'; // launch price for this content (about 3 h); DESIGN §7: back to ₩9,900 only once the Unity build reaches 5 h+
 import { createRenderer, render, updateCamera, snapCamera, takeEvents, TILT } from './render.js';
@@ -356,6 +356,8 @@ function tip(text, secs) {
 // Feedback on the player's own press: said at once (under a lesson if one is up), never queued behind it,
 // and a newer press simply replaces the older answer, so the line never describes a state that is gone.
 let tip2T = 0;
+// a run ends or starts: no lesson, queue or answer carries over to the next screen
+function clearTips() { tipT = 0; tip2T = 0; tipLesson = false; tipQ.length = 0; show('tip', false); show('tip2', false); }
 function say(text, secs) {
   if (tipT > 0 && tipLesson && $('tip').textContent !== text) {
     const t2 = $('tip2'); t2.textContent = text; t2.classList.remove('hidden'); tip2T = secs; placeTip(); return;
@@ -495,6 +497,7 @@ function startRun(mi, opts) {
 }
 let endTimer = 0;
 function beginRun() {
+  clearTips();
   clearTimeout(endTimer); endTimer = 0; pendingEnd = null;
   inRun = true; paused = false; speed = 1; prevPhase = st.phase; runT0 = performance.now();
   keys.clear();
@@ -593,7 +596,7 @@ function recordRun(won) {
   return { won, score, stars, xp, lv0, lv1, map, mi };
 }
 function endRun(r) {
-  inRun = false; paused = true;
+  inRun = false; paused = true; clearTips();
   ['hud', 'act', 'build', 'joy', 'guide', 'tip', 'tip2', 'hand', 'nightBtn'].forEach((id) => show(id, false)); tip2T = 0;
   resultScreen(r);
 }
@@ -605,7 +608,7 @@ const btn = (id, label, cls = '') => `<button class="btn ${cls}" id="${id}">${la
 function on(id, fn) { const el = $(id); if (el) el.onclick = safe(fn); }
 
 function titleScreen() {
-  inRun = false; paused = true;
+  inRun = false; paused = true; clearTips();
   clearTimeout(endTimer); endTimer = 0;
   ['hud', 'act', 'build', 'joy', 'guide', 'hand', 'banner', 'tip', 'tip2'].forEach((id) => show(id, false)); tip2T = 0;
   const runJson = store.get(RKEY);
@@ -649,8 +652,8 @@ function infoScreen(back) {
       <span>저장</span><span>${storageOk ? '기록은 이 기기의 브라우저에만 저장됩니다. 서버로 보내는 정보는 없습니다.' : '이 화면에서는 저장이 막혀 있어 기록이 남지 않습니다.'}</span>
       <span>광고·추적</span><span>없음</span>
       <span>만든 곳</span><span>GG전쟁게임</span>
-      <span>문의</span><span>스토어 판매 페이지의 개발자 연락처(출시 때 적음)</span>
-      <span>그림·소리</span><span>시제품이라 도형으로 그렸고 소리는 아직 없습니다</span></div>
+      <span>문의</span><span>스토어 판매 페이지에 적힌 개발자 연락처</span>
+      <span>그림·소리</span><span>도형으로 그렸고 소리는 아직 없습니다</span></div>
     <h3>조작</h3>
     <p class="sub">화면 아무 곳이나 누르고 끌면 영주가 움직입니다 · 빈 터에 멈추면 지을 것이 나옵니다 · 성 앞에 서면 성을 키웁니다<br>
     밤: 🚩 따르라 / 🛡️ 지켜라 · 📯 돌격(무기 기술) · 키보드: 방향키로 이동, 스페이스 돌격, 엔터 밤 시작</p>
@@ -667,7 +670,7 @@ function privacyScreen(back) {
     <p class="sub">「영주의 깃발」은 이름, 연락처, 위치, 기기 식별자 같은 개인정보를 모으지 않습니다. 광고와 분석 도구도 쓰지 않습니다.</p>
     <p class="sub">게임 진행 기록(레벨·별·설정·진행 중인 판)은 이 기기의 브라우저 저장소에만 남고 어디로도 보내지지 않습니다. 설정의 「기록 지우기」나 브라우저 데이터 삭제로 언제든 지울 수 있습니다.</p>
     <p class="sub">정식판 구매 여부도 이 기기에만 기록됩니다. 실제 출시판에서는 스토어(구글 플레이·앱스토어)의 구매 기록으로 복원합니다.</p>
-    <p class="sub">시행일: 출시일. 바뀌면 이 화면과 스토어 페이지에 알립니다.</p>
+    <p class="sub">처리자: GG전쟁게임 · 문의: 스토어 판매 페이지에 적힌 개발자 연락처 · 시행일: 2026년 12월 16일. 바뀌면 이 화면과 스토어 페이지에 알립니다.</p>
     <div class="row act">${btn('bBack', '돌아가기', 'pri')}</div>
   </div>`);
   screenBack = back;
@@ -681,7 +684,7 @@ function purchaseScreen(back) {
     <h2>정식판</h2>
     <p class="sub">체험판에서는 앞의 영지 ${FREE_MAPS}곳과 오늘의 도전을 할 수 있습니다. 정식판은 <b>${PRICE}</b> 한 번으로 영지 ${MAPS.length}곳(${MAPS.reduce((a, m) => a + m.nights, 0)}밤) 모두와 끝없는 밤이 열립니다. 지금까지의 레벨·별은 그대로 이어집니다. 광고와 추가 결제는 없습니다.</p>
     <div class="wave">${MAPS.slice(FREE_MAPS).map((m) => `<div>🛒 ${m.name} · ${m.sub}</div>`).join('')}</div>
-    <p class="sub" style="font-size:12px">결제 후 7일 안이고 정식판 영지(4번째부터)에서 한 판도 시작하지 않았다면 청약철회(환불)를 요청할 수 있습니다. 환불은 구매한 스토어(구글 플레이·앱 스토어)의 절차를 따릅니다.</p>
+    <p class="sub" style="font-size:14px">환불(청약철회)은 구매한 스토어(구글 플레이·앱 스토어)의 환불 정책과 절차로 요청할 수 있습니다.</p>
     <div class="testpay">⚠ 시험용 화면입니다. 실제 결제는 일어나지 않습니다.</div>
     <div class="row act">${btn('bBuy', '정식판 열기 (시험)', 'pri')}${btn('bRestore', '구매 복원 (시험)')}${btn('bBack', '돌아가기')}</div>
   </div>`);
@@ -797,7 +800,7 @@ function loadoutScreen() {
      <span class="ic">${locked ? '🔒' : d.icon}</span><span class="tx"><b>${d.name}</b><span>${locked ? `${d.unlock}레벨에 열림` : d.desc}</span></span></button>`;
   // the ★★★ rule of this land, and how far the chosen mutators are from it
   const s3Text = () => { const r = star3Rule(sel.map, L.diff), m = L.muts.reduce((a, k) => a + mutScore(sel.map, k), 0);
-    return L.diff === 'easy' ? '🌱 쉬움은 별 1개까지' : `★★★ 조건: 변이 +${Math.round(r.need * 100)}% 이상 켜고 성 체력 ${Math.round(r.keep * 100)}% 이상 · 지금 +${Math.round(m * 100)}%${m >= r.need - 1e-9 ? ' ✔' : ''}`; };
+    return sel.mode === 'endless' ? '끝없는 밤은 별 대신 버틴 밤 수를 기록합니다' : L.diff === 'easy' ? '🌱 쉬움은 별 1개까지' : `★★★ 조건: 변이 +${Math.round(r.need * 100)}% 이상 켜고 성 체력이 판 내내 ${Math.round(r.keep * 100)}% 아래로 안 내려감 · 지금 +${Math.round(m * 100)}%${m >= r.need - 1e-9 ? ' ✔' : ''}`; };
   const render2 = () => {
     openScreen(`<div class="panel">
       <h2>${MAPS[sel.map].name}${sel.mode === 'endless' ? ' · 끝없는 밤' : ''}</h2><p class="sub">${MAPS[sel.map].sub} · ${sel.mode === 'endless' ? '쓰러질 때까지' : MAPS[sel.map].nights + '밤'}</p>
@@ -910,7 +913,7 @@ function resultScreen(r) {
     ${trialEnd ? `<div class="testpay" style="background:#3c3216;border-color:#ffd34d">체험판의 마지막 영지를 지켜냈습니다! 정식판(${PRICE})에서 영지 ${MAPS.length - FREE_MAPS}곳·끝없는 밤이 이어지고, 지금의 레벨·별은 그대로 남습니다.</div>` : ''}
     <p class="sub">${r.map.name} · ${isEndless(st) ? `끝없는 밤 ${st.night - 1}밤 버팀${profile.endless[r.map.id] === st.night - 1 ? ' · 최고 기록!' : ''}` : r.won ? `${r.map.nights}밤 모두 버팀` : `${st.night}번째 밤`}${st.daily ? ' · 오늘의 도전' : ''}</p>
     ${r.won ? `<div style="font-size:34px;color:#ffd34d;letter-spacing:4px">${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
-      <p class="sub">${st.diff === 'easy' ? '🌱 쉬움에서는 별이 1개까지입니다. 보통으로 지키면 ★★ 이상을 받을 수 있어요.' : (() => { const q = star3Rule(r.mi, st.diff); return `★ 지켜냄 · ★★ 성 체력 절반 이상 유지 · ★★★ 이 영지에서 변이 +${Math.round(q.need * 100)}% 이상 켜고 성 체력 ${Math.round(q.keep * 100)}% 이상 지킴 (이번 판 +${Math.round(mutSum(st) * 100)}%)`; })()}</p>` : ''}
+      <p class="sub">${st.diff === 'easy' ? '🌱 쉬움에서는 별이 1개까지입니다. 보통으로 지키면 ★★ 이상을 받을 수 있어요.' : (() => { const q = star3Rule(r.mi, st.diff); return `★ 지켜냄 · ★★ 성 체력 판 내내 절반 이상 · ★★★ 이 영지에서 변이 +${Math.round(q.need * 100)}% 이상 켜고 성 체력을 판 내내 ${Math.round(q.keep * 100)}% 이상 지킴 (이번 판 +${Math.round(mutSum(st) * 100)}%)`; })()}</p>` : ''}
     <div class="stat"><span>처치</span><span>${st.stats.kills}</span><span>최대 병력</span><span>${st.stats.maxArmy || st.units.length}</span><span>끝까지 함께한 병사</span><span>${st.units.length}</span><span>전사한 병사</span><span>${st.stats.fallen || 0}</span>
       <span>무너진 건물</span><span>${st.stats.lost}</span><span>점수</span><span>${r.score}</span>
       <span>고참 승급</span><span>${st.stats.vets || 0}</span>
@@ -1017,10 +1020,10 @@ function tick(now) {
   } else {
     R.ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0); R.ctx.fillStyle = '#1d2330'; R.ctx.fillRect(0, 0, R.w, R.h);
   }
-  if (tipT > 0) { tipT -= dt; if (tipT <= 0) { show('tip', false); tipLesson = false;
+  if (tipT > 0 && !(tipLesson && inRun && paused)) { tipT -= dt; if (tipT <= 0) { show('tip', false); tipLesson = false;
     if (tip2T > 0) { const t2 = $('tip2'); show('tip2', false); tip(t2.textContent, tip2T); tip2T = 0; }
     else if (tipQ.length) { const [t, d] = tipQ.shift(); tip(t, d); } } }
-  if (tip2T > 0) { tip2T -= dt; if (tip2T <= 0) show('tip2', false); }
+  if (tip2T > 0 && !(inRun && paused)) { tip2T -= dt; if (tip2T <= 0) show('tip2', false); }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) { show('banner', false); if (G.step >= 0) guideShow(); } }
 }
 function onPhase(from, to) {

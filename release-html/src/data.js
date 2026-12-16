@@ -121,17 +121,17 @@ export const MUTATORS = {
 
 // ★★★ per land (calibrated by bot runs, results/star3_v9.txt): a mutator that barely touches this land
 // (no trolls for 강철 우두머리, a big army shrugging off 굶주린 군대, ...) counts only 30 % here, and the
-// last two lands, where any one mutator is already a real fight, need one mutator instead of two and a keep at 40 %.
+// last two lands, where any one mutator is already a real fight, need one mutator instead of two (★★★ keep never below the ★★ line of 50 %).
 export const WEAK_MUT = 0.3;
 export const STAR3 = {
   meadow: { need: 0.55, keep: 0.55, weak: ['tough', 'swift', 'frail', 'bossy', 'greedy', 'dark'] },
-  river:  { need: 0.55, keep: 0.7, weak: [] },
+  river:  { need: 0.55, keep: 0.7, weak: ['greedy'] },
   forest: { need: 0.55, keep: 0.7, weak: ['horde', 'bossy', 'greedy', 'dark'] },
   hills:  { need: 0.55, keep: 0.7, weak: ['bossy', 'greedy', 'dark'] },
   pass:   { need: 0.55, keep: 0.7, weak: ['greedy', 'frail'] },
-  marsh:  { need: 0.55, keep: 0.6, weak: ['bossy', 'dark'] },
-  frost:  { need: 0.3, keep: 0.4, weak: ['swift'] },
-  ash:    { need: 0.3, keep: 0.4, weak: [] },
+  marsh:  { need: 0.55, keep: 0.6, weak: ['bossy', 'dark', 'greedy'] },
+  frost:  { need: 0.3, keep: 0.55, weak: ['swift', 'greedy'] },
+  ash:    { need: 0.3, keep: 0.5, weak: ['greedy'] },
 };
 
 // Player level thresholds (total XP to reach level L is XP_LEVEL[L-1]).
